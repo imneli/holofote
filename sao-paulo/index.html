@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vigia de São Paulo (SP) · Holofote</title>
+<meta name="description" content="1.340 contratos públicos de São Paulo (SP) analisados pelo Holofote: 178 pontos para conferir.">
+<style>
+:root{--marca:#0b1d33;--luz:#f5b301;--fundo:#f4f6f9;--cartao:#fff;--tinta:#16212d;
+--suave:#5b6b7c;--borda:#e1e6ec;--trilho:#eaeef3;--link:#1f5fa8;
+--alta:#c62828;--alta-f:#fdecea;--media:#b45309;--media-f:#fff3e0;--baixa:#6b7380;--baixa-f:#eef1f4;
+color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--fundo:#0d1622;--cartao:#152233;--tinta:#e6edf5;
+--suave:#9aabbd;--borda:#24364b;--trilho:#203247;--link:#8cc4ff;--alta:#ff8a80;--alta-f:#3a1c22;
+--media:#ffb74d;--media-f:#3a2a14;--baixa:#a7b1bd;--baixa-f:#1f2c3c;color-scheme:dark}}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--fundo);color:var(--tinta);
+font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+a{color:var(--link)}
+.faixa{padding:clamp(24px,4vw,48px) max(5vw,16px)}
+.miolo{max-width:1180px;margin:0 auto}
+.topo{background:var(--marca);color:#fff;
+background-image:radial-gradient(ellipse at 88% -20%,rgba(245,179,1,.28),transparent 55%)}
+.marca{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px}
+.marca svg{width:34px;height:34px;flex:none}
+.marca small{font-weight:400;color:#9fb0c3;font-size:14px}
+.topo h1{font-size:clamp(28px,4.4vw,46px);line-height:1.08;margin:28px 0 10px;max-width:24ch}
+.topo h1 em{font-style:normal;color:var(--luz)}
+.topo .sub{color:#c9d4e0;margin:0}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:1px;
+margin-top:32px;background:rgba(255,255,255,.12);border-radius:14px;overflow:hidden}
+.kpi{background:var(--marca);padding:16px 18px}
+.kpi b{display:block;font-size:clamp(22px,2.6vw,30px);line-height:1.15}
+.kpi span{color:#9fb0c3;font-size:14px}
+.kpi.luz b{color:var(--luz)}
+h2{font-size:clamp(22px,2.6vw,28px);line-height:1.15;margin:0 0 6px}
+section{margin-top:clamp(32px,5vw,56px)}
+main .miolo>:first-child{margin-top:0}
+.expl{color:var(--suave);margin:0 0 18px;max-width:70ch}
+.destaques{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.destaque{background:var(--cartao);border:1px solid var(--borda);border-radius:14px;padding:18px;
+display:flex;flex-direction:column;gap:10px}
+.destaque .pos{font-size:13px;color:var(--suave)}
+.destaque h3{margin:0;font-size:18px;line-height:1.25;overflow-wrap:anywhere}
+.destaque .doc{color:var(--suave);font-size:13px}
+.destaque .pts{display:flex;align-items:baseline;gap:8px}
+.destaque .pts b{font-size:34px;line-height:1;color:var(--marca)}
+@media (prefers-color-scheme:dark){.destaque .pts b{color:var(--luz)}}
+.destaque .pts span{color:var(--suave);font-size:14px}
+.destaque .valor{margin-top:auto;font-size:14px;color:var(--suave)}
+.barra{height:8px;background:var(--trilho);border-radius:99px;overflow:hidden}
+.barra i{display:block;height:100%;background:var(--luz);border-radius:99px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:13px;padding:2px 10px;border-radius:99px;background:var(--baixa-f);color:var(--tinta);
+white-space:nowrap}
+.sev{font-weight:600}
+.sev.alta{background:var(--alta-f);color:var(--alta)}
+.sev.media{background:var(--media-f);color:var(--media)}
+.sev.baixa{background:var(--baixa-f);color:var(--baixa)}
+.tabela{overflow-x:auto;background:var(--cartao);border:1px solid var(--borda);border-radius:14px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:12px 14px;border-bottom:1px solid var(--borda);vertical-align:top}
+tr:last-child td{border-bottom:0}
+th{font-size:13px;color:var(--suave);font-weight:600}
+td small{color:var(--suave)}
+td.num{text-align:right;white-space:nowrap}
+td.risco{min-width:140px}
+td.risco b{display:block;margin-bottom:4px}
+.filtros{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:16px}
+.filtros button,.filtros select{font:inherit;font-size:15px;min-height:44px;padding:0 16px;
+border-radius:99px;border:1px solid var(--borda);background:var(--cartao);color:var(--tinta);
+cursor:pointer}
+.filtros button[aria-pressed=true]{background:var(--marca);color:#fff;border-color:var(--marca)}
+@media (prefers-color-scheme:dark){.filtros button[aria-pressed=true]{background:var(--luz);
+color:#0b1d33;border-color:var(--luz)}}
+.filtros :focus-visible{outline:3px solid var(--luz);outline-offset:2px}
+.filtros .conta{color:var(--suave);font-size:14px;margin-left:auto}
+.alerta{background:var(--cartao);border:1px solid var(--borda);border-radius:14px;
+padding:16px 18px;margin-bottom:12px;display:grid;grid-template-columns:6px 1fr;gap:0 16px}
+.alerta::before{content:"";grid-row:1/span 9;border-radius:99px;background:var(--baixa)}
+.alerta.alta::before{background:var(--alta)}.alerta.media::before{background:var(--media)}
+.alerta h3{margin:8px 0 4px;font-size:17px;line-height:1.3}
+.alerta p{margin:0 0 6px;color:var(--suave);max-width:80ch}
+.alerta details{font-size:14px}
+.alerta summary{cursor:pointer;color:var(--link);min-height:32px;display:flex;align-items:center}
+.contratos{display:flex;flex-wrap:wrap;gap:6px 14px;padding:4px 0}
+.contratos a{font-size:13px;font-variant-numeric:tabular-nums}
+.oculto{display:none}
+.aviso{background:var(--media-f);border:1px solid var(--borda);border-radius:14px;padding:14px 18px;
+font-size:15px;margin-top:20px}
+.aviso.final{margin-top:clamp(32px,5vw,56px)}
+.legenda{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--suave);margin-bottom:10px}
+.legenda i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;
+vertical-align:-1px}
+.grafo{background:#fff;border:1px solid var(--borda);border-radius:14px;overflow:auto}
+.grafo svg{display:block;height:auto}
+.grafo .arestas line{stroke:#c5d0dc;stroke-width:1.6}
+.grafo .forn{stroke:#0b1d33;stroke-width:1.5}
+.grafo text{text-anchor:middle;font-family:inherit;paint-order:stroke;stroke:#fff;
+stroke-width:4px;stroke-linejoin:round}
+.grafo .lf{font-size:12px;font-weight:600;fill:#1c2733}
+.grafo .ll{font-size:11px;fill:#5b6b7c}
+.grafo .pts{font-size:11px;font-weight:700;fill:#0b1d33;stroke:none}
+.orgao{background:var(--cartao);border:1px solid var(--borda);border-radius:14px;margin-bottom:10px}
+.orgao>summary{cursor:pointer;padding:14px 18px;font-weight:600;display:flex;flex-wrap:wrap;
+gap:4px 12px;align-items:center;min-height:44px}
+.orgao>summary small{color:var(--suave);font-weight:400}
+.orgao>div{padding:0 14px 4px}
+.orgao .alerta{border-color:var(--borda)}
+.vazio{color:var(--suave)}
+.grupo{background:var(--cartao);border:1px solid var(--borda);border-radius:14px;padding:18px;
+margin-bottom:14px}
+.grupo h3{margin:10px 0 4px;font-size:19px;line-height:1.3}
+.grupo .lig{color:var(--suave);margin:0 0 14px}
+.grupo .tabela{border-radius:10px}
+.matriz th{white-space:nowrap}
+.matriz td.num,.matriz th.num{text-align:right}
+.matriz .disp{background:var(--media-f)}
+.matriz th.disp{color:var(--media)}
+.matriz td.vz{color:var(--suave);text-align:right}
+.matriz td:first-child{min-width:190px}
+.matriz tfoot td{font-weight:600}
+.nota{font-size:14px;color:var(--suave);margin:10px 0 0}
+footer{color:var(--suave);font-size:13px;padding:32px max(5vw,16px);text-align:center}
+@media (max-width:640px){table{font-size:14px}.stack thead{display:none}
+.stack tr{display:grid;padding:10px 0;border-bottom:1px solid var(--borda)}
+.stack td{display:flow-root;border:0;padding:3px 14px 3px 8.5em;text-align:left}
+.stack td::before{content:attr(data-l);float:left;width:7.5em;margin-left:-7.5em;color:var(--suave);
+font-size:13px}.stack td.num{text-align:left}}
+@media print{body{background:#fff}.topo{background:#0b1d33!important;-webkit-print-color-adjust:exact;
+print-color-adjust:exact}.filtros{display:none}.oculto{display:flex}.alerta,.destaque,.orgao{
+break-inside:avoid}.grafo{overflow:visible}.grafo svg{width:100%!important}a{color:inherit}}
+@media (prefers-reduced-motion:no-preference){.barra i{transition:width .3s}}
+
+.barras{display:flex;flex-direction:column;gap:14px;background:var(--cartao);
+border:1px solid var(--borda);border-radius:14px;padding:20px}
+.linha{display:grid;grid-template-columns:minmax(180px,2fr) 3fr 56px;gap:14px;align-items:center}
+.rotulo b{display:block;font-size:15px}.rotulo small{color:var(--suave);font-size:13px}
+.trilho{height:10px;background:var(--trilho);border-radius:99px;overflow:hidden}
+.trilho i{display:block;height:100%;background:var(--luz);border-radius:4px}
+.qtd{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+@media (max-width:640px){.linha{grid-template-columns:1fr 48px}.trilho{grid-column:1/-1;order:3}}
+.semanas{width:100%;height:260px;background:var(--cartao);border:1px solid var(--borda);
+border-radius:14px;padding:12px}
+.semanas text{font-size:11px;fill:var(--suave)}.semanas .eixo{stroke:var(--borda)}
+@media (max-width:640px){.semanas{height:auto}}
+.semanas .novo,.legenda .novo{fill:var(--luz);background:var(--luz)}
+.semanas .conhecido,.legenda .conhecido{fill:var(--suave);background:var(--suave);opacity:.45}
+.legenda{display:flex;gap:18px;font-size:14px;color:var(--suave);margin:0 0 10px}
+.legenda i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;
+vertical-align:-1px}
+.passos{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.passo{background:var(--cartao);border:1px solid var(--borda);border-radius:14px;padding:18px}
+.passo b{display:block;font-size:17px;margin-bottom:4px}.passo p{margin:0;color:var(--suave)}
+.cta{display:inline-block;margin-top:18px;background:var(--luz);color:#0b1d33;font-weight:700;
+padding:12px 20px;border-radius:10px;text-decoration:none}
+.aviso{background:var(--cartao);border:1px solid var(--borda);border-left:4px solid var(--luz);
+border-radius:10px;padding:14px 18px;color:var(--suave)}
+</style></head><body>
+<header class="topo faixa"><div class="miolo">
+<div class="marca"><svg viewBox="0 0 128 128" aria-hidden="true"><rect width="128" height="128" rx="28" fill="#132a47"/><path d="M42 80L27 113M42 80L57 113M42 80V113" stroke="#9fb0c3" stroke-width="5" stroke-linecap="round"/><g transform="translate(42 80) rotate(-38)"><polygon points="16,-15 112,-44 112,44 16,15" fill="#f5b301" opacity=".55"/><rect x="-18" y="-16" width="32" height="32" rx="7" fill="#e8edf3"/><ellipse cx="14" cy="0" rx="5" ry="16" fill="#ffe08a"/><path d="M74-11L77.5-3.5L85 0L77.5 3.5L74 11L70.5 3.5L63 0L70.5-3.5Z" fill="#fff"/></g></svg><span>Holofote <small>· vigia de São Paulo (SP)</small></span></div>
+<h1>1.340 contratos de São Paulo (SP) olhados de perto. <em>178 pontos merecem conferência.</em></h1>
+<p class="sub">Contratos publicados em 15 órgãos municipais no PNCP até 14/12/2026 · primeira análise.</p>
+<div class="kpis"><div class="kpi"><b>1.340</b><span>contratos nos últimos 91 dias</span></div><div class="kpi"><b>R$ 1,4 bi</b><span>em contratos analisados</span></div><div class="kpi luz"><b>178</b><span>pontos para conferir</span></div><div class="kpi luz"><b>51</b><span>indícios graves</span></div><div class="kpi"><b>175 de 802</b><span>empresas com algum ponto</span></div></div>
+</div></header>
+<main class="faixa"><div class="miolo">
+<section><h2>Que tipo de indício aparece</h2>
+<p class="expl">Cada regra do radar procura um padrão que costuma merecer uma segunda olhada. A barra mostra quantos casos de cada tipo apareceram nos contratos do período.</p>
+<div class="barras"><div class="linha" title="Capital social baixo: 74"><div class="rotulo"><b>Capital social baixo</b><small>Contratos muito maiores que o capital social da empresa</small></div><div class="trilho"><i style="width:100.0%"></i></div><div class="qtd">74</div></div><div class="linha" title="Valor atípico: 25"><div class="rotulo"><b>Valor atípico</b><small>Valor muito acima do padrão de compras parecidas</small></div><div class="trilho"><i style="width:33.8%"></i></div><div class="qtd">25</div></div><div class="linha" title="Sócio recém-chegado: 21"><div class="rotulo"><b>Sócio recém-chegado</b><small>Troca de dono pouco antes do contrato</small></div><div class="trilho"><i style="width:28.4%"></i></div><div class="qtd">21</div></div><div class="linha" title="Empresa recém-aberta: 19"><div class="rotulo"><b>Empresa recém-aberta</b><small>Empresa aberta pouco antes de ser contratada</small></div><div class="trilho"><i style="width:25.7%"></i></div><div class="qtd">19</div></div><div class="linha" title="Contato em comum: 16"><div class="rotulo"><b>Contato em comum</b><small>Fornecedores com o mesmo endereço, telefone ou e-mail</small></div><div class="trilho"><i style="width:21.6%"></i></div><div class="qtd">16</div></div><div class="linha" title="Sócios em comum: 12"><div class="rotulo"><b>Sócios em comum</b><small>&quot;Concorrentes&quot; que são, na verdade, dos mesmos donos</small></div><div class="trilho"><i style="width:16.2%"></i></div><div class="qtd">12</div></div><div class="linha" title="Rede em vários órgãos: 6"><div class="rotulo"><b>Rede em vários órgãos</b><small>Grupo de empresas ligadas entre si fornecendo para vários órgãos</small></div><div class="trilho"><i style="width:8.1%"></i></div><div class="qtd">6</div></div><div class="linha" title="MEI acima do limite: 2"><div class="rotulo"><b>MEI acima do limite</b><small>MEI recebendo mais que o faturamento anual permitido</small></div><div class="trilho"><i style="width:2.7%"></i></div><div class="qtd">2</div></div><div class="linha" title="Concentração em um fornecedor: 2"><div class="rotulo"><b>Concentração em um fornecedor</b><small>Um fornecedor concentrando a maior parte do gasto</small></div><div class="trilho"><i style="width:2.7%"></i></div><div class="qtd">2</div></div><div class="linha" title="Possível fracionamento: 1"><div class="rotulo"><b>Possível fracionamento</b><small>Compras fatiadas para ficar abaixo do limite que exige licitação</small></div><div class="trilho"><i style="width:2.0%"></i></div><div class="qtd">1</div></div></div></section>
+<section><h2>Semana a semana</h2>
+<p class="expl">Toda segunda-feira o vigia analisa de novo os últimos 91 dias e compara com a semana anterior. Só os indícios novos viram alerta.</p>
+<p class="expl">O gráfico semana a semana aparece a partir da segunda análise. O vigia roda toda segunda-feira.</p></section>
+<section><h2>Como funciona</h2><div class="passos">
+<div class="passo"><b>1. Lê os contratos</b><p>Tudo o que a prefeitura publica no Portal Nacional de Contratações Públicas (PNCP).</p></div>
+<div class="passo"><b>2. Cruza com a Receita</b><p>Data de abertura, capital, sócios, endereço e situação de cada empresa contratada.</p></div>
+<div class="passo"><b>3. Aponta e explica</b><p>Regras transparentes marcam o que merece conferência e dizem por quê, com o link de cada contrato.</p></div>
+</div>
+<a class="cta" href="https://github.com/imneli/holofote/blob/main/docs/vigia.md">Monte o vigia da sua cidade em 5 minutos →</a></section>
+<section><p class="aviso">Indício não é prova: cada ponto é um convite para conferir os documentos originais, e muitos têm explicação perfeitamente legal. Por isso esta página mostra só números: nomes de empresas e pessoas ficam de fora de propósito.</p></section>
+</div></main>
+<footer class="faixa"><div class="miolo"><small>Gerado pelo <a href="https://github.com/imneli/holofote">Holofote</a> 0.4.0, open source (MIT). Total analisado: R$ 1.352.199.050,41.</small></div></footer>
+</body></html>
