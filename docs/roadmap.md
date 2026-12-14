@@ -18,7 +18,7 @@ nunca expor pessoas ou empresas reais como "suspeitas" em material público.
 - [x] README que funciona também no PyPI (imagens e links absolutos)
 - [x] `holofote --version`
 - [x] `CHANGELOG.md`
-- [x] Workflow de release: ao criar uma tag `v*`, roda os testes, publica no PyPI
+- [x] Workflow de release: pelo botão "Run workflow" ou ao criar uma tag `v*`, roda os testes, publica no PyPI
       (trusted publishing, sem senha guardada) e cria a release no GitHub
 - [x] Conferir o pacote: build, instalação limpa e `holofote demo` a partir do wheel
 - [ ] 👤 Tópicos do repositório no GitHub (engrenagem ao lado de "About"): `dados-abertos`, `transparencia`, `licitacoes`, `pncp`, `mcp`, `brasil`, `controle-social`
@@ -104,4 +104,12 @@ Isso deixa o GitHub publicar o pacote sem nenhuma senha guardada no repositório
    - Repository name: `holofote`
    - Workflow name: `release.yml`
    - Environment name: `pypi`
-4. Salve. Na primeira tag `v*`, o workflow cria o projeto no PyPI e publica.
+4. Salve.
+
+### Lançar uma versão
+
+1. Confira se a versão em `pyproject.toml` e `src/holofote/__init__.py` é a nova e se o
+   `CHANGELOG.md` tem a seção dela.
+2. No GitHub, vá em **Actions → Release → Run workflow**, deixe a branch `main` e confirme.
+3. O workflow roda os testes, publica no PyPI e cria a tag e a release com as notas do
+   changelog. (Criar uma tag `v*` na mão também dispara a publicação.)
