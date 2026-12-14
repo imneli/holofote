@@ -24,4 +24,5 @@ async def test_servidor_expoe_ferramentas():
         "consultar_empresa",
         "buscar_municipio",
         "analisar_orgao_publico",
+        "analisar_rede_de_orgaos",
     }

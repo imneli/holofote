@@ -1,0 +1,120 @@
+"""Análise de vários órgãos juntos (ex.: prefeituras vizinhas).
+
+Cada órgão é analisado normalmente e, em seguida, os dados de todos são cruzados para
+achar grupos de empresas que atuam em vários deles (regra `rede_entre_orgaos`).
+"""
+
+from __future__ import annotations
+
+from collections import defaultdict
+from collections.abc import Callable
+from datetime import date
+
+from holofote.fontes import PNCP, ConsultaCNPJ
+from holofote.modelos import Alerta, Empresa, OrgaoResumo, RelatorioRegional, RiscoRegional
+from holofote.radar.analise import PESOS, Coleta, coletar, montar_relatorio
+from holofote.radar.grafo import montar_grafo
+from holofote.radar.regras import rede_entre_orgaos
+from holofote.util import so_digitos
+
+MAXIMO_ORGAOS = 15
+
+
+def ranquear_regiao(
+    relatorios, alertas_rede: list[Alerta], nomes: dict[str, str], valores: dict[str, float]
+) -> list[RiscoRegional]:
+    """Soma a pontuação de cada fornecedor em todos os órgãos + alertas de rede.
+
+    Ordena primeiro por número de órgãos com indícios: o mesmo fornecedor sinalizado
+    em vários lugares é o sinal mais forte que uma análise regional pode dar.
+    """
+    pontos: dict[str, int] = defaultdict(int)
+    orgaos: dict[str, set[str]] = defaultdict(set)
+    regras: dict[str, set[str]] = defaultdict(set)
+    for rel in relatorios:
+        for r in rel.ranking:
+            pontos[r.documento] += r.pontos
+            orgaos[r.documento].add(rel.orgao_nome or rel.orgao_cnpj)
+            regras[r.documento].update(r.regras)
+    for a in alertas_rede:
+        for doc in a.fornecedores:
+            pontos[doc] += PESOS[a.severidade]
+            regras[doc].add(a.regra)
+    ranking = [
+        RiscoRegional(
+            documento=doc,
+            nome=nomes.get(doc, doc),
+            pontos=p,
+            orgaos=sorted(orgaos[doc]),
+            regras=sorted(regras[doc]),
+            valor_contratado=valores.get(doc, 0.0),
+        )
+        for doc, p in pontos.items()
+    ]
+    return sorted(ranking, key=lambda r: (-len(r.orgaos), -r.pontos, -r.valor_contratado))
+
+
+async def analisar_regiao(
+    cnpjs_orgaos: list[str],
+    data_inicial: date,
+    data_final: date,
+    *,
+    pncp: PNCP | None = None,
+    cnpj: ConsultaCNPJ | None = None,
+    progresso: Callable[[str], None] | None = None,
+) -> RelatorioRegional:
+    orgaos = list(dict.fromkeys(so_digitos(c) for c in cnpjs_orgaos))
+    if len(orgaos) < 2:
+        raise ValueError("Informe pelo menos 2 órgãos para a análise regional.")
+    if len(orgaos) > MAXIMO_ORGAOS:
+        raise ValueError(f"Máximo de {MAXIMO_ORGAOS} órgãos por análise.")
+    avisar = progresso or (lambda _msg: None)
+    pncp, cnpj = pncp or PNCP(), cnpj or ConsultaCNPJ()
+
+    coletas: list[Coleta] = []
+    for i, org in enumerate(orgaos, start=1):
+        avisar(f"[{i}/{len(orgaos)}] Órgão {org}")
+        coletas.append(
+            await coletar(org, data_inicial, data_final, pncp=pncp, cnpj=cnpj, avisar=avisar)
+        )
+
+    avisar("Cruzando fornecedores entre os órgãos...")
+    relatorios = [montar_relatorio(c, data_inicial, data_final) for c in coletas]
+    contratos = [c for col in coletas for c in col.contratos]
+    empresas: dict[str, Empresa] = {}
+    for col in coletas:
+        empresas.update(col.empresas)
+    alertas_rede = rede_entre_orgaos(contratos, empresas)
+
+    nomes = {c.fornecedor_documento: c.fornecedor_nome for c in contratos}
+    nomes.update({d: e.razao_social for d, e in empresas.items()})
+    valores: dict[str, float] = defaultdict(float)
+    for c in contratos:
+        valores[c.fornecedor_documento] += c.valor_global
+    ranking = ranquear_regiao(relatorios, alertas_rede, nomes, valores)
+
+    na_rede = sorted({d for a in alertas_rede for d in a.fornecedores})
+    orgaos_por_fornecedor: dict[str, dict[str, str]] = defaultdict(dict)
+    for c in contratos:
+        if c.fornecedor_documento in na_rede:
+            orgaos_por_fornecedor[c.fornecedor_documento][c.orgao_cnpj] = c.orgao_nome
+
+    return RelatorioRegional(
+        data_inicial=data_inicial,
+        data_final=data_final,
+        orgaos=[
+            OrgaoResumo(
+                cnpj=r.orgao_cnpj,
+                nome=r.orgao_nome,
+                total_contratos=r.total_contratos,
+                valor_total=r.valor_total,
+                alertas=len(r.alertas),
+            )
+            for r in relatorios
+        ],
+        ranking=ranking,
+        alertas_rede=alertas_rede,
+        grafo=montar_grafo(na_rede, empresas, ranking, orgaos=orgaos_por_fornecedor),
+        relatorios=relatorios,
+        cnpjs_nao_verificados=sorted({f for col in coletas for f in col.falhas}),
+    )

@@ -9,7 +9,7 @@ from __future__ import annotations
 from datetime import datetime
 from html import escape
 
-from holofote.modelos import Grafo, Relatorio
+from holofote.modelos import Grafo, Relatorio, RelatorioRegional
 from holofote.util import formatar_reais
 
 _ROTULO = {"alta": "Alta", "media": "Média", "baixa": "Baixa"}
@@ -49,7 +49,7 @@ font-size:14px;margin-top:32px}
 .legenda{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--suave);margin-bottom:8px}
 .legenda i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px}
 .grafo{background:#fff;border:1px solid var(--borda);border-radius:10px;overflow:auto}
-.grafo svg{display:block;width:100%;height:auto;min-width:600px}
+.grafo svg{display:block;height:auto}
 .grafo .arestas line{stroke:#c5d0dc;stroke-width:1.6}
 .grafo .forn{stroke:#0b1d33;stroke-width:1.5}
 .grafo text{text-anchor:middle;font-family:inherit;paint-order:stroke;stroke:#fff;
@@ -59,6 +59,10 @@ stroke-width:4px;stroke-linejoin:round}
 .grafo .ll{font-size:11px;fill:#5b6b7c}
 .grafo .pts{font-size:11px;font-weight:700;fill:#0b1d33}
 .grafo g:hover text{fill:#000}
+details{background:#fff;border:1px solid var(--borda);border-radius:10px;padding:10px 14px;
+margin-bottom:10px}
+details summary{cursor:pointer;font-weight:600}
+details .alerta{margin-top:10px}
 footer{color:var(--suave);font-size:12px;text-align:center;padding:24px}
 """
 
@@ -80,12 +84,13 @@ _COR = {
     "e-mail": "#c2418f",
 }
 _LEGENDA = [
-    ("fornecedor com indícios", "#f5b301"),
-    ("fornecedor", "#9fb0c3"),
-    ("sócio", _COR["socio"]),
-    ("endereço", _COR["endereço"]),
-    ("telefone", _COR["telefone"]),
-    ("e-mail", _COR["e-mail"]),
+    ("órgão público", "#0b1d33", "orgao"),
+    ("fornecedor com indícios", "#f5b301", "fornecedor-indicio"),
+    ("fornecedor", "#9fb0c3", "fornecedor"),
+    ("sócio", _COR["socio"], "socio"),
+    ("endereço", _COR["endereço"], "endereço"),
+    ("telefone", _COR["telefone"], "telefone"),
+    ("e-mail", _COR["e-mail"], "e-mail"),
 ]
 
 
@@ -116,6 +121,14 @@ def svg_grafo(grafo: Grafo) -> str:
             )
             if n.pontos:
                 texto += f'<text x="{x}" y="{y + 4:.1f}" class="pts">{n.pontos}</text>'
+        elif n.tipo == "orgao":
+            forma = (
+                f'<rect x="{x - 13}" y="{y - 13}" width="26" height="26" rx="5" '
+                f'fill="#0b1d33"/><path d="M{x - 7} {y + 6}h14M{x - 6} {y + 4}v-7M{x} {y + 4}v-7'
+                f'M{x + 6} {y + 4}v-7M{x - 8} {y - 5}l8-5 8 5z" stroke="#f5b301" '
+                f'stroke-width="1.6" fill="none"/>'
+            )
+            texto = f'<text x="{x}" y="{y + 29}" class="lf">{escape(_curto(n.rotulo, 34))}</text>'
         elif n.tipo == "socio":
             forma = f'<circle cx="{x}" cy="{y}" r="7" fill="{_COR["socio"]}"/>'
             texto = f'<text x="{x}" y="{y + 20}" class="ll">{escape(_curto(n.rotulo, 26))}</text>'
@@ -132,8 +145,13 @@ def svg_grafo(grafo: Grafo) -> str:
             )
             texto = f'<text x="{x}" y="{y + 21}" class="ll">{escape(n.rotulo)}</text>'
         nos.append(f"<g>{titulo}{forma}{texto}</g>")
+    presentes = {n.tipo for n in grafo.nos} | {
+        "fornecedor-indicio" for n in grafo.nos if n.tipo == "fornecedor" and n.pontos
+    }
     legenda = "".join(
-        f'<span><i style="background:{cor}"></i>{rotulo}</span>' for rotulo, cor in _LEGENDA
+        f'<span><i style="background:{cor}"></i>{rotulo}</span>'
+        for rotulo, cor, tipo in _LEGENDA
+        if tipo in presentes
     )
     return (
         "<h2>Rede de relações</h2>"
@@ -143,9 +161,69 @@ def svg_grafo(grafo: Grafo) -> str:
         "de risco. Telefones e e-mails aparecem mascarados.</p>"
         f'<div class="legenda">{legenda}</div>'
         f'<div class="grafo"><svg viewBox="0 0 {grafo.largura} {grafo.altura}" '
+        f'style="width:max(100%, {grafo.largura:.0f}px)" '
         f'role="img" aria-label="Rede de relações entre fornecedores">'
         f'<g class="arestas">{linhas}</g>{"".join(nos)}</svg></div>'
     )
+
+
+def _cartoes(alertas: list, max_links: int = 8) -> str:
+    cartoes = []
+    for a in alertas:
+        links = "".join(
+            f'<a href="{_link_contrato(c)}" target="_blank" rel="noopener">{escape(c)}</a>'
+            for c in a.contratos[:max_links]
+        )
+        extra = (
+            f" <small>+{len(a.contratos) - max_links}</small>"
+            if len(a.contratos) > max_links
+            else ""
+        )
+        cartoes.append(
+            f'<div class="alerta {a.severidade}"><span class="tag {a.severidade}">'
+            f"{_ROTULO[a.severidade]}</span><span class=tag>{escape(a.regra)}</span>"
+            f"<h3>{escape(a.titulo)}</h3><p>{escape(a.descricao)}</p>"
+            f"<div>{links}{extra}</div></div>"
+        )
+    return "".join(cartoes) or "<p>Nenhum indício encontrado pelas regras atuais.</p>"
+
+
+def _incompleto(falhas: list[str]) -> str:
+    if not falhas:
+        return ""
+    return (
+        f'<div class="aviso">Não foi possível consultar o cadastro de {len(falhas)} '
+        f"fornecedor(es): {escape(', '.join(falhas[:20]))}. As regras cadastrais não foram "
+        "aplicadas a eles. Gere o relatório de novo para completar.</div>"
+    )
+
+
+def _numeros(itens: list[tuple[str, str]]) -> str:
+    return (
+        '<div class="numeros">'
+        + "".join(f"<div class=numero><b>{v}</b><span>{r}</span></div>" for v, r in itens)
+        + "</div>"
+    )
+
+
+def _pagina(titulo: str, subtitulo: str, corpo: str, aviso: str) -> str:
+    return f"""<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Holofote — {titulo}</title><style>{_CSS}</style></head>
+<body>
+<header><div class="marca">HOLOFOTE · RADAR DE CONTRATAÇÕES PÚBLICAS</div>
+<h1>{titulo}</h1>
+<p>{subtitulo}</p>
+</header>
+<main>
+{corpo}
+<div class="aviso">⚠️ {escape(aviso)}</div>
+</main>
+<footer>Gerado pelo Holofote em {datetime.now():%d/%m/%Y %H:%M} · dados: PNCP e Receita Federal
+(via BrasilAPI) · software livre (MIT)</footer>
+</body></html>
+"""
 
 
 def gerar_html(rel: Relatorio, max_links: int = 8) -> str:
@@ -166,62 +244,77 @@ def gerar_html(rel: Relatorio, max_links: int = 8) -> str:
         if rel.ranking
         else ""
     )
-
-    grafo = svg_grafo(rel.grafo)
-
-    cartoes = []
-    for a in rel.alertas:
-        links = "".join(
-            f'<a href="{_link_contrato(c)}" target="_blank" rel="noopener">{escape(c)}</a>'
-            for c in a.contratos[:max_links]
+    corpo = (
+        _numeros(
+            [
+                (str(rel.total_contratos), "contratos analisados"),
+                (formatar_reais(rel.valor_total), "valor total"),
+                (str(len(rel.alertas)), "alertas"),
+                (str(altas), "de severidade alta"),
+                (f"{verificados}/{rel.fornecedores_pj}", "empresas com cadastro verificado"),
+            ]
         )
-        extra = (
-            f" <small>+{len(a.contratos) - max_links}</small>"
-            if len(a.contratos) > max_links
+        + _incompleto(rel.cnpjs_nao_verificados)
+        + ranking
+        + svg_grafo(rel.grafo)
+        + "<h2>Alertas</h2>"
+        + _cartoes(rel.alertas, max_links)
+    )
+    subtitulo = (
+        f"CNPJ {escape(rel.orgao_cnpj)} · {rel.data_inicial:%d/%m/%Y} a {rel.data_final:%d/%m/%Y}"
+    )
+    return _pagina(titulo, subtitulo, corpo, rel.aviso)
+
+
+def gerar_html_regional(rel: RelatorioRegional, max_links: int = 8) -> str:
+    valor = sum(o.valor_total for o in rel.orgaos)
+    contratos = sum(o.total_contratos for o in rel.orgaos)
+    em_varios = [r for r in rel.ranking if len(r.orgaos) >= 2]
+
+    linhas_orgaos = "".join(
+        f"<tr><td>{escape(o.nome or o.cnpj)}<br><small>{escape(o.cnpj)}</small></td>"
+        f"<td class=num>{o.total_contratos}</td><td class=num>{formatar_reais(o.valor_total)}</td>"
+        f"<td class=num>{o.alertas}</td></tr>"
+        for o in rel.orgaos
+    )
+    linhas_ranking = "".join(
+        f"<tr><td>{i}</td><td>{escape(r.nome)}<br><small>{escape(r.documento)}</small></td>"
+        f"<td>{escape(' · '.join(r.orgaos)) or '—'}</td><td class=num><b>{r.pontos}</b></td>"
+        f"<td>{escape(', '.join(r.regras))}</td>"
+        f"<td class=num>{formatar_reais(r.valor_contratado)}</td></tr>"
+        for i, r in enumerate(rel.ranking[:20], start=1)
+    )
+    por_orgao = "".join(
+        f"<details><summary>{escape(r.orgao_nome or r.orgao_cnpj)} · {len(r.alertas)} alertas"
+        f"</summary>{_cartoes(r.alertas, max_links)}</details>"
+        for r in rel.relatorios
+    )
+    corpo = (
+        _numeros(
+            [
+                (str(len(rel.orgaos)), "órgãos"),
+                (str(contratos), "contratos analisados"),
+                (formatar_reais(valor), "valor total"),
+                (str(len(rel.alertas_rede)), "grupos atuando em vários órgãos"),
+                (str(len(em_varios)), "fornecedores com indícios em 2+ órgãos"),
+            ]
+        )
+        + _incompleto(rel.cnpjs_nao_verificados)
+        + "<h2>Órgãos analisados</h2><table><tr><th>Órgão</th><th>Contratos</th>"
+        f"<th>Valor</th><th>Alertas</th></tr>{linhas_orgaos}</table>"
+        + (
+            "<h2>Fornecedores com mais indícios na região</h2><table><tr><th>#</th>"
+            "<th>Fornecedor</th><th>Órgãos com indícios</th><th>Pontos</th><th>Regras</th>"
+            f"<th>Valor contratado</th></tr>{linhas_ranking}</table>"
+            if rel.ranking
             else ""
         )
-        cartoes.append(
-            f'<div class="alerta {a.severidade}"><span class="tag {a.severidade}">'
-            f"{_ROTULO[a.severidade]}</span><span class=tag>{escape(a.regra)}</span>"
-            f"<h3>{escape(a.titulo)}</h3><p>{escape(a.descricao)}</p>"
-            f"<div>{links}{extra}</div></div>"
-        )
-    incompleto = (
-        f'<div class="aviso">Não foi possível consultar o cadastro de '
-        f"{len(rel.cnpjs_nao_verificados)} fornecedor(es): "
-        f"{escape(', '.join(rel.cnpjs_nao_verificados[:20]))}. As regras cadastrais não foram "
-        "aplicadas a eles. Gere o relatório de novo para completar.</div>"
-        if rel.cnpjs_nao_verificados
-        else ""
+        + svg_grafo(rel.grafo)
+        + "<h2>Grupos atuando em vários órgãos</h2>"
+        + _cartoes(rel.alertas_rede, max_links)
+        + f"<h2>Alertas por órgão</h2>{por_orgao}"
     )
-    alertas = "".join(cartoes) or "<p>Nenhum indício encontrado pelas regras atuais.</p>"
-
-    return f"""<!DOCTYPE html>
-<html lang="pt-BR"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Holofote — {titulo}</title><style>{_CSS}</style></head>
-<body>
-<header><div class="marca">HOLOFOTE · RADAR DE CONTRATAÇÕES PÚBLICAS</div>
-<h1>{titulo}</h1>
-<p>CNPJ {escape(rel.orgao_cnpj)} · {rel.data_inicial:%d/%m/%Y} a {rel.data_final:%d/%m/%Y}</p>
-</header>
-<main>
-<div class="numeros">
-<div class=numero><b>{rel.total_contratos}</b><span>contratos analisados</span></div>
-<div class=numero><b>{formatar_reais(rel.valor_total)}</b><span>valor total</span></div>
-<div class=numero><b>{len(rel.alertas)}</b><span>alertas</span></div>
-<div class=numero><b>{altas}</b><span>de severidade alta</span></div>
-<div class=numero><b>{verificados}/{rel.fornecedores_pj}</b>
-<span>empresas com cadastro verificado</span></div>
-</div>
-{incompleto}
-{ranking}
-{grafo}
-<h2>Alertas</h2>
-{alertas}
-<div class="aviso">⚠️ {escape(rel.aviso)}</div>
-</main>
-<footer>Gerado pelo Holofote em {datetime.now():%d/%m/%Y %H:%M} · dados: PNCP e Receita Federal
-(via BrasilAPI) · software livre (MIT)</footer>
-</body></html>
-"""
+    subtitulo = (
+        f"{len(rel.orgaos)} órgãos · {rel.data_inicial:%d/%m/%Y} a {rel.data_final:%d/%m/%Y}"
+    )
+    return _pagina("Análise regional", subtitulo, corpo, rel.aviso)

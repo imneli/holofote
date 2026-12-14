@@ -18,6 +18,18 @@ endereço + mesmos sócios é muito mais forte que dois alertas do mesmo tipo.
 
 ---
 
+## `rede_entre_orgaos` (média; alta em 3+ órgãos ou com concorrência repetida)
+Só dispara na análise regional (`holofote rede`). Junta as empresas ligadas por sócio,
+endereço, telefone ou e-mail (com ligações transitivas: A–B pelo sócio e B–C pelo
+telefone formam um grupo só) e aponta os grupos que fornecem para mais de um órgão.
+
+Severidade **alta** quando o grupo atua em 3 ou mais órgãos, ou quando duas empresas do
+grupo fornecem para o **mesmo** órgão em pelo menos dois órgãos. É o padrão de
+concorrência simulada que se repete de prefeitura em prefeitura.
+
+**Falsos positivos conhecidos:** grupos econômicos legítimos com atuação regional. Atuar
+em vários municípios é legal; o que pesa é aparecerem como concorrentes.
+
 ## `socios_em_comum` (alta)
 Fornecedores diferentes do mesmo órgão com pelo menos um sócio em comum (nome + trecho
 visível do CPF, para reduzir homônimos). Pode indicar concorrência simulada.

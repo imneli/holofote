@@ -13,8 +13,9 @@ from mcp.server.mcpserver import MCPServer
 from pydantic import Field
 
 from holofote.fontes import IBGE, PNCP, ConsultaCNPJ
-from holofote.modelos import Empresa, Municipio, Relatorio
+from holofote.modelos import Empresa, Municipio, Relatorio, RelatorioRegional
 from holofote.radar import REGRAS, analisar_orgao
+from holofote.radar.regional import analisar_regiao
 
 mcp = MCPServer(
     "holofote",
@@ -92,6 +93,21 @@ async def analisar_orgao_publico(
     Pode levar alguns minutos em órgãos grandes.
     """
     return await analisar_orgao(cnpj_orgao, data_inicial, data_final, pncp=_pncp, cnpj=_cnpj)
+
+
+@mcp.tool()
+async def analisar_rede_de_orgaos(
+    cnpjs_orgaos: Annotated[
+        list[str], Field(description="CNPJs de 2 a 15 órgãos, ex.: prefeituras vizinhas")
+    ],
+    data_inicial: Data,
+    data_final: Data,
+) -> RelatorioRegional:
+    """Cruza os fornecedores de vários órgãos atrás de grupos de empresas ligadas (mesmos
+    sócios, endereço ou contatos) que atuam em vários deles, além de somar os indícios
+    de cada fornecedor na região. Pode levar vários minutos.
+    """
+    return await analisar_regiao(cnpjs_orgaos, data_inicial, data_final, pncp=_pncp, cnpj=_cnpj)
 
 
 @mcp.resource("holofote://regras")

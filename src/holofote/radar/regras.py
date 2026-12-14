@@ -350,6 +350,27 @@ def contatos(emp: Empresa) -> list[tuple[str, str]]:
     return pares
 
 
+def membros_ligados(tipo: str, docs: set[str], empresas: dict[str, Empresa]) -> set[str]:
+    """Quais empresas de `docs` uma ligação compartilhada realmente une.
+
+    Telefone e e-mail em comum entre empresas de ramos diferentes (ex.: supermercado,
+    clínica e oficina) quase sempre são do contador. Cartel precisa vender a mesma
+    coisa: para esses tipos, só contam empresas da mesma divisão de CNAE (2 dígitos).
+    Endereço e sócio valem sempre.
+    """
+    if tipo in ("telefone", "e-mail"):
+        if len(docs) > MAX_EMPRESAS_POR_CONTATO:
+            return set()
+        por_ramo: dict[str, set[str]] = defaultdict(set)
+        for d in docs:
+            if (emp := empresas.get(d)) and emp.cnae_codigo:
+                por_ramo[emp.cnae_codigo[:2]].add(d)
+        docs = {d for grupo in por_ramo.values() if len(grupo) > 1 for d in grupo}
+    elif tipo == "endereço" and len(docs) > MAX_EMPRESAS_POR_CONTATO:
+        return set()  # centro comercial / endereço de contador
+    return docs if len(docs) > 1 and empresas_distintas(docs) else set()
+
+
 @regra("contato_em_comum")
 def contato_em_comum(
     contratos: list[Contrato],
@@ -370,8 +391,10 @@ def contato_em_comum(
 
     grupos: dict[frozenset[str], dict[str, str]] = defaultdict(dict)
     for (tipo, valor), docs in por_chave.items():
-        if 1 < len(docs) <= max_empresas:
-            grupos[frozenset(docs)][tipo] = valor
+        if len(docs) > max_empresas:
+            continue
+        if ligados := membros_ligados(tipo, docs, empresas):
+            grupos[frozenset(ligados)][tipo] = valor
 
     alertas = []
     for docs, compartilhado in grupos.items():
@@ -569,4 +592,100 @@ def valor_atipico(
                     },
                 )
             )
+    return alertas
+
+
+# =========================================================================== entre órgãos
+
+
+@regra("rede_entre_orgaos")
+def rede_entre_orgaos(contratos: list[Contrato], empresas: dict[str, Empresa]) -> list[Alerta]:
+    """Grupo de empresas ligadas entre si (sócios, endereço, telefone ou e-mail) que
+    fornece para VÁRIOS órgãos.
+
+    É o padrão de cartel que "roda" entre prefeituras vizinhas: as mesmas pessoas, com
+    CNPJs diferentes, aparecendo como concorrentes em vários lugares. Só dispara quando
+    a análise cobre mais de um órgão (comando `holofote rede`).
+
+    Severidade alta quando o grupo atua em 3+ órgãos ou quando duas empresas do grupo
+    fornecem para o MESMO órgão em pelo menos dois órgãos (concorrência simulada repetida).
+    """
+    fornecedores = _por_fornecedor(contratos)
+    orgaos_de = {d: {c.orgao_cnpj for c in cs} for d, cs in fornecedores.items()}
+    nome_orgao = {c.orgao_cnpj: c.orgao_nome for c in contratos}
+    if len(nome_orgao) < 2:
+        return []
+
+    # Ligações compartilhadas, com os mesmos filtros das regras de conluio
+    ligacoes: dict[tuple[str, str], set[str]] = defaultdict(set)
+    rotulo: dict[tuple[str, str], str] = {}
+    for doc in fornecedores:
+        emp = empresas.get(doc)
+        if not emp:
+            continue
+        for s in emp.socios:
+            ligacoes[("sócio", s.chave)].add(doc)
+            rotulo[("sócio", s.chave)] = s.nome
+        for par in contatos(emp):
+            ligacoes[par].add(doc)
+
+    pai = {d: d for d in fornecedores}
+
+    def raiz(d: str) -> str:
+        while pai[d] != d:
+            pai[d] = pai[pai[d]]
+            d = pai[d]
+        return d
+
+    usadas: dict[str, list[str]] = defaultdict(list)  # componente -> descrições das ligações
+    for (tipo, valor), docs in ligacoes.items():
+        docs = membros_ligados(tipo, docs, empresas)
+        if not docs:
+            continue
+        primeiro, *resto = sorted(docs)
+        for d in resto:
+            pai[raiz(d)] = raiz(primeiro)
+        usadas[primeiro].append(f"sócio {rotulo[(tipo, valor)]}" if tipo == "sócio" else tipo)
+
+    grupos: dict[str, set[str]] = defaultdict(set)
+    for d in fornecedores:
+        grupos[raiz(d)].add(d)
+    descricoes: dict[str, list[str]] = defaultdict(list)
+    for d, ls in usadas.items():
+        descricoes[raiz(d)].extend(ls)
+
+    alertas = []
+    for r, docs in grupos.items():
+        if len(docs) < 2 or not empresas_distintas(docs):
+            continue
+        orgaos = set().union(*(orgaos_de[d] for d in docs))
+        if len(orgaos) < 2:
+            continue
+        por_orgao = {o: sorted(d for d in docs if o in orgaos_de[d]) for o in sorted(orgaos)}
+        disputados = [o for o, ds in por_orgao.items() if empresas_distintas(set(ds))]
+        forte = len(orgaos) >= 3 or len(disputados) >= 2
+        nomes = sorted(_nome(d, empresas, contratos) for d in docs)
+        onde = "; ".join(
+            f"{nome_orgao[o]} ({len(ds)} empresa{'s' if len(ds) > 1 else ''})"
+            for o, ds in por_orgao.items()
+        )
+        ligacoes_txt = ", ".join(sorted(set(descricoes[r])))
+        alertas.append(
+            Alerta(
+                regra="rede_entre_orgaos",
+                severidade=Severidade.ALTA if forte else Severidade.MEDIA,
+                titulo=f"Grupo de {len(docs)} empresas ligadas atua em {len(orgaos)} órgãos",
+                descricao=(
+                    f"{', '.join(nomes)} são ligadas por: {ligacoes_txt}. Fornecem para: {onde}."
+                ),
+                contratos=[c.id for d in sorted(docs) for c in fornecedores[d]],
+                fornecedores=sorted(docs),
+                evidencias={
+                    "cnpjs": sorted(docs),
+                    "orgaos": por_orgao,
+                    "orgaos_com_concorrencia_interna": disputados,
+                    "ligacoes": sorted(set(descricoes[r])),
+                },
+            )
+        )
     return alertas

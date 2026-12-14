@@ -79,12 +79,14 @@ def test_converte_empresa_brasilapi():
             "razao_social": "EMPRESA X LTDA",
             "data_inicio_atividade": "2024-05-01",
             "capital_social": 10000,
+            "cnae_fiscal": 4644301,
             "descricao_situacao_cadastral": "ATIVA",
             "qsa": [{"nome_socio": "JOAO", "cnpj_cpf_do_socio": "***123456**"}],
         }
     )
     assert e.data_inicio_atividade == date(2024, 5, 1)
     assert e.socios[0].chave == "JOAO|***123456**"
+    assert e.cnae_codigo == "4644301"
 
 
 async def test_cnpj_invalido_nem_chama_a_api():

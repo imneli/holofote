@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import date
 
 from holofote.fontes import PNCP, ConsultaCNPJ
@@ -70,6 +71,78 @@ def ranquear(
     return sorted(ranking, key=lambda r: (-r.pontos, -r.valor_contratado))
 
 
+@dataclass
+class Coleta:
+    """Dados brutos de um órgão, antes das regras: base para análises individuais e regionais."""
+
+    cnpj_orgao: str
+    contratos: list[Contrato]
+    empresas: dict[str, Empresa]
+    falhas: list[str]
+
+    @property
+    def fornecedores_pj(self) -> list[str]:
+        return [c.fornecedor_documento for c in self.contratos if c.fornecedor_e_empresa]
+
+    @property
+    def orgao_nome(self) -> str | None:
+        return self.contratos[0].orgao_nome if self.contratos else None
+
+
+async def coletar(
+    cnpj_orgao: str,
+    data_inicial: date,
+    data_final: date,
+    *,
+    pncp: PNCP,
+    cnpj: ConsultaCNPJ,
+    limite_contratos: int = 2000,
+    verificar_fracionamento: bool = True,
+    avisar: Callable[[str], None] = lambda _msg: None,
+) -> Coleta:
+    """Baixa contratos e cadastro dos fornecedores e enriquece o que for necessário."""
+    cnpj_orgao = so_digitos(cnpj_orgao)
+    avisar("Baixando contratos do PNCP...")
+    contratos: list[Contrato] = []
+    async for c in pncp.contratos(
+        data_inicial, data_final, cnpj_orgao=cnpj_orgao, limite=limite_contratos
+    ):
+        contratos.append(c)
+        if len(contratos) % 500 == 0:
+            avisar(f"  {len(contratos)} contratos...")
+    fornecedores_pj = {c.fornecedor_documento for c in contratos if c.fornecedor_e_empresa}
+    avisar(
+        f"{len(contratos)} contratos. Consultando o cadastro de "
+        f"{len(fornecedores_pj)} empresas na Receita..."
+    )
+    empresas, falhas = await cnpj.varias(sorted(fornecedores_pj))
+    if verificar_fracionamento and (suspeitas := candidatos_fracionamento(contratos)):
+        avisar(f"Verificando a modalidade de {len(suspeitas)} compras suspeitas...")
+        contratos = await pncp.com_modalidades(contratos, suspeitas)
+    return Coleta(cnpj_orgao, contratos, empresas, falhas)
+
+
+def montar_relatorio(
+    coleta: Coleta, data_inicial: date, data_final: date, regras: list[str] | None = None
+) -> Relatorio:
+    alertas = aplicar_regras(coleta.contratos, coleta.empresas, regras)
+    ranking = ranquear(alertas, coleta.contratos, coleta.empresas)
+    fornecedores = coleta.fornecedores_pj
+    return Relatorio(
+        orgao_cnpj=coleta.cnpj_orgao,
+        orgao_nome=coleta.orgao_nome,
+        data_inicial=data_inicial,
+        data_final=data_final,
+        total_contratos=len(coleta.contratos),
+        valor_total=sum(c.valor_global for c in coleta.contratos),
+        alertas=alertas,
+        ranking=ranking,
+        grafo=montar_grafo(fornecedores, coleta.empresas, ranking),
+        fornecedores_pj=len(set(fornecedores)),
+        cnpjs_nao_verificados=coleta.falhas,
+    )
+
+
 async def analisar_orgao(
     cnpj_orgao: str,
     data_inicial: date,
@@ -81,44 +154,16 @@ async def analisar_orgao(
     regras: list[str] | None = None,
     progresso: Callable[[str], None] | None = None,
 ) -> Relatorio:
-    avisar = progresso or (lambda _msg: None)
-    pncp = pncp or PNCP()
-    cnpj = cnpj or ConsultaCNPJ()
-    cnpj_orgao = so_digitos(cnpj_orgao)
-
-    avisar("Baixando contratos do PNCP...")
-    contratos: list[Contrato] = []
-    async for c in pncp.contratos(
-        data_inicial, data_final, cnpj_orgao=cnpj_orgao, limite=limite_contratos
-    ):
-        contratos.append(c)
-        if len(contratos) % 500 == 0:
-            avisar(f"  {len(contratos)} contratos...")
-    fornecedores_pj = [c.fornecedor_documento for c in contratos if c.fornecedor_e_empresa]
-    avisar(
-        f"{len(contratos)} contratos. Consultando o cadastro de "
-        f"{len(set(fornecedores_pj))} empresas na Receita..."
+    coleta = await coletar(
+        cnpj_orgao,
+        data_inicial,
+        data_final,
+        pncp=pncp or PNCP(),
+        cnpj=cnpj or ConsultaCNPJ(),
+        limite_contratos=limite_contratos,
+        verificar_fracionamento=not regras or "fracionamento" in regras,
+        avisar=progresso or (lambda _msg: None),
     )
-    empresas, falhas = await cnpj.varias(fornecedores_pj)
-    if not regras or "fracionamento" in regras:
-        suspeitas = candidatos_fracionamento(contratos)
-        if suspeitas:
-            avisar(f"Verificando a modalidade de {len(suspeitas)} compras suspeitas...")
-            contratos = await pncp.com_modalidades(contratos, suspeitas)
-    avisar("Aplicando as regras do radar...")
-    alertas = aplicar_regras(contratos, empresas, regras)
-    ranking = ranquear(alertas, contratos, empresas)
-
-    return Relatorio(
-        orgao_cnpj=cnpj_orgao,
-        orgao_nome=contratos[0].orgao_nome if contratos else None,
-        data_inicial=data_inicial,
-        data_final=data_final,
-        total_contratos=len(contratos),
-        valor_total=sum(c.valor_global for c in contratos),
-        alertas=alertas,
-        ranking=ranking,
-        grafo=montar_grafo(fornecedores_pj, empresas, ranking),
-        fornecedores_pj=len(set(fornecedores_pj)),
-        cnpjs_nao_verificados=falhas,
-    )
+    if progresso:
+        progresso("Aplicando as regras do radar...")
+    return montar_relatorio(coleta, data_inicial, data_final, regras)

@@ -72,6 +72,7 @@ class Empresa(BaseModel):
     natureza_juridica: str | None = None
     mei: bool = Field(default=False, description="Optante pelo MEI (microempreendedor individual)")
     cnae_principal: str | None = None
+    cnae_codigo: str | None = Field(default=None, description="CNAE principal, 7 dígitos")
     logradouro: str | None = None
     numero: str | None = None
     cep: str | None = None
@@ -135,7 +136,7 @@ class No(BaseModel):
     """Nó do grafo de relações; x/y já vêm calculados pelo layout."""
 
     id: str
-    tipo: str = Field(description="fornecedor, socio, endereço, telefone ou e-mail")
+    tipo: str = Field(description="fornecedor, socio, endereço, telefone, e-mail ou orgao")
     rotulo: str
     pontos: int = 0
     x: float = 0.0
@@ -180,4 +181,39 @@ class Relatorio(BaseModel):
     aviso: str = (
         "Alertas são indícios estatísticos e cadastrais, não provas de irregularidade. "
         "Sempre confira os documentos originais antes de tirar conclusões."
+    )
+
+
+class OrgaoResumo(BaseModel):
+    cnpj: str
+    nome: str | None = None
+    total_contratos: int
+    valor_total: float
+    alertas: int
+
+
+class RiscoRegional(BaseModel):
+    """Fornecedor visto em toda a região: indícios somados de todos os órgãos."""
+
+    documento: str
+    nome: str
+    pontos: int
+    orgaos: list[str] = Field(description="Órgãos em que o fornecedor tem indícios")
+    regras: list[str]
+    valor_contratado: float
+
+
+class RelatorioRegional(BaseModel):
+    data_inicial: date
+    data_final: date
+    orgaos: list[OrgaoResumo]
+    ranking: list[RiscoRegional]
+    alertas_rede: list[Alerta] = Field(description="Grupos de empresas atuando em vários órgãos")
+    grafo: Grafo = Field(default_factory=lambda: Grafo())
+    relatorios: list[Relatorio] = Field(description="Relatório individual de cada órgão")
+    cnpjs_nao_verificados: list[str] = Field(default_factory=list)
+    aviso: str = (
+        "Alertas são indícios estatísticos e cadastrais, não provas de irregularidade. "
+        "Empresas do mesmo grupo econômico atuando em vários municípios é algo comum e "
+        "legal; o que merece atenção é elas aparecerem como concorrentes."
     )

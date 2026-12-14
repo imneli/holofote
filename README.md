@@ -27,6 +27,7 @@ Já existem ótimos projetos que *buscam* dados públicos. O Holofote *interpret
 | | |
 |---|---|
 | 🧩 **Cruza fontes** | Contrato (PNCP) + cadastro da empresa e sócios (Receita) + modalidade da compra |
+| 🗺️ **Visão regional** | Cruza várias prefeituras e acha o mesmo grupo de empresas "rodando" entre elas |
 | 🕸️ **Rede de relações** | Grafo mostrando quem está ligado a quem por sócios, endereços, telefones e e-mails |
 | 🏆 **Ranking de risco** | Um indício isolado vale pouco. Vários indícios de naturezas diferentes no mesmo fornecedor são um padrão |
 | 🎯 **Poucos falsos positivos** | Trata MEI à parte, ignora matriz/filial, separa contador de laranja e só aponta fracionamento quando a compra foi mesmo uma dispensa |
@@ -74,6 +75,12 @@ cd holofote && uv sync
 uv run holofote radar <CNPJ_DO_ORGAO> --de 2024-01-01 --ate 2024-03-31 --html relatorio.html
 ```
 
+Para cruzar vários órgãos (ex.: prefeituras vizinhas) atrás de grupos de empresas que atuam em todos eles:
+
+```bash
+uv run holofote rede <CNPJ_1> <CNPJ_2> <CNPJ_3> --de 2024-01-01 --ate 2024-03-31 --html regiao.html
+```
+
 Dica: o CNPJ do órgão (prefeitura, secretaria, fundo) aparece no próprio PNCP. Rodar de novo é rápido, porque as consultas ficam em cache em `~/.cache/holofote`.
 
 ## Usando com IA (MCP)
@@ -102,6 +109,7 @@ Aí é só perguntar: *"Analise os contratos da prefeitura de Exemplo no último
 | Ferramenta | O que faz |
 |---|---|
 | `analisar_orgao_publico` | Roda o radar completo e devolve alertas + ranking |
+| `analisar_rede_de_orgaos` | Cruza 2 a 15 órgãos atrás de grupos de empresas ligadas |
 | `buscar_contratos` | Lista contratos do PNCP por período e órgão |
 | `consultar_empresa` | Cadastro de um CNPJ: abertura, capital, situação, sócios |
 | `buscar_municipio` | Nome do município → código IBGE |
@@ -110,6 +118,7 @@ Aí é só perguntar: *"Analise os contratos da prefeitura de Exemplo no último
 
 | Regra | O que procura |
 |---|---|
+| `rede_entre_orgaos` | Grupo de empresas ligadas entre si fornecendo para vários órgãos (análise regional) |
 | `socios_em_comum` | "Concorrentes" que são, na verdade, dos mesmos donos |
 | `contato_em_comum` | Fornecedores com o mesmo endereço, telefone ou e-mail (ignorando contadores) |
 | `fracionamento` | Dispensas fatiadas para ficar abaixo do limite legal (Lei 14.133, art. 75) |
@@ -134,7 +143,7 @@ O raciocínio, os limites e os falsos positivos conhecidos de cada regra estão 
 ```
 src/holofote/
 ├── fontes/        conectores: PNCP, BrasilAPI (Receita), IBGE → modelos comuns
-├── radar/         regras (funções puras), limites legais e ranking
+├── radar/         regras (funções puras), limites legais, ranking, grafo e análise regional
 ├── servidor.py    servidor MCP
 ├── cli.py         linha de comando
 └── relatorio_html.py

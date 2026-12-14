@@ -266,3 +266,42 @@ class TestFracionamento:
     def test_abaixo_do_limite_somado_nao_alerta(self, contrato):
         cs = [contrato(valor_global=20_000.0, compra_id=f"c{i}") for i in range(2)]
         assert fracionamento(cs, {}) == []
+
+
+class TestRamoDeAtividade:
+    """Telefone/e-mail só ligam empresas do mesmo ramo; endereço e sócio sempre ligam."""
+
+    def test_telefone_entre_ramos_diferentes_e_do_contador(self, contrato, empresa):
+        cs = [contrato(fornecedor_documento=A), contrato(fornecedor_documento=B)]
+        emps = {
+            A: empresa(A, telefones=["6233334444"], cnae_codigo="4711302"),  # supermercado
+            B: empresa(B, telefones=["6233334444"], cnae_codigo="8640205"),  # diagnóstico
+        }
+        assert contato_em_comum(cs, emps) == []
+
+    def test_telefone_no_mesmo_ramo_alerta(self, contrato, empresa):
+        cs = [contrato(fornecedor_documento=A), contrato(fornecedor_documento=B)]
+        emps = {
+            A: empresa(A, telefones=["6233334444"], cnae_codigo="4644301"),
+            B: empresa(B, telefones=["6233334444"], cnae_codigo="4645101"),
+        }
+        assert len(contato_em_comum(cs, emps)) == 1
+
+    def test_so_as_empresas_do_mesmo_ramo_entram_no_grupo(self, contrato, empresa):
+        cs = [contrato(fornecedor_documento=d) for d in (A, B, C)]
+        emps = {
+            A: empresa(A, telefones=["6233334444"], cnae_codigo="4644301"),
+            B: empresa(B, telefones=["6233334444"], cnae_codigo="4644301"),
+            C: empresa(C, telefones=["6233334444"], cnae_codigo="4711302"),
+        }
+        [alerta] = contato_em_comum(cs, emps)
+        assert alerta.fornecedores == [A, B]
+
+    def test_endereco_vale_entre_ramos_diferentes(self, contrato, empresa):
+        cs = [contrato(fornecedor_documento=A), contrato(fornecedor_documento=B)]
+        end = dict(cep="73820000", logradouro="Rua 1", numero="10")
+        emps = {
+            A: empresa(A, cnae_codigo="4711302", **end),
+            B: empresa(B, cnae_codigo="8640205", **end),
+        }
+        assert len(contato_em_comum(cs, emps)) == 1

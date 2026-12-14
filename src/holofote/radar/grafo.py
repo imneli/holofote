@@ -11,9 +11,10 @@ from __future__ import annotations
 
 import math
 from collections import defaultdict
+from collections.abc import Sequence
 
-from holofote.modelos import Aresta, Empresa, Grafo, No, RiscoFornecedor
-from holofote.radar.regras import MAX_EMPRESAS_POR_CONTATO, contatos, empresas_distintas
+from holofote.modelos import Aresta, Empresa, Grafo, No, RiscoFornecedor, RiscoRegional
+from holofote.radar.regras import contatos, membros_ligados
 
 # --------------------------------------------------------------------------- rótulos
 
@@ -42,9 +43,15 @@ def _rotulo_contato(tipo: str, valor: str, emp: Empresa) -> str:
 def montar_grafo(
     fornecedores: list[str],
     empresas: dict[str, Empresa],
-    ranking: list[RiscoFornecedor] | None = None,
+    ranking: Sequence[RiscoFornecedor | RiscoRegional] | None = None,
+    *,
+    orgaos: dict[str, dict[str, str]] | None = None,
 ) -> Grafo:
-    """Grafo das ligações compartilhadas entre os fornecedores dados."""
+    """Grafo das ligações compartilhadas entre os fornecedores dados.
+
+    `orgaos` ({fornecedor: {cnpj_orgao: nome}}) acrescenta os órgãos como nós, ligados
+    aos fornecedores que atendem — usado na análise regional.
+    """
     pontos = {r.documento: r.pontos for r in ranking or []}
     # chave do nó de ligação -> (tipo, rótulo, empresas ligadas)
     ligacoes: dict[str, tuple[str, str, set[str]]] = {}
@@ -64,10 +71,9 @@ def montar_grafo(
     nos: dict[str, No] = {}
     arestas: list[Aresta] = []
     for chave, (tipo, rotulo, docs) in sorted(ligacoes.items()):
-        if len(docs) < 2 or not empresas_distintas(docs):
+        docs = membros_ligados(tipo, docs, empresas)
+        if not docs:
             continue
-        if tipo != "socio" and len(docs) > MAX_EMPRESAS_POR_CONTATO:
-            continue  # contador
         nos[chave] = No(id=chave, tipo=tipo, rotulo=rotulo)
         for doc in sorted(docs):
             fid = f"f:{doc}"
@@ -79,6 +85,12 @@ def montar_grafo(
                     pontos=pontos.get(doc, 0),
                 )
             arestas.append(Aresta(origem=fid, destino=chave))
+
+    for fid in [i for i in nos if i.startswith("f:")]:
+        for cnpj_orgao, nome in sorted((orgaos or {}).get(fid[2:], {}).items()):
+            oid = f"o:{cnpj_orgao}"
+            nos.setdefault(oid, No(id=oid, tipo="orgao", rotulo=nome))
+            arestas.append(Aresta(origem=oid, destino=fid))
 
     grafo = Grafo(nos=list(nos.values()), arestas=arestas)
     _posicionar(grafo)
@@ -123,8 +135,9 @@ def _forcas(comp: list[No], arestas: list[Aresta], iteracoes: int = 300) -> None
         no.x, no.y = raio * math.cos(ang), raio * math.sin(ang)
     if n == 1:
         return
-    # distância ideal entre nós: componentes maiores precisam de espaço para os rótulos
-    k = 80.0 if n <= 3 else 150.0
+    # distância ideal entre nós: componentes médios precisam de espaço para os rótulos;
+    # nos grandes, a gravidade e a separação de rótulos cuidam do espaço
+    k = 80.0 if n <= 3 else 130.0 if n <= 12 else 105.0
     por_id = {no.id: no for no in comp}
     temperatura = raio
     for _ in range(iteracoes):
@@ -147,6 +160,12 @@ def _forcas(comp: list[No], arestas: list[Aresta], iteracoes: int = 300) -> None
             desloc[a.id][1] -= dy / d * f
             desloc[b.id][0] += dx / d * f
             desloc[b.id][1] += dy / d * f
+        # gravidade: puxa todos para o centro e evita "correntes" compridas
+        cx = sum(no.x for no in comp) / n
+        cy = sum(no.y for no in comp) / n
+        for no in comp:
+            desloc[no.id][0] -= GRAVIDADE * (no.x - cx)
+            desloc[no.id][1] -= GRAVIDADE * (no.y - cy)
         for no in comp:
             dx, dy = desloc[no.id]
             d = max(math.hypot(dx, dy), 0.01)
@@ -154,6 +173,39 @@ def _forcas(comp: list[No], arestas: list[Aresta], iteracoes: int = 300) -> None
             no.x += dx / d * passo
             no.y += dy / d * passo
         temperatura = max(temperatura * 0.97, 1.0)
+    _separar_rotulos(comp)
+
+
+GRAVIDADE = 0.3
+ALTURA_ROTULO = 44.0  # do topo do nó até a base do texto abaixo dele
+
+
+def _meia_largura(no: No) -> float:
+    """Metade da largura ocupada pelo nó + rótulo (o texto é centralizado no nó)."""
+    if no.tipo in ("fornecedor", "orgao"):
+        return min(len(no.rotulo), 34) * 3.7 + 6
+    return min(len(no.rotulo), 34) * 3.2 + 6
+
+
+def _separar_rotulos(comp: list[No], passadas: int = 80) -> None:
+    """Empurra nós cujos rótulos se sobrepõem. Prefere afastar na vertical, que custa
+    menos espaço do que afastar rótulos largos na horizontal."""
+    for _ in range(passadas):
+        mexeu = False
+        for i, a in enumerate(comp):
+            for b in comp[i + 1 :]:
+                sobra_x = _meia_largura(a) + _meia_largura(b) - abs(a.x - b.x)
+                sobra_y = ALTURA_ROTULO - abs(a.y - b.y)
+                if sobra_x <= 0 or sobra_y <= 0:
+                    continue
+                mexeu = True
+                # desempate determinístico quando estão exatamente alinhados
+                sinal = 1 if (a.y, a.x, a.id) <= (b.y, b.x, b.id) else -1
+                passo = sobra_y / 2 + 0.5
+                a.y -= sinal * passo
+                b.y += sinal * passo
+        if not mexeu:
+            return
 
 
 def _posicionar(

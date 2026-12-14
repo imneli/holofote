@@ -40,6 +40,7 @@ def empresa():
             data_inicio_atividade=date(2010, 1, 1),
             capital_social=1_000_000.0,
             situacao_cadastral="ATIVA",
+            cnae_codigo="4644301",  # comércio atacadista de medicamentos
             socios=[Socio(nome=n, documento_mascarado=d) for n, d in socios],
         )
         return Empresa(**(base | kw))
