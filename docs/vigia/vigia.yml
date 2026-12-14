@@ -4,13 +4,15 @@
 #   1. Crie um repositório seu (de preferência privado) e salve este arquivo em
 #      .github/workflows/vigia.yml
 #   2. Troque CIDADE abaixo pela sua cidade, com a UF.
-#   3. Em Actions → Vigia do Holofote → Run workflow, rode a primeira vez.
+#   3. Pronto: ele roda na hora (ao salvar o arquivo) e depois toda segunda-feira.
 name: Vigia do Holofote
 
 on:
   schedule:
     - cron: "17 11 * * 1" # toda segunda-feira, 8h17 no horário de Brasília
   workflow_dispatch: # botão "Run workflow" para rodar quando quiser
+  push: # roda também assim que você salva (ou edita) este arquivo
+    paths: [".github/workflows/vigia.yml"]
 
 permissions:
   contents: write # guardar a última análise no repositório (dados/ultima-analise.json)

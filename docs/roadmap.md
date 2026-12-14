@@ -84,7 +84,7 @@ público. Diferente das outras regras, é irregularidade de fato, não só indí
       sem HTML, sem `@menções` e sem links `#123` acidentais)
 - [x] Modelo de GitHub Action ([docs/vigia/vigia.yml](vigia/vigia.yml)) e guia
       ([docs/vigia.md](vigia.md))
-- [ ] 👤 Repositório de exemplo rodando o vigia (precisa ser criado na conta do mantenedor)
+- [x] Vigia de verdade rodando em Uberlândia (repositório privado `imneli/vigia-uberlandia`)
 - [ ] Prints no guia
 
 **Pronto quando:** um repositório de exemplo recebe uma issue automática por semana.

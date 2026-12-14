@@ -33,8 +33,8 @@ uvx holofote orgaos "Uberlândia MG"
 
 Clique em **Commit changes**.
 
-**4. Rode a primeira vez**
-- Vá em **Actions → Vigia do Holofote → Run workflow → Run workflow**.
+**4. Espere a primeira análise**
+- Ela começa sozinha assim que você salva o arquivo (acompanhe em **Actions**). Para rodar de novo quando quiser: **Actions → Vigia do Holofote → Run workflow**.
 - A primeira análise leva alguns minutos, porque consulta o cadastro de cada empresa na Receita. As próximas aproveitam o cache e são bem mais rápidas.
 - No fim aparece uma issue **"Primeira análise de …"** com todos os indícios encontrados até agora.
 
