@@ -9,13 +9,16 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import random
 import time
 from pathlib import Path
 from typing import Any
 
 import httpx
 
-USER_AGENT = "holofote/0.1 (projeto open source de dados publicos)"
+from holofote import __version__
+
+USER_AGENT = f"holofote/{__version__} (projeto open source de dados publicos)"
 _RETENTAVEIS = {429, 500, 502, 503, 504}
 
 
@@ -47,6 +50,7 @@ class ClienteHTTP:
         *,
         timeout: float = 30.0,
         tentativas: int = 3,
+        tentativas_429: int = 6,
         cache_ttl: float = 3600.0,
         espera_base: float = 0.5,
         cache_disco: Path | None = None,
@@ -59,6 +63,11 @@ class ClienteHTTP:
             follow_redirects=True,
         )
         self._tentativas = tentativas
+        # "Muitas requisições" (429) não é falha da fonte: é pedido para ir mais devagar.
+        # Tem orçamento próprio e pausa TODAS as requisições deste cliente, não só a que levou
+        # o 429 (em runners do GitHub, que dividem IP, o PNCP limita bem mais cedo).
+        self._tentativas_429 = tentativas_429
+        self._pausa_ate = 0.0
         self._cache_ttl = cache_ttl
         self._cache: dict[str, tuple[float, Any]] = {}
         self._espera_base = espera_base
@@ -75,7 +84,12 @@ class ClienteHTTP:
             return dados
 
         ultimo_erro: Exception | None = None
-        for tentativa in range(self._tentativas):
+        tentativa = limitadas = 0
+        acabou_de_esperar = False
+        while True:
+            if not acabou_de_esperar and (resta := self._pausa_ate - time.monotonic()) > 0:
+                await asyncio.sleep(resta)
+            acabou_de_esperar = False
             try:
                 resp = await self._client.get(caminho, params=params)
             except httpx.TransportError as e:
@@ -93,12 +107,20 @@ class ClienteHTTP:
                     self._gravar_disco(chave, dados)
                     return dados
                 ultimo_erro = ErroFonte(f"{resp.request.url} -> HTTP {resp.status_code}")
-                espera = _retry_after(resp)
-                if espera is not None and tentativa < self._tentativas - 1:
+                if resp.status_code == 429 and limitadas < self._tentativas_429:
+                    espera = _retry_after(resp)
+                    if espera is None:
+                        espera = min(self._espera_base * 4 * 2**limitadas, 60.0)
+                        espera *= 1 + random.random() / 5  # espalha as retomadas
+                    limitadas += 1
+                    self._pausa_ate = max(self._pausa_ate, time.monotonic() + espera)
                     await asyncio.sleep(espera)
+                    acabou_de_esperar = True
                     continue
-            if tentativa < self._tentativas - 1:
-                await asyncio.sleep(self._espera_base * 2**tentativa)
+            tentativa += 1
+            if tentativa >= self._tentativas:
+                break
+            await asyncio.sleep(self._espera_base * 2 ** (tentativa - 1))
         raise ErroFonte(f"Fonte indisponível após {self._tentativas} tentativas: {ultimo_erro}")
 
     def _arquivo(self, chave: str) -> Path | None:

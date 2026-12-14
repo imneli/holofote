@@ -167,6 +167,30 @@ async def test_http_respeita_retry_after(monkeypatch):
     assert esperas == [7.0]
 
 
+@respx.mock
+async def test_http_429_tem_paciencia_propria(monkeypatch):
+    esperas = []
+
+    async def registrar(s):
+        esperas.append(s)
+
+    monkeypatch.setattr("holofote.http.asyncio.sleep", registrar)
+    rota = respx.get("https://x.test/a")
+    rota.side_effect = [httpx.Response(429)] * 4 + [httpx.Response(200, json=[1])]
+    # 4 respostas 429 seguidas não gastam as 2 tentativas normais
+    cli = ClienteHTTP("https://x.test", tentativas=2, espera_base=1.0)
+    assert await cli.get_json("/a") == [1]
+    assert len(esperas) == 4 and esperas == sorted(esperas) and esperas[0] >= 4.0
+
+
+@respx.mock
+async def test_http_429_desiste_depois_do_limite(monkeypatch):
+    monkeypatch.setattr("holofote.http.asyncio.sleep", _sem_espera)
+    respx.get("https://x.test/a").respond(429)
+    with pytest.raises(ErroFonte, match="429"):
+        await ClienteHTTP("https://x.test", tentativas=2, tentativas_429=3).get_json("/a")
+
+
 async def _sem_espera(_):
     return None
 

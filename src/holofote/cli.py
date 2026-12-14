@@ -19,6 +19,7 @@ import sys
 from datetime import date, timedelta
 
 from holofote import __version__
+from holofote.http import ErroFonte
 from holofote.localizar import ErroMunicipio, orgaos_da_cidade, prefeitura
 from holofote.modelos import Relatorio, RelatorioRegional
 from holofote.radar import REGRAS, analisar_orgao
@@ -325,6 +326,13 @@ def main() -> None:
             _resultado(args, rel=rel)
     except ValueError as e:  # inclui ErroMunicipio: mensagens feitas para o usuário
         p.exit(2, f"holofote: erro: {e}\n")
+    except ErroFonte as e:
+        p.exit(
+            3,
+            f"holofote: erro: uma fonte de dados não respondeu ({e}).\n"
+            "Isso costuma ser passageiro: tente de novo em alguns minutos. O que já foi baixado "
+            "fica em cache.\n",
+        )
 
 
 if __name__ == "__main__":

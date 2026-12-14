@@ -6,6 +6,16 @@ Todas as mudanças relevantes do Holofote. O formato segue o
 
 ## [Não lançado]
 
+## [0.2.1] - 2026-12-14
+
+### Corrigido
+
+- Limite de requisições do PNCP (HTTP 429), que derrubava o vigia nos servidores do GitHub:
+  o 429 agora tem paciência própria (até 6 esperas crescentes, ou o tempo que a API pedir) e
+  pausa todas as requisições em andamento, não só a que foi barrada. A busca de órgãos da
+  cidade faz menos requisições ao mesmo tempo.
+- Fonte de dados fora do ar gera uma mensagem de erro clara em vez de um traceback.
+
 ## [0.2.0] - 2026-12-14
 
 ### Adicionado

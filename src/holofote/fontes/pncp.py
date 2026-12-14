@@ -200,7 +200,7 @@ class PNCP:
         return dados.get("data") or [], int(dados.get("totalPaginas") or 0)
 
     async def orgaos_do_municipio(
-        self, codigo_ibge: str, data_inicial: date, data_final: date, concorrencia: int = 5
+        self, codigo_ibge: str, data_inicial: date, data_final: date, concorrencia: int = 3
     ) -> list[OrgaoPublico]:
         """Órgãos que publicaram contratações no município no período, os municipais primeiro.
 
