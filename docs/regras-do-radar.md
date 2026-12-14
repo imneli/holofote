@@ -41,8 +41,9 @@ e seguradoras.
 ## `contato_em_comum` (alta com endereço, ou com 2+ tipos de contato em comum; média caso contrário)
 Mesmo endereço (CEP + logradouro + número), telefone ou e-mail na Receita.
 
-**Ignora:** endereços "S/N"; contatos compartilhados por mais de 4 fornecedores, que
-quase sempre são escritórios de contabilidade; matriz e filial.
+**Ignora:** endereços "S/N"; telefones de preenchimento como `(00) 0000-0000`;
+contatos compartilhados por mais de 4 fornecedores, que quase sempre são escritórios de
+contabilidade; telefone ou e-mail entre empresas de ramos (CNAE) diferentes; matriz e filial.
 **Falsos positivos conhecidos:** empresas no mesmo prédio comercial ou galpão.
 
 ## `fracionamento` (alta / média / baixa)

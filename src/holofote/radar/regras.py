@@ -28,6 +28,25 @@ from holofote.util import formatar_reais
 Regra = Callable[[list[Contrato], dict[str, Empresa]], list[Alerta]]
 REGRAS: dict[str, Regra] = {}
 
+NOMES: dict[str, str] = {
+    "empresa_recente": "Empresa recém-aberta",
+    "capital_incompativel": "Capital social baixo",
+    "mei_acima_do_limite": "MEI acima do limite",
+    "situacao_irregular": "CNPJ irregular",
+    "socio_recente": "Sócio recém-chegado",
+    "socios_em_comum": "Sócios em comum",
+    "contato_em_comum": "Contato em comum",
+    "fracionamento": "Possível fracionamento",
+    "concentracao_fornecedor": "Concentração em um fornecedor",
+    "valor_atipico": "Valor atípico",
+    "rede_entre_orgaos": "Rede em vários órgãos",
+}
+"""Nome legível de cada regra, para relatórios e para quem não programa."""
+
+
+def nome_regra(regra: str) -> str:
+    return NOMES.get(regra, regra.replace("_", " ").capitalize())
+
 
 def regra(nome: str) -> Callable[[Regra], Regra]:
     def registrar(fn: Regra) -> Regra:
@@ -341,10 +360,16 @@ def socios_em_comum(contratos: list[Contrato], empresas: dict[str, Empresa]) -> 
 MAX_EMPRESAS_POR_CONTATO = 4
 
 
+def telefone_valido(telefone: str) -> bool:
+    """A Receita guarda números de preenchimento como '(00) 0000-0000': não ligam ninguém."""
+    digitos = "".join(ch for ch in telefone if ch.isdigit())
+    return len(digitos) >= 10 and len(set(digitos[2:])) > 1 and not digitos.startswith("00")
+
+
 def contatos(emp: Empresa) -> list[tuple[str, str]]:
     """Pares (tipo, valor normalizado) de endereço, telefones e e-mail de uma empresa."""
     pares = [("endereço", emp.endereco)] if emp.endereco else []
-    pares += [("telefone", t) for t in emp.telefones]
+    pares += [("telefone", t) for t in emp.telefones if telefone_valido(t)]
     if emp.email:
         pares.append(("e-mail", emp.email))
     return pares

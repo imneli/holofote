@@ -305,3 +305,19 @@ class TestRamoDeAtividade:
             B: empresa(B, cnae_codigo="8640205", **end),
         }
         assert len(contato_em_comum(cs, emps)) == 1
+
+
+def test_toda_regra_tem_nome_legivel():
+    from holofote.radar.regras import NOMES, REGRAS
+
+    assert set(NOMES) == set(REGRAS)
+
+
+def test_telefone_de_preenchimento_nao_liga_empresas():
+    from holofote.radar.regras import telefone_valido
+
+    assert telefone_valido("(62) 3333-4444")
+    assert not telefone_valido("(00) 0000-0000")
+    assert not telefone_valido("0000000000")
+    assert not telefone_valido("(62) 0000-0000")
+    assert not telefone_valido("123")

@@ -26,3 +26,12 @@ async def test_servidor_expoe_ferramentas():
         "analisar_orgao_publico",
         "analisar_rede_de_orgaos",
     }
+
+
+def test_formatos_curtos_do_relatorio():
+    from holofote.relatorio_html import _nome_orgao, _reais_curto
+
+    assert _reais_curto(149_035_620.31) == "R$ 149,0 mi"
+    assert _reais_curto(643_431.29) == "R$ 643.431,29"
+    assert _nome_orgao("MUNICIPIO DE MONTE CARMELO") == "Monte Carmelo"
+    assert _nome_orgao("CONSORCIO PUBLICO DE SAUDE") == "Consorcio Publico de Saude"
