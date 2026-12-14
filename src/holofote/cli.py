@@ -17,6 +17,7 @@ import csv
 import json
 import sys
 from datetime import date, timedelta
+from pathlib import Path
 
 from holofote import __version__
 from holofote.http import ErroFonte
@@ -101,7 +102,13 @@ def _progresso(msg: str) -> None:
     print(msg, file=sys.stderr, flush=True)
 
 
+def _criar_pasta(caminho: str) -> None:
+    """Cria a pasta do arquivo de saída, se faltar (ex.: vitrine/index.html)."""
+    Path(caminho).parent.mkdir(parents=True, exist_ok=True)
+
+
 def _salvar(caminho: str, conteudo: str) -> None:
+    _criar_pasta(caminho)
     with open(caminho, "w", encoding="utf-8") as f:
         f.write(conteudo)
     print(f"📄 Relatório salvo em {caminho}", file=sys.stderr)
@@ -136,6 +143,7 @@ def _salvar_csv(caminho: str, rel: Relatorio | RelatorioRegional) -> None:
         if isinstance(rel, Relatorio)
         else [a for r in rel.relatorios for a in r.alertas] + rel.alertas_rede
     )
+    _criar_pasta(caminho)
     with open(caminho, "w", encoding="utf-8-sig", newline="") as arquivo:
         escritor = csv.DictWriter(
             arquivo, fieldnames=["severidade", "regra", "titulo", "fornecedores", "contratos"]
@@ -329,8 +337,6 @@ def main() -> None:
                 _resultado(args, rel=exemplo.relatorio_demo())
 
         elif args.comando == "vitrine":
-            from pathlib import Path
-
             from holofote.radar.novidades import carregar_relatorio
             from holofote.vitrine import gerar_vitrine, registrar, resumir
 

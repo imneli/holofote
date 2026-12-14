@@ -21,6 +21,8 @@ Todas as mudanças relevantes do Holofote. O formato segue o
   primeira análise passava de 65 mil caracteres e a issue era recusada. Os indícios menos
   graves que não cabem são contados e apontam para o relatório completo.
 - Vigia: o cache das consultas é salvo mesmo quando um passo seguinte falha.
+- Arquivos de saída (`--html`, `--markdown`, `--csv`) criam a pasta que faltar: a primeira
+  vitrine de um vigia falhava porque `vitrine/` ainda não existia.
 
 ## [0.2.2] - 2026-12-14
 

@@ -71,3 +71,12 @@ def test_indice_soma_os_vigias():
     html = gerar_indice([("Vila Serena", "vila/", a), ("Região", "regiao/", b)])
     assert 'href="vila/"' in html and 'href="regiao/"' in html
     assert f"<b>{a.contratos + b.contratos}</b>" in html
+
+
+def test_cli_cria_pasta_da_saida(tmp_path):
+    """A primeira rodada de um vigia ainda não tem a pasta vitrine/."""
+    from holofote.cli import _salvar
+
+    destino = tmp_path / "vitrine" / "index.html"
+    _salvar(str(destino), "<html></html>")
+    assert destino.read_text(encoding="utf-8") == "<html></html>"
