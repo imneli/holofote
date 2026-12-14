@@ -22,9 +22,9 @@ nunca expor pessoas ou empresas reais como "suspeitas" em material público.
       (trusted publishing, sem senha guardada) e cria a release no GitHub
 - [x] Conferir o pacote: build, instalação limpa e `holofote demo` a partir do wheel
 - [ ] 👤 Tópicos do repositório no GitHub (engrenagem ao lado de "About"): `dados-abertos`, `transparencia`, `licitacoes`, `pncp`, `mcp`, `brasil`, `controle-social`
-- [ ] 👤 Cadastrar o "publicador confiável" no PyPI (passo a passo no fim deste arquivo)
+- [x] 👤 Cadastrar o "publicador confiável" no PyPI (passo a passo no fim deste arquivo)
 - [ ] 👤 Ligar a proteção da `main` e fazer o merge do PR do Dependabot
-- [ ] Criar a tag `v0.1.0` e conferir a publicação
+- [x] Publicar a v0.1.0 e conferir (PyPI + release no GitHub, `uvx holofote demo` funcionando)
 
 **Pronto quando:** `uvx holofote demo` funciona numa máquina qualquer.
 
