@@ -98,6 +98,9 @@ def main() -> None:
     demo = sub.add_parser(
         "demo", help="roda o radar numa prefeitura fictícia, sem internet (para experimentar)"
     )
+    demo.add_argument(
+        "--rede", action="store_true", help="análise regional de três prefeituras fictícias"
+    )
 
     for cmd in (r, rede):
         cmd.add_argument("--de", type=date.fromisoformat, required=True, help="AAAA-MM-DD")
@@ -108,17 +111,20 @@ def main() -> None:
     args = p.parse_args()
 
     if args.comando == "demo":
-        from holofote.demo import relatorio_demo
+        from holofote import demo as exemplo
 
         print("Dados fictícios: nenhuma empresa ou pessoa deste exemplo existe.\n", file=sys.stderr)
-        rel = relatorio_demo()
-    elif args.comando == "rede":
-        try:
-            reg = asyncio.run(
-                analisar_regiao(args.cnpjs_orgaos, args.de, args.ate, progresso=_progresso)
-            )
-        except ValueError as e:
-            p.error(str(e))
+        rel = exemplo.relatorio_demo()
+    if args.comando == "rede" or (args.comando == "demo" and args.rede):
+        if args.comando == "demo":
+            reg = exemplo.relatorio_regional_demo()
+        else:
+            try:
+                reg = asyncio.run(
+                    analisar_regiao(args.cnpjs_orgaos, args.de, args.ate, progresso=_progresso)
+                )
+            except ValueError as e:
+                p.error(str(e))
         if args.json:
             print(reg.model_dump_json(indent=2))
         else:
@@ -126,7 +132,7 @@ def main() -> None:
         if args.html:
             _salvar(args.html, gerar_html_regional(reg))
         return
-    else:
+    if args.comando == "radar":
         rel = asyncio.run(
             analisar_orgao(
                 args.cnpj_orgao, args.de, args.ate, regras=args.regras, progresso=_progresso

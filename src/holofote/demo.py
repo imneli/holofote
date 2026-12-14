@@ -12,8 +12,9 @@ from __future__ import annotations
 from datetime import date, timedelta
 from itertools import count
 
-from holofote.modelos import Contrato, Empresa, Relatorio, Socio
+from holofote.modelos import Contrato, Empresa, Relatorio, RelatorioRegional, Socio
 from holofote.radar.analise import Coleta, montar_relatorio
+from holofote.radar.regional import montar_regional
 
 ORGAO_CNPJ = "00000000000100"
 ORGAO_NOME = "MUNICIPIO DE VILA SERENA (FICTICIO)"
@@ -205,3 +206,86 @@ def coleta_demo() -> Coleta:
 def relatorio_demo() -> Relatorio:
     """Relatório completo de uma prefeitura fictícia, sem acessar nenhuma API."""
     return montar_relatorio(coleta_demo(), INICIO, FIM)
+
+
+# --------------------------------------------------------------------------- regional
+
+VIZINHOS = {
+    "00000000000200": "MUNICIPIO DE MONTE CLARO (FICTICIO)",
+    "00000000000300": "MUNICIPIO DE RIO MANSO (FICTICIO)",
+}
+
+
+def _omega() -> Empresa:
+    """Terceira empresa do grupo da merenda: mesma dona, endereço próprio."""
+    return _empresa(
+        8,
+        "OMEGA DISTRIBUIDORA DE ALIMENTOS LTDA",
+        "4639701",
+        socios=[Socio(nome="JOANA PRADO (FICTICIA)", qualificacao="Sócio-Administrador")],
+    )
+
+
+def _contratos_vizinho(
+    orgao: str, nome: str, empresas: dict[str, Empresa], itens: list[tuple[int, str, float, int]]
+) -> list[Contrato]:
+    cs = []
+    for i, (n, objeto, valor, dia) in enumerate(itens, start=1):
+        emp = empresas[_cnpj(n)]
+        cs.append(
+            Contrato(
+                id=f"{orgao}-2-{i:06d}/2024",
+                orgao_cnpj=orgao,
+                orgao_nome=nome,
+                uf="ZZ",
+                fornecedor_documento=emp.cnpj,
+                fornecedor_nome=emp.razao_social,
+                tipo_pessoa="PJ",
+                objeto=objeto,
+                categoria="Compras",
+                valor_global=valor,
+                data_assinatura=INICIO + timedelta(days=dia),
+            )
+        )
+    return cs
+
+
+def coletas_regionais_demo() -> list[Coleta]:
+    """Três prefeituras fictícias vizinhas; o grupo da merenda aparece nas três."""
+    empresas = _empresas()
+    omega = _omega()
+    empresas[omega.cnpj] = omega
+    merenda = "Gêneros alimentícios para a merenda escolar"
+    vizinhos = {
+        "00000000000200": [
+            (1, merenda, 52_400.0, 9),
+            (8, merenda, 49_800.0, 11),
+            (13, "Combustível para a frota", 18_200.0, 14),
+            (15, "Impressão de material escolar", 6_900.0, 30),
+            (10, "Suprimentos de informática", 8_100.0, 45),
+        ],
+        "00000000000300": [
+            (2, merenda, 61_300.0, 18),
+            (8, merenda, 58_750.0, 19),
+            (13, "Combustível para a frota", 22_400.0, 33),
+            (18, "Carteiras escolares", 31_000.0, 52),
+        ],
+    }
+    coletas = [coleta_demo()]
+    for orgao, itens in vizinhos.items():
+        contratos = _contratos_vizinho(orgao, VIZINHOS[orgao], empresas, itens)
+        usadas = {c.fornecedor_documento for c in contratos}
+        coletas.append(
+            Coleta(
+                cnpj_orgao=orgao,
+                contratos=contratos,
+                empresas={d: e for d, e in empresas.items() if d in usadas},
+                falhas=[],
+            )
+        )
+    return coletas
+
+
+def relatorio_regional_demo() -> RelatorioRegional:
+    """Análise regional de três prefeituras fictícias, sem acessar nenhuma API."""
+    return montar_regional(coletas_regionais_demo(), INICIO, FIM)

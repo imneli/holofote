@@ -11,7 +11,15 @@ from collections.abc import Callable
 from datetime import date
 
 from holofote.fontes import PNCP, ConsultaCNPJ
-from holofote.modelos import Alerta, Empresa, OrgaoResumo, RelatorioRegional, RiscoRegional
+from holofote.modelos import (
+    Alerta,
+    Contrato,
+    Empresa,
+    GrupoRegional,
+    OrgaoResumo,
+    RelatorioRegional,
+    RiscoRegional,
+)
 from holofote.radar.analise import PESOS, Coleta, coletar, montar_relatorio
 from holofote.radar.grafo import montar_grafo
 from holofote.radar.regras import rede_entre_orgaos
@@ -54,31 +62,42 @@ def ranquear_regiao(
     return sorted(ranking, key=lambda r: (-len(r.orgaos), -r.pontos, -r.valor_contratado))
 
 
-async def analisar_regiao(
-    cnpjs_orgaos: list[str],
-    data_inicial: date,
-    data_final: date,
-    *,
-    pncp: PNCP | None = None,
-    cnpj: ConsultaCNPJ | None = None,
-    progresso: Callable[[str], None] | None = None,
-) -> RelatorioRegional:
-    orgaos = list(dict.fromkeys(so_digitos(c) for c in cnpjs_orgaos))
-    if len(orgaos) < 2:
-        raise ValueError("Informe pelo menos 2 órgãos para a análise regional.")
-    if len(orgaos) > MAXIMO_ORGAOS:
-        raise ValueError(f"Máximo de {MAXIMO_ORGAOS} órgãos por análise.")
-    avisar = progresso or (lambda _msg: None)
-    pncp, cnpj = pncp or PNCP(), cnpj or ConsultaCNPJ()
-
-    coletas: list[Coleta] = []
-    for i, org in enumerate(orgaos, start=1):
-        avisar(f"[{i}/{len(orgaos)}] Órgão {org}")
-        coletas.append(
-            await coletar(org, data_inicial, data_final, pncp=pncp, cnpj=cnpj, avisar=avisar)
+def montar_grupos(
+    alertas_rede: list[Alerta], contratos: list[Contrato], nomes: dict[str, str]
+) -> list[GrupoRegional]:
+    """Transforma cada alerta de rede numa matriz empresa x órgão, do maior valor ao menor."""
+    nome_orgao = {c.orgao_cnpj: c.orgao_nome or c.orgao_cnpj for c in contratos}
+    grupos = []
+    for a in alertas_rede:
+        membros = set(a.fornecedores)
+        valores: dict[str, dict[str, float]] = {d: defaultdict(float) for d in membros}
+        for c in contratos:
+            if c.fornecedor_documento in membros:
+                valores[c.fornecedor_documento][c.orgao_cnpj] += c.valor_global
+        orgaos = sorted(
+            {o for v in valores.values() for o in v},
+            key=lambda o: -sum(v.get(o, 0.0) for v in valores.values()),
         )
+        empresas = sorted(membros, key=lambda d: -sum(valores[d].values()))
+        grupos.append(
+            GrupoRegional(
+                severidade=a.severidade,
+                empresas={d: nomes.get(d, d) for d in empresas},
+                orgaos={o: nome_orgao[o] for o in orgaos},
+                ligacoes=a.evidencias.get("ligacoes", []),
+                valores={d: dict(valores[d]) for d in empresas},
+                disputados=a.evidencias.get("orgaos_com_concorrencia_interna", []),
+                valor_total=sum(sum(v.values()) for v in valores.values()),
+            )
+        )
+    ordem = {"alta": 0, "media": 1, "baixa": 2}
+    return sorted(grupos, key=lambda g: (ordem[g.severidade], -len(g.orgaos), -g.valor_total))
 
-    avisar("Cruzando fornecedores entre os órgãos...")
+
+def montar_regional(
+    coletas: list[Coleta], data_inicial: date, data_final: date
+) -> RelatorioRegional:
+    """Aplica as regras em cada órgão e cruza todos eles. Não acessa a rede."""
     relatorios = [montar_relatorio(c, data_inicial, data_final) for c in coletas]
     contratos = [c for col in coletas for c in col.contratos]
     empresas: dict[str, Empresa] = {}
@@ -114,7 +133,36 @@ async def analisar_regiao(
         ],
         ranking=ranking,
         alertas_rede=alertas_rede,
+        grupos=montar_grupos(alertas_rede, contratos, nomes),
         grafo=montar_grafo(na_rede, empresas, ranking, orgaos=orgaos_por_fornecedor),
         relatorios=relatorios,
         cnpjs_nao_verificados=sorted({f for col in coletas for f in col.falhas}),
     )
+
+
+async def analisar_regiao(
+    cnpjs_orgaos: list[str],
+    data_inicial: date,
+    data_final: date,
+    *,
+    pncp: PNCP | None = None,
+    cnpj: ConsultaCNPJ | None = None,
+    progresso: Callable[[str], None] | None = None,
+) -> RelatorioRegional:
+    orgaos = list(dict.fromkeys(so_digitos(c) for c in cnpjs_orgaos))
+    if len(orgaos) < 2:
+        raise ValueError("Informe pelo menos 2 órgãos para a análise regional.")
+    if len(orgaos) > MAXIMO_ORGAOS:
+        raise ValueError(f"Máximo de {MAXIMO_ORGAOS} órgãos por análise.")
+    avisar = progresso or (lambda _msg: None)
+    pncp, cnpj = pncp or PNCP(), cnpj or ConsultaCNPJ()
+
+    coletas: list[Coleta] = []
+    for i, org in enumerate(orgaos, start=1):
+        avisar(f"[{i}/{len(orgaos)}] Órgão {org}")
+        coletas.append(
+            await coletar(org, data_inicial, data_final, pncp=pncp, cnpj=cnpj, avisar=avisar)
+        )
+
+    avisar("Cruzando fornecedores entre os órgãos...")
+    return montar_regional(coletas, data_inicial, data_final)

@@ -10,7 +10,7 @@ from __future__ import annotations
 from datetime import datetime
 from html import escape
 
-from holofote.modelos import Alerta, Grafo, Relatorio, RelatorioRegional
+from holofote.modelos import Alerta, Grafo, GrupoRegional, Relatorio, RelatorioRegional
 from holofote.radar.regras import nome_regra
 from holofote.util import formatar_reais
 
@@ -119,6 +119,19 @@ gap:4px 12px;align-items:center;min-height:44px}
 .orgao>div{padding:0 14px 4px}
 .orgao .alerta{border-color:var(--borda)}
 .vazio{color:var(--suave)}
+.grupo{background:var(--cartao);border:1px solid var(--borda);border-radius:14px;padding:18px;
+margin-bottom:14px}
+.grupo h3{margin:10px 0 4px;font-size:19px;line-height:1.3}
+.grupo .lig{color:var(--suave);margin:0 0 14px}
+.grupo .tabela{border-radius:10px}
+.matriz th{white-space:nowrap}
+.matriz td.num,.matriz th.num{text-align:right}
+.matriz .disp{background:var(--media-f)}
+.matriz th.disp{color:var(--media)}
+.matriz td.vz{color:var(--suave);text-align:right}
+.matriz td:first-child{min-width:190px}
+.matriz tfoot td{font-weight:600}
+.nota{font-size:14px;color:var(--suave);margin:10px 0 0}
 footer{color:var(--suave);font-size:13px;padding:32px max(5vw,16px);text-align:center}
 @media (max-width:640px){table{font-size:14px}.stack thead{display:none}
 .stack tr{display:grid;padding:10px 0;border-bottom:1px solid var(--borda)}
@@ -396,6 +409,65 @@ def _destaques(ranking: list, extra=None) -> str:
     )
 
 
+def _matriz_grupo(g: GrupoRegional) -> str:
+    """Empresa x órgão com o valor contratado; destaca órgãos onde o grupo 'concorreu'."""
+    disputados = set(g.disputados)
+    cab = "".join(
+        f'<th class="num{" disp" if o in disputados else ""}" title="{escape(nome)}">'
+        f"{escape(_curto(_nome_orgao(nome), 24))}</th>"
+        for o, nome in g.orgaos.items()
+    )
+    linhas = []
+    for doc, nome in g.empresas.items():
+        celulas = []
+        for o in g.orgaos:
+            v = g.valores.get(doc, {}).get(o)
+            if v is None:
+                celulas.append('<td class="vz">—</td>')
+            else:
+                classe = "num disp" if o in disputados else "num"
+                celulas.append(f'<td class="{classe}">{formatar_reais(v)}</td>')
+        linhas.append(
+            f"<tr><td>{escape(nome)}<br><small>{escape(doc)}</small></td>{''.join(celulas)}</tr>"
+        )
+    totais = "".join(
+        f'<td class="num">{formatar_reais(sum(v.get(o, 0.0) for v in g.valores.values()))}</td>'
+        for o in g.orgaos
+    )
+    nota = (
+        f"<p class=nota>Em destaque: {_plural(len(disputados), 'órgão', 'órgãos')} onde duas ou "
+        "mais empresas do grupo foram contratadas. Se elas disputaram as mesmas compras, a "
+        "concorrência pode ter sido só de fachada.</p>"
+        if disputados
+        else ""
+    )
+    titulo = (
+        f"{len(g.empresas)} empresas ligadas em {len(g.orgaos)} órgãos · "
+        f"{formatar_reais(g.valor_total)}"
+    )
+    return (
+        f'<div class="grupo"><div class=chips><span class="chip sev {g.severidade}">'
+        f"{_ROTULO[g.severidade]}</span></div><h3>{titulo}</h3>"
+        f'<p class="lig">Ligadas por: {escape(", ".join(g.ligacoes))}</p>'
+        f'<div class="tabela"><table class="matriz"><thead><tr><th>Empresa</th>{cab}</tr>'
+        f"</thead><tbody>{''.join(linhas)}</tbody><tfoot><tr><td>Total do grupo</td>{totais}"
+        f"</tr></tfoot></table></div>{nota}</div>"
+    )
+
+
+def _grupos(grupos: list[GrupoRegional]) -> str:
+    if not grupos:
+        return ""
+    return (
+        "<section><h2>Grupos que circulam entre órgãos</h2><p class=expl>Empresas com sócios, "
+        "endereço ou contatos em comum, e quanto cada uma recebeu de cada órgão. Um grupo "
+        "econômico atuar em várias cidades é legal; o que merece atenção é as empresas dele "
+        "aparecerem como concorrentes.</p>"
+        + "".join(_matriz_grupo(g) for g in grupos)
+        + "</section>"
+    )
+
+
 def _celula_risco(pontos: int, maximo: int) -> str:
     return (
         f'<td class="risco"><b>{pontos} {"pt" if pontos == 1 else "pts"}</b><div class="barra">'
@@ -543,6 +615,7 @@ def gerar_html_regional(rel: RelatorioRegional, max_links: int = 8) -> str:
 
     corpo = (
         _incompleto(rel.cnpjs_nao_verificados)
+        + _grupos(rel.grupos)
         + _destaques(em_varios or rel.ranking, onde)
         + "<section><h2>Órgãos analisados</h2>"
         '<div class="tabela"><table class="stack"><thead><tr><th>Órgão</th><th>Contratos</th>'

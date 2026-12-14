@@ -34,3 +34,21 @@ def test_demo_gera_html():
     html = gerar_html(relatorio_demo())
     assert "VILA SERENA" in html
     assert "Onde olhar primeiro" in html
+
+
+def test_demo_regional_mostra_o_grupo_nas_tres_prefeituras():
+    from holofote.demo import relatorio_regional_demo
+    from holofote.relatorio_html import gerar_html_regional
+
+    rel = relatorio_regional_demo()
+    assert len(rel.orgaos) == 3
+    assert len(rel.grupos) == 1
+    grupo = rel.grupos[0]
+    assert grupo.severidade == "alta"
+    assert len(grupo.empresas) == 3 and len(grupo.orgaos) == 3
+    assert set(grupo.disputados) == set(grupo.orgaos)
+    # cada empresa só aparece nos órgãos onde foi contratada
+    assert all(len(v) == 2 for v in grupo.valores.values())
+    assert grupo.valor_total == sum(sum(v.values()) for v in grupo.valores.values())
+    html = gerar_html_regional(rel)
+    assert "Grupos que circulam entre órgãos" in html

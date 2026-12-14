@@ -203,12 +203,31 @@ class RiscoRegional(BaseModel):
     valor_contratado: float
 
 
+class GrupoRegional(BaseModel):
+    """Grupo de empresas ligadas visto órgão a órgão: quem recebeu quanto de quem."""
+
+    severidade: Severidade
+    empresas: dict[str, str] = Field(description="CNPJ -> razão social")
+    orgaos: dict[str, str] = Field(description="CNPJ do órgão -> nome")
+    ligacoes: list[str]
+    valores: dict[str, dict[str, float]] = Field(
+        description="CNPJ da empresa -> CNPJ do órgão -> valor contratado"
+    )
+    disputados: list[str] = Field(
+        description="Órgãos onde duas ou mais empresas do grupo foram contratadas"
+    )
+    valor_total: float
+
+
 class RelatorioRegional(BaseModel):
     data_inicial: date
     data_final: date
     orgaos: list[OrgaoResumo]
     ranking: list[RiscoRegional]
     alertas_rede: list[Alerta] = Field(description="Grupos de empresas atuando em vários órgãos")
+    grupos: list[GrupoRegional] = Field(
+        default_factory=list, description="Os mesmos grupos, como matriz empresa x órgão"
+    )
     grafo: Grafo = Field(default_factory=lambda: Grafo())
     relatorios: list[Relatorio] = Field(description="Relatório individual de cada órgão")
     cnpjs_nao_verificados: list[str] = Field(default_factory=list)

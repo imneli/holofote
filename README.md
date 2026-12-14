@@ -27,7 +27,7 @@ Já existem ótimos projetos que *buscam* dados públicos. O Holofote *interpret
 | | |
 |---|---|
 | 🧩 **Cruza fontes** | Contrato (PNCP) + cadastro da empresa e sócios (Receita) + modalidade da compra |
-| 🗺️ **Visão regional** | Cruza várias prefeituras e acha o mesmo grupo de empresas "rodando" entre elas |
+| 🗺️ **Visão regional** | Cruza várias prefeituras e acha o mesmo grupo de empresas "rodando" entre elas, com uma matriz de quanto cada empresa do grupo recebeu de cada órgão |
 | 🕸️ **Rede de relações** | Grafo mostrando quem está ligado a quem por sócios, endereços, telefones e e-mails |
 | 🏆 **Ranking de risco** | Um indício isolado vale pouco. Vários indícios de naturezas diferentes no mesmo fornecedor são um padrão |
 | 🎯 **Poucos falsos positivos** | Trata MEI à parte, ignora matriz/filial, separa contador de laranja e só aponta fracionamento quando a compra foi mesmo uma dispensa |
@@ -67,6 +67,12 @@ Para experimentar sem internet, com uma prefeitura fictícia:
 
 ```bash
 uv run holofote demo --html demo.html
+```
+
+E a análise regional fictícia, com três prefeituras vizinhas:
+
+```bash
+uv run holofote demo --rede --html demo-rede.html
 ```
 
 Para analisar um órgão de verdade:
