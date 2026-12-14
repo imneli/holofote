@@ -1,0 +1,108 @@
+"""Servidor MCP do Holofote: expõe dados públicos brasileiros como ferramentas para IAs.
+
+Rodar:  uv run holofote-mcp        (transporte stdio, para Claude Desktop/Code etc.)
+"""
+
+from __future__ import annotations
+
+import logging
+from datetime import date
+from typing import Annotated
+
+from mcp.server.mcpserver import MCPServer
+from pydantic import Field
+
+from holofote.fontes import IBGE, PNCP, ConsultaCNPJ
+from holofote.modelos import Empresa, Municipio, Relatorio
+from holofote.radar import REGRAS, analisar_orgao
+
+mcp = MCPServer(
+    "holofote",
+    instructions=(
+        "Ferramentas de dados públicos brasileiros: contratos públicos (PNCP), cadastro de "
+        "empresas (Receita Federal via BrasilAPI) e municípios (IBGE), além de um radar que "
+        "aponta indícios em contratações de um órgão. Alertas do radar são indícios, não "
+        "provas: ao apresentá-los, deixe isso claro e cite os links dos contratos."
+    ),
+)
+
+# O httpx registra cada requisição em INFO; para o usuário do MCP isso é só ruído.
+logging.getLogger("httpx").setLevel(logging.WARNING)
+
+_pncp = PNCP()
+_cnpj = ConsultaCNPJ()
+_ibge = IBGE()
+
+Data = Annotated[date, Field(description="Data no formato AAAA-MM-DD")]
+
+
+@mcp.tool()
+async def buscar_contratos(
+    data_inicial: Data,
+    data_final: Data,
+    cnpj_orgao: Annotated[
+        str | None, Field(description="CNPJ do órgão contratante (opcional)")
+    ] = None,
+    pagina: int = 1,
+) -> dict:
+    """Lista contratos públicos publicados no PNCP no período (máx. 31 dias por consulta).
+
+    Sem cnpj_orgao, traz contratos de todo o Brasil — milhares por dia; prefira filtrar.
+    """
+    if (data_final - data_inicial).days > 31:
+        raise ValueError("Use um período de até 31 dias, ou analisar_orgao para períodos longos.")
+    contratos, total_paginas = await _pncp.pagina_contratos(
+        data_inicial, data_final, cnpj_orgao=cnpj_orgao, pagina=pagina
+    )
+    return {
+        "pagina": pagina,
+        "total_paginas": total_paginas,
+        "contratos": [c.model_dump(mode="json") for c in contratos],
+    }
+
+
+@mcp.tool()
+async def consultar_empresa(
+    cnpj: Annotated[str, Field(description="CNPJ, com ou sem pontuação")],
+) -> Empresa | None:
+    """Dados cadastrais de uma empresa na Receita Federal: abertura, capital, situação e sócios."""
+    return await _cnpj.empresa(cnpj)
+
+
+@mcp.tool()
+async def buscar_municipio(
+    nome: str,
+    uf: Annotated[str | None, Field(description="Sigla da UF, ex.: SP")] = None,
+) -> list[Municipio]:
+    """Encontra municípios pelo nome (ignora acentos) e devolve o código IBGE."""
+    return (await _ibge.buscar_municipio(nome, uf))[:20]
+
+
+@mcp.tool()
+async def analisar_orgao_publico(
+    cnpj_orgao: Annotated[str, Field(description="CNPJ do órgão (prefeitura, secretaria...)")],
+    data_inicial: Data,
+    data_final: Data,
+) -> Relatorio:
+    """Roda o radar de indícios sobre os contratos de um órgão no período.
+
+    Cruza contratos do PNCP com o cadastro dos fornecedores e aplica regras como:
+    empresa recém-aberta, sócios em comum entre fornecedores, valor atípico,
+    concentração em um fornecedor e capital social incompatível.
+    Pode levar alguns minutos em órgãos grandes.
+    """
+    return await analisar_orgao(cnpj_orgao, data_inicial, data_final, pncp=_pncp, cnpj=_cnpj)
+
+
+@mcp.resource("holofote://regras")
+def listar_regras() -> str:
+    """Explicação de cada regra do radar."""
+    return "\n\n".join(f"## {nome}\n{(fn.__doc__ or '').strip()}" for nome, fn in REGRAS.items())
+
+
+def main() -> None:
+    mcp.run()
+
+
+if __name__ == "__main__":
+    main()

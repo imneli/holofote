@@ -1,0 +1,184 @@
+from datetime import date
+
+import httpx
+import pytest
+import respx
+
+from holofote.fontes import IBGE, PNCP, ConsultaCNPJ
+from holofote.fontes.cnpj import empresa_de_brasilapi
+from holofote.fontes.pncp import contrato_de_pncp, janelas
+from holofote.http import ClienteHTTP, ErroFonte
+
+# Recorte real (anonimizado) de um item de /v1/contratos do PNCP
+PNCP_ITEM = {
+    "anoContrato": 2024,
+    "categoriaProcesso": {"id": 8, "nome": "Serviços"},
+    "dataAssinatura": "2024-10-31",
+    "niFornecedor": "11222333000181",
+    "nomeRazaoSocialFornecedor": "FORNECEDOR A LTDA",
+    "numeroControlePNCP": "44705055000172-2-000010/2024",
+    "objetoContrato": " CONTRATAÇÃO DE ARTISTAS ",
+    "orgaoEntidade": {"cnpj": "44705055000172", "razaoSocial": "FUNDO MUNICIPAL DE CULTURA"},
+    "sequencialContrato": 10,
+    "tipoPessoa": "PJ",
+    "unidadeOrgao": {"codigoIbge": "4203006", "municipioNome": "Caçador", "ufSigla": "SC"},
+    "valorGlobal": 15000.0,
+    "valorInicial": 15000.0,
+}
+
+
+def test_converte_contrato_pncp():
+    c = contrato_de_pncp(PNCP_ITEM)
+    assert c.id == "44705055000172-2-000010/2024"
+    assert c.objeto == "CONTRATAÇÃO DE ARTISTAS"
+    assert c.data_assinatura == date(2024, 10, 31)
+    assert c.uf == "SC" and c.municipio == "Caçador"
+    assert c.url == "https://pncp.gov.br/app/contratos/44705055000172/2024/10"
+    assert c.fornecedor_e_empresa
+
+
+def test_valor_global_zero_cai_para_valor_inicial():
+    c = contrato_de_pncp(PNCP_ITEM | {"valorGlobal": 0.0, "valorInicial": 500.0})
+    assert c.valor_global == 500.0
+
+
+def test_janelas_quebra_periodo_longo():
+    js = janelas(date(2024, 1, 1), date(2024, 3, 15), dias=31)
+    assert js[0] == (date(2024, 1, 1), date(2024, 1, 31))
+    assert js[-1][1] == date(2024, 3, 15)
+    assert len(js) == 3
+
+
+def test_janelas_rejeita_periodo_invertido():
+    with pytest.raises(ValueError):
+        janelas(date(2024, 2, 1), date(2024, 1, 1))
+
+
+@respx.mock
+async def test_pncp_percorre_todas_as_paginas():
+    rota = respx.get("https://pncp.gov.br/api/consulta/v1/contratos")
+    rota.side_effect = [
+        httpx.Response(200, json={"data": [PNCP_ITEM], "totalPaginas": 2}),
+        httpx.Response(200, json={"data": [PNCP_ITEM], "totalPaginas": 2}),
+    ]
+    contratos = [c async for c in PNCP().contratos(date(2024, 10, 1), date(2024, 10, 31))]
+    assert len(contratos) == 2
+    assert rota.calls[1].request.url.params["pagina"] == "2"
+
+
+@respx.mock
+async def test_pncp_sem_resultados_204():
+    respx.get("https://pncp.gov.br/api/consulta/v1/contratos").respond(204)
+    assert [c async for c in PNCP().contratos(date(2024, 1, 1), date(2024, 1, 2))] == []
+
+
+def test_converte_empresa_brasilapi():
+    e = empresa_de_brasilapi(
+        {
+            "cnpj": "11222333000181",
+            "razao_social": "EMPRESA X LTDA",
+            "data_inicio_atividade": "2024-05-01",
+            "capital_social": 10000,
+            "descricao_situacao_cadastral": "ATIVA",
+            "qsa": [{"nome_socio": "JOAO", "cnpj_cpf_do_socio": "***123456**"}],
+        }
+    )
+    assert e.data_inicio_atividade == date(2024, 5, 1)
+    assert e.socios[0].chave == "JOAO|***123456**"
+
+
+async def test_cnpj_invalido_nem_chama_a_api():
+    with pytest.raises(ValueError, match="inválido"):
+        await ConsultaCNPJ().empresa("11.111.111/1111-11")
+
+
+@respx.mock
+async def test_varias_ignora_falhas_individuais():
+    respx.get("https://brasilapi.com.br/api/cnpj/v1/11222333000181").respond(
+        200, json={"cnpj": "11222333000181", "razao_social": "OK"}
+    )
+    respx.get("https://brasilapi.com.br/api/cnpj/v1/44555666000181").respond(400)
+    emps, falhas = await ConsultaCNPJ().varias(["11.222.333/0001-81", "44555666000181", "lixo"])
+    assert list(emps) == ["11222333000181"]
+    assert falhas == ["44555666000181"]
+
+
+@respx.mock
+async def test_busca_municipio_ignora_acentos():
+    def mun(id_, nome):
+        uf = {"sigla": "SP", "regiao": {"nome": "Sudeste"}}
+        return {"id": id_, "nome": nome, "microrregiao": {"mesorregiao": {"UF": uf}}}
+
+    respx.get("https://servicodados.ibge.gov.br/api/v1/localidades/estados/SP/municipios").respond(
+        200, json=[mun(1, "São Paulo"), mun(2, "São Paulo do Potengi"), mun(3, "Santos")]
+    )
+    res = await IBGE().buscar_municipio("sao paulo", uf="sp")
+    assert [m.nome for m in res] == ["São Paulo", "São Paulo do Potengi"]
+    assert res[0].uf == "SP"
+
+
+@respx.mock
+async def test_http_tenta_de_novo_em_erro_temporario(monkeypatch):
+    monkeypatch.setattr("holofote.http.asyncio.sleep", _sem_espera)
+    rota = respx.get("https://x.test/a")
+    rota.side_effect = [httpx.Response(503), httpx.Response(200, json={"ok": True})]
+    assert await ClienteHTTP("https://x.test").get_json("/a") == {"ok": True}
+
+
+@respx.mock
+async def test_http_desiste_apos_tentativas(monkeypatch):
+    monkeypatch.setattr("holofote.http.asyncio.sleep", _sem_espera)
+    respx.get("https://x.test/a").respond(503)
+    with pytest.raises(ErroFonte, match="indisponível"):
+        await ClienteHTTP("https://x.test", tentativas=2).get_json("/a")
+
+
+@respx.mock
+async def test_http_usa_cache():
+    rota = respx.get("https://x.test/a").respond(200, json=[1])
+    cli = ClienteHTTP("https://x.test")
+    await cli.get_json("/a")
+    await cli.get_json("/a")
+    assert rota.call_count == 1
+
+
+@respx.mock
+async def test_http_respeita_retry_after(monkeypatch):
+    esperas = []
+
+    async def registrar(s):
+        esperas.append(s)
+
+    monkeypatch.setattr("holofote.http.asyncio.sleep", registrar)
+    rota = respx.get("https://x.test/a")
+    rota.side_effect = [
+        httpx.Response(429, headers={"Retry-After": "7"}),
+        httpx.Response(200, json=[]),
+    ]
+    assert await ClienteHTTP("https://x.test").get_json("/a") == []
+    assert esperas == [7.0]
+
+
+async def _sem_espera(_):
+    return None
+
+
+@respx.mock
+async def test_modalidade_da_compra_preenche_contratos(contrato):
+    respx.get("https://pncp.gov.br/api/consulta/v1/orgaos/18431312000115/compras/2023/415").respond(
+        200, json={"modalidadeId": 6, "modalidadeNome": "Pregão - Eletrônico"}
+    )
+    c = contrato(compra_id="18431312000115-1-000415/2023")
+    outro = contrato(compra_id="outra")
+    [com, sem] = await PNCP().com_modalidades([c, outro], {"18431312000115-1-000415/2023"})
+    assert (com.modalidade_id, com.modalidade) == (6, "Pregão - Eletrônico")
+    assert sem.modalidade_id is None
+
+
+@respx.mock
+async def test_cache_em_disco_sobrevive_entre_execucoes(tmp_path):
+    rota = respx.get("https://x.test/a").respond(200, json={"ok": 1})
+    assert await ClienteHTTP("https://x.test", cache_disco=tmp_path).get_json("/a") == {"ok": 1}
+    # um cliente novo (nova execução) lê do disco sem chamar a API
+    assert await ClienteHTTP("https://x.test", cache_disco=tmp_path).get_json("/a") == {"ok": 1}
+    assert rota.call_count == 1

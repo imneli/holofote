@@ -1,0 +1,152 @@
+"""Modelos de dados comuns a todas as fontes.
+
+Cada fonte (PNCP, BrasilAPI, IBGE...) devolve formatos diferentes. Os conectores
+convertem tudo para estes modelos, que são o que o servidor MCP e o radar usam.
+"""
+
+from __future__ import annotations
+
+from datetime import date
+from enum import StrEnum
+
+from pydantic import BaseModel, Field
+
+from holofote.util import normalizar
+
+
+class Contrato(BaseModel):
+    """Um contrato público publicado no PNCP."""
+
+    id: str = Field(description="Número de controle no PNCP")
+    orgao_cnpj: str
+    orgao_nome: str
+    uf: str | None = None
+    municipio: str | None = None
+    codigo_ibge: str | None = None
+    fornecedor_documento: str = Field(description="CNPJ ou CPF do fornecedor")
+    fornecedor_nome: str
+    tipo_pessoa: str | None = Field(default=None, description="PJ, PF ou PE (estrangeiro)")
+    objeto: str
+    categoria: str | None = None
+    valor_global: float = 0.0
+    data_assinatura: date | None = None
+    compra_id: str | None = Field(
+        default=None, description="Licitação/dispensa de origem (numeroControlePncpCompra)"
+    )
+    modalidade_id: int | None = Field(
+        default=None, description="Modalidade da compra de origem (8 = dispensa de licitação)"
+    )
+    modalidade: str | None = None
+    url: str | None = None
+
+    @property
+    def fornecedor_e_empresa(self) -> bool:
+        return self.tipo_pessoa == "PJ" or len(self.fornecedor_documento) == 14
+
+
+class Socio(BaseModel):
+    nome: str
+    documento_mascarado: str | None = None
+    qualificacao: str | None = None
+    data_entrada: date | None = None
+
+    @property
+    def chave(self) -> str:
+        """Identifica o sócio entre empresas diferentes.
+
+        A Receita mascara o CPF (ex.: ***571038**), então combinamos nome + trecho
+        visível do documento para reduzir homônimos.
+        """
+        return f"{self.nome.strip().upper()}|{self.documento_mascarado or ''}"
+
+
+class Empresa(BaseModel):
+    cnpj: str
+    razao_social: str
+    nome_fantasia: str | None = None
+    data_inicio_atividade: date | None = None
+    capital_social: float | None = None
+    situacao_cadastral: str | None = None
+    data_situacao_cadastral: date | None = None
+    porte: str | None = None
+    natureza_juridica: str | None = None
+    mei: bool = Field(default=False, description="Optante pelo MEI (microempreendedor individual)")
+    cnae_principal: str | None = None
+    logradouro: str | None = None
+    numero: str | None = None
+    cep: str | None = None
+    municipio: str | None = None
+    uf: str | None = None
+    telefones: list[str] = Field(default_factory=list)
+    email: str | None = None
+    socios: list[Socio] = Field(default_factory=list)
+
+    @property
+    def endereco(self) -> str | None:
+        """Endereço normalizado para comparação entre empresas (None se incompleto)."""
+        if not (self.cep and self.logradouro and self.numero):
+            return None
+        numero = self.numero.strip().upper()
+        if numero in {"", "S/N", "SN", "0"}:
+            return None  # "sem número" junta empresas que não têm nada a ver
+        return f"{self.cep}|{normalizar(self.logradouro)}|{numero}"
+
+
+class Municipio(BaseModel):
+    codigo_ibge: str
+    nome: str
+    uf: str
+    regiao: str | None = None
+
+
+class Severidade(StrEnum):
+    BAIXA = "baixa"
+    MEDIA = "media"
+    ALTA = "alta"
+
+
+class Alerta(BaseModel):
+    """Um indício encontrado pelo radar.
+
+    Um alerta NÃO é acusação de irregularidade: é um ponto que merece olhar humano.
+    """
+
+    regra: str
+    severidade: Severidade
+    titulo: str
+    descricao: str
+    contratos: list[str] = Field(default_factory=list, description="IDs PNCP envolvidos")
+    fornecedores: list[str] = Field(default_factory=list, description="CNPJ/CPF envolvidos")
+    evidencias: dict = Field(default_factory=dict)
+
+
+class RiscoFornecedor(BaseModel):
+    """Pontuação de um fornecedor: indícios somam, e regras diferentes pesam mais."""
+
+    documento: str
+    nome: str
+    pontos: int
+    regras: list[str]
+    alertas: int
+    valor_contratado: float
+
+
+class Relatorio(BaseModel):
+    orgao_cnpj: str
+    orgao_nome: str | None = None
+    data_inicial: date
+    data_final: date
+    total_contratos: int
+    valor_total: float
+    alertas: list[Alerta]
+    ranking: list[RiscoFornecedor] = Field(default_factory=list)
+    fornecedores_pj: int = Field(default=0, description="Empresas fornecedoras no período")
+    cnpjs_nao_verificados: list[str] = Field(
+        default_factory=list,
+        description="Fornecedores cujo cadastro não pôde ser consultado: regras cadastrais "
+        "não foram aplicadas a eles",
+    )
+    aviso: str = (
+        "Alertas são indícios estatísticos e cadastrais, não provas de irregularidade. "
+        "Sempre confira os documentos originais antes de tirar conclusões."
+    )

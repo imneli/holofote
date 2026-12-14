@@ -1,0 +1,43 @@
+[project]
+name = "holofote"
+version = "0.1.0"
+description = "Dados públicos brasileiros para IAs (servidor MCP) e um radar de indícios em contratações públicas."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+authors = [{ name = "Contribuidores do Holofote" }]
+keywords = ["mcp", "dados-abertos", "licitacoes", "transparencia", "brasil", "pncp"]
+dependencies = [
+    "httpx>=0.27",
+    "pydantic>=2.7",
+    "mcp>=2.3,<3",
+]
+
+[project.scripts]
+holofote = "holofote.cli:main"
+holofote-mcp = "holofote.servidor:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "pytest-asyncio>=0.24",
+    "respx>=0.21",
+    "ruff>=0.6",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+ignore = ["SIM108"]  # if/else explícito é mais legível para quem está começando

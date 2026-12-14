@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Holofote">
+  <defs>
+    <linearGradient id="facho" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ffd44d" stop-opacity=".95"/>
+      <stop offset="1" stop-color="#f5b301" stop-opacity="0"/>
+    </linearGradient>
+    <clipPath id="fundo"><rect width="128" height="128" rx="28"/></clipPath>
+  </defs>
+  <rect width="128" height="128" rx="28" fill="#0b1d33"/>
+  <g clip-path="url(#fundo)">
+    <g transform="translate(0 0)">
+      <path d="M42 80 L27 113 M42 80 L57 113 M42 80 L42 113" stroke="#9fb0c3" stroke-width="5" stroke-linecap="round"/>
+      <g transform="translate(42 80) rotate(-38)">
+        <polygon points="16,-15 116,-46 116,46 16,15" fill="url(#facho)"/>
+        <rect x="-18" y="-16" width="32" height="32" rx="7" fill="#e8edf3"/>
+        <rect x="-11" y="-16" width="4" height="32" fill="#c5d0dc"/>
+        <ellipse cx="14" cy="0" rx="5" ry="16" fill="#ffe08a"/>
+        <path d="M74 -11 L77.5 -3.5 L85 0 L77.5 3.5 L74 11 L70.5 3.5 L63 0 L70.5 -3.5 Z" fill="#fff"/>
+      </g>
+      <circle cx="42" cy="80" r="4" fill="#9fb0c3"/>
+    </g>
+  </g>
+</svg>

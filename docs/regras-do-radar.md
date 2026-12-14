@@ -1,0 +1,96 @@
+# Regras do radar
+
+Cada regra vive em `src/holofote/radar/regras.py` como uma função pura. Este documento
+explica o raciocínio de cada uma e, tão importante quanto, **quando ela erra**.
+
+## Severidade e pontuação
+
+| Severidade | Peso no ranking |
+|---|---|
+| alta | 5 |
+| média | 3 |
+| baixa | 1 |
+
+`pontos = soma dos pesos + 3 × (número de regras distintas − 1)`
+
+O bônus por regra distinta existe porque indícios **independentes** se reforçam. Mesmo
+endereço + mesmos sócios é muito mais forte que dois alertas do mesmo tipo.
+
+---
+
+## `socios_em_comum` (alta)
+Fornecedores diferentes do mesmo órgão com pelo menos um sócio em comum (nome + trecho
+visível do CPF, para reduzir homônimos). Pode indicar concorrência simulada.
+
+**Ignora:** matriz e filial (mesmo CNPJ raiz).
+**Falsos positivos conhecidos:** grupos econômicos legítimos, sobretudo grandes empresas
+e seguradoras.
+
+## `contato_em_comum` (alta com endereço, ou com 2+ tipos de contato em comum; média caso contrário)
+Mesmo endereço (CEP + logradouro + número), telefone ou e-mail na Receita.
+
+**Ignora:** endereços "S/N"; contatos compartilhados por mais de 4 fornecedores, que
+quase sempre são escritórios de contabilidade; matriz e filial.
+**Falsos positivos conhecidos:** empresas no mesmo prédio comercial ou galpão.
+
+## `fracionamento` (alta / média / baixa)
+Duas ou mais **dispensas** separadas com o mesmo fornecedor, mesma categoria e mesmo
+ano, cada uma abaixo do limite do art. 75 da Lei 14.133/2021, mas que somadas passam
+do limite.
+
+Como o endpoint de contratos não traz a modalidade, o Holofote consulta a compra de
+origem **só dos casos suspeitos**:
+- pregão, concorrência etc. → descartado (ex.: empenhos de registro de preços);
+- dispensa confirmada → média, ou alta com 3+ dispensas somando mais de 2× o limite;
+- modalidade não verificada → baixa.
+
+**Limites:** os valores de cada ano ficam em `radar/limites.py`. A categoria do PNCP
+("Compras", "Serviços") é ampla, então confira se os objetos são de fato da mesma natureza.
+
+## `mei_acima_do_limite` (média, ou alta acima de 2× o limite)
+MEI com contratos de um único órgão, num único ano, acima do faturamento máximo do MEI
+(LC 123/2006, art. 18-A). Pode indicar enquadramento errado ou CNPJ "emprestado".
+
+**Atenção:** valor contratado não é igual a valor pago. Confira os pagamentos.
+
+## `situacao_irregular` (alta)
+Contrato assinado **depois** de o CNPJ ficar baixado, inapto, suspenso ou nulo.
+
+**Ignora:** empresas que fecharam depois do contrato (o que é normal, principalmente
+para MEI).
+
+## `empresa_recente` (alta < 60 dias; média < 180 dias; baixa para MEI)
+Empresa aberta pouco antes de assinar o contrato.
+
+**Falsos positivos conhecidos:** MEI aberto para um serviço pontual (artistas, oficineiros),
+por isso a severidade é baixa nesse caso.
+
+## `capital_incompativel` (média ≥ 20×; alta ≥ 100×)
+Soma dos contratos muito maior que o capital social declarado.
+
+**Ignora:** MEI e valores abaixo de R$ 50 mil.
+**Falsos positivos conhecidos:** prestadoras de serviço com capital social baixo e
+faturamento legítimo alto.
+
+## `socio_recente` (baixa)
+Sócio de fato (não diretor ou conselheiro) que entrou numa empresa com mais de 1 ano de
+existência menos de 90 dias antes do contrato. Sozinho é fraco, mas pesa no ranking.
+
+## `valor_atipico` (média; alta acima de 2× o limiar)
+Z-score robusto (mediana e MAD sobre log do valor) dentro da mesma categoria. Exige pelo
+menos 8 contratos na categoria.
+
+**Falsos positivos conhecidos:** categorias amplas misturam itens baratos e caros. Uma
+evolução natural é comparar por objeto semelhante (ver roadmap).
+
+## `concentracao_fornecedor` (média)
+Um fornecedor com 50% ou mais do valor contratado no período (com pelo menos 10 contratos).
+
+---
+
+## Como propor uma regra nova
+
+1. Abra uma issue descrevendo o padrão, a base legal ou jornalística e os falsos positivos esperados.
+2. Escreva a função em `radar/regras.py` com `@regra("nome")`.
+3. Escreva testes: **um caso que dispara e um caso parecido que não deve disparar**.
+4. Documente aqui.

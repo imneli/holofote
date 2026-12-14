@@ -1,0 +1,564 @@
+"""Regras do radar de indícios.
+
+Cada regra é uma função pura: recebe contratos + dados cadastrais das empresas e
+devolve alertas. Para criar uma regra nova:
+
+1. escreva uma função com a assinatura `(contratos, empresas) -> list[Alerta]`;
+2. decore com `@regra("nome_da_regra")`;
+3. documente o raciocínio em docs/regras-do-radar.md e escreva testes
+   (um caso que dispara E um caso parecido que NÃO deve disparar).
+
+Princípio: preferir poucos alertas bem explicados a muitos alertas ruidosos.
+Todo alerta precisa dizer POR QUE foi gerado (campo `evidencias`) e QUEM está
+envolvido (campo `fornecedores`), que alimenta o ranking de risco.
+"""
+
+from __future__ import annotations
+
+import math
+import statistics
+from collections import defaultdict
+from collections.abc import Callable
+from datetime import timedelta
+
+from holofote.modelos import Alerta, Contrato, Empresa, Severidade
+from holofote.radar.limites import LIMITE_FATURAMENTO_MEI, limite_dispensa
+from holofote.util import formatar_reais
+
+Regra = Callable[[list[Contrato], dict[str, Empresa]], list[Alerta]]
+REGRAS: dict[str, Regra] = {}
+
+
+def regra(nome: str) -> Callable[[Regra], Regra]:
+    def registrar(fn: Regra) -> Regra:
+        REGRAS[nome] = fn
+        return fn
+
+    return registrar
+
+
+def _por_fornecedor(contratos: list[Contrato]) -> dict[str, list[Contrato]]:
+    grupos: dict[str, list[Contrato]] = defaultdict(list)
+    for c in contratos:
+        if c.fornecedor_documento:
+            grupos[c.fornecedor_documento].append(c)
+    return grupos
+
+
+def _empresas_distintas(docs: frozenset[str] | set[str]) -> bool:
+    """Matriz e filiais têm o mesmo CNPJ raiz (8 primeiros dígitos): são a mesma empresa."""
+    return len({d[:8] if len(d) == 14 else d for d in docs}) > 1
+
+
+def _nome(doc: str, empresas: dict[str, Empresa], contratos: list[Contrato]) -> str:
+    if emp := empresas.get(doc):
+        return emp.razao_social
+    return next((c.fornecedor_nome for c in contratos if c.fornecedor_documento == doc), doc)
+
+
+def _e_socio_de_fato(qualificacao: str | None) -> bool:
+    """'Sócio', 'Sócio-Administrador', 'Titular'... sim; 'Diretor', 'Conselheiro'... não."""
+    q = (qualificacao or "").lower()
+    return "sócio" in q or "socio" in q or "titular" in q
+
+
+# =========================================================================== cadastrais
+
+
+@regra("empresa_recente")
+def empresa_recente(
+    contratos: list[Contrato], empresas: dict[str, Empresa], dias: int = 180
+) -> list[Alerta]:
+    """Fornecedor aberto pouco tempo antes de assinar o contrato.
+
+    Para MEI a severidade é baixa: é comum (e legítimo) abrir um MEI para prestar um
+    serviço pontual, como artistas contratados para eventos.
+    """
+    alertas = []
+    for doc, cs in _por_fornecedor(contratos).items():
+        emp = empresas.get(doc)
+        if not emp or not emp.data_inicio_atividade:
+            continue
+        recentes = [
+            c
+            for c in cs
+            if c.data_assinatura
+            and 0 <= (c.data_assinatura - emp.data_inicio_atividade).days < dias
+        ]
+        if not recentes:
+            continue
+        idade = min((c.data_assinatura - emp.data_inicio_atividade).days for c in recentes)
+        valor = sum(c.valor_global for c in recentes)
+        if emp.mei:
+            sev = Severidade.BAIXA
+        else:
+            sev = Severidade.ALTA if idade < 60 else Severidade.MEDIA
+        alertas.append(
+            Alerta(
+                regra="empresa_recente",
+                severidade=sev,
+                titulo=f"{'MEI' if emp.mei else 'Empresa'} com {idade} dias de existência "
+                "ao ser contratada",
+                descricao=(
+                    f"{emp.razao_social} foi aberta em {emp.data_inicio_atividade:%d/%m/%Y} e "
+                    f"assinou {len(recentes)} contrato(s) somando {formatar_reais(valor)} "
+                    f"em menos de {dias} dias."
+                ),
+                contratos=[c.id for c in recentes],
+                fornecedores=[doc],
+                evidencias={
+                    "cnpj": doc,
+                    "mei": emp.mei,
+                    "data_abertura": emp.data_inicio_atividade.isoformat(),
+                    "dias_ate_contrato": idade,
+                    "valor_total": valor,
+                },
+            )
+        )
+    return alertas
+
+
+@regra("capital_incompativel")
+def capital_incompativel(
+    contratos: list[Contrato],
+    empresas: dict[str, Empresa],
+    fator: float = 20.0,
+    valor_minimo: float = 50_000.0,
+) -> list[Alerta]:
+    """Valor contratado muito maior que o capital social declarado da empresa.
+
+    Só considera valores a partir de `valor_minimo`: um contrato de R$ 5 mil com uma
+    empresa de capital R$ 1 gera uma razão enorme, mas não diz nada.
+
+    Não se aplica a MEI, cujo capital social não tem significado prático (o limite
+    relevante para MEI é o de faturamento — ver regra `mei_acima_do_limite`).
+    """
+    alertas = []
+    for doc, cs in _por_fornecedor(contratos).items():
+        emp = empresas.get(doc)
+        if not emp or emp.mei or not emp.capital_social or emp.capital_social <= 0:
+            continue
+        valor = sum(c.valor_global for c in cs)
+        razao = valor / emp.capital_social
+        if razao < fator or valor < valor_minimo:
+            continue
+        alertas.append(
+            Alerta(
+                regra="capital_incompativel",
+                severidade=Severidade.MEDIA if razao < 100 else Severidade.ALTA,
+                titulo=f"Contratos {razao:.0f}x maiores que o capital social",
+                descricao=(
+                    f"{emp.razao_social} declara capital social de "
+                    f"{formatar_reais(emp.capital_social)} e recebeu "
+                    f"{formatar_reais(valor)} em contratos."
+                ),
+                contratos=[c.id for c in cs],
+                fornecedores=[doc],
+                evidencias={
+                    "cnpj": doc,
+                    "capital_social": emp.capital_social,
+                    "valor_total": valor,
+                    "razao": round(razao, 1),
+                },
+            )
+        )
+    return alertas
+
+
+@regra("mei_acima_do_limite")
+def mei_acima_do_limite(contratos: list[Contrato], empresas: dict[str, Empresa]) -> list[Alerta]:
+    """MEI com contratos, num único ano e num único órgão, acima do faturamento anual
+    permitido ao MEI (LC 123/2006, art. 18-A).
+
+    Indica empresa enquadrada errado ou possível "laranja" emprestando o CNPJ.
+    """
+    por_ano: dict[tuple[str, int], list[Contrato]] = defaultdict(list)
+    for c in contratos:
+        emp = empresas.get(c.fornecedor_documento)
+        if emp and emp.mei and c.data_assinatura:
+            por_ano[(c.fornecedor_documento, c.data_assinatura.year)].append(c)
+
+    alertas = []
+    for (doc, ano), cs in por_ano.items():
+        valor = sum(c.valor_global for c in cs)
+        if valor <= LIMITE_FATURAMENTO_MEI:
+            continue
+        alertas.append(
+            Alerta(
+                regra="mei_acima_do_limite",
+                severidade=Severidade.ALTA
+                if valor > 2 * LIMITE_FATURAMENTO_MEI
+                else Severidade.MEDIA,
+                titulo=f"MEI com {formatar_reais(valor)} em contratos em {ano}",
+                descricao=(
+                    f"{empresas[doc].razao_social} é MEI, cujo faturamento anual máximo é "
+                    f"{formatar_reais(LIMITE_FATURAMENTO_MEI)}, mas assinou {len(cs)} contrato(s) "
+                    f"somando {formatar_reais(valor)} só com este órgão em {ano}."
+                ),
+                contratos=[c.id for c in cs],
+                fornecedores=[doc],
+                evidencias={"cnpj": doc, "ano": ano, "valor_total": valor},
+            )
+        )
+    return alertas
+
+
+@regra("situacao_irregular")
+def situacao_irregular(contratos: list[Contrato], empresas: dict[str, Empresa]) -> list[Alerta]:
+    """Contrato assinado quando o CNPJ do fornecedor JÁ estava baixado, inapto, suspenso
+    ou nulo na Receita.
+
+    Empresas que fecharam depois do contrato não geram alerta: isso é normal.
+    """
+    alertas = []
+    for doc, cs in _por_fornecedor(contratos).items():
+        emp = empresas.get(doc)
+        situacao = (emp.situacao_cadastral or "").upper() if emp else ""
+        if not situacao or situacao == "ATIVA" or not emp.data_situacao_cadastral:
+            continue
+        depois = [
+            c for c in cs if c.data_assinatura and c.data_assinatura >= emp.data_situacao_cadastral
+        ]
+        if not depois:
+            continue
+        alertas.append(
+            Alerta(
+                regra="situacao_irregular",
+                severidade=Severidade.ALTA,
+                titulo=f"Contratada com CNPJ já {situacao}",
+                descricao=(
+                    f"{emp.razao_social} está {situacao} na Receita desde "
+                    f"{emp.data_situacao_cadastral:%d/%m/%Y} e assinou {len(depois)} contrato(s) "
+                    "depois dessa data."
+                ),
+                contratos=[c.id for c in depois],
+                fornecedores=[doc],
+                evidencias={
+                    "cnpj": doc,
+                    "situacao_cadastral": situacao,
+                    "desde": emp.data_situacao_cadastral.isoformat(),
+                },
+            )
+        )
+    return alertas
+
+
+@regra("socio_recente")
+def socio_recente(
+    contratos: list[Contrato], empresas: dict[str, Empresa], dias: int = 90
+) -> list[Alerta]:
+    """Sócio que entrou numa empresa já estabelecida pouco antes de ela ser contratada.
+
+    Pode indicar compra de empresa "pronta" para disputar contratos. Severidade baixa:
+    sozinho, é um sinal fraco; ganha peso no ranking quando se soma a outros.
+
+    Só conta quem é sócio de fato: diretores e conselheiros de grandes empresas
+    (ex.: bancos públicos) mudam o tempo todo e não significam troca de dono.
+    """
+    alertas = []
+    for doc, cs in _por_fornecedor(contratos).items():
+        emp = empresas.get(doc)
+        if not emp or not emp.data_inicio_atividade:
+            continue
+        for s in emp.socios:
+            if not _e_socio_de_fato(s.qualificacao):
+                continue
+            if not s.data_entrada or (s.data_entrada - emp.data_inicio_atividade).days < 365:
+                continue  # sócio fundador ou empresa nova: não é "mudança"
+            proximos = [
+                c
+                for c in cs
+                if c.data_assinatura
+                and timedelta(0) <= c.data_assinatura - s.data_entrada < timedelta(days=dias)
+            ]
+            if not proximos:
+                continue
+            alertas.append(
+                Alerta(
+                    regra="socio_recente",
+                    severidade=Severidade.BAIXA,
+                    titulo="Novo sócio pouco antes do contrato",
+                    descricao=(
+                        f"{s.nome} entrou em {emp.razao_social} em {s.data_entrada:%d/%m/%Y}, "
+                        f"menos de {dias} dias antes de {len(proximos)} contrato(s)."
+                    ),
+                    contratos=[c.id for c in proximos],
+                    fornecedores=[doc],
+                    evidencias={
+                        "cnpj": doc,
+                        "socio": s.nome,
+                        "entrada": s.data_entrada.isoformat(),
+                    },
+                )
+            )
+    return alertas
+
+
+# =========================================================================== conluio
+
+
+@regra("socios_em_comum")
+def socios_em_comum(contratos: list[Contrato], empresas: dict[str, Empresa]) -> list[Alerta]:
+    """Fornecedores diferentes do mesmo órgão que compartilham sócios.
+
+    Pode indicar empresas "de fachada" disputando entre si para simular concorrência.
+    """
+    fornecedores = _por_fornecedor(contratos)
+    empresas_por_socio: dict[str, set[str]] = defaultdict(set)
+    nomes_socio: dict[str, str] = {}
+    for doc in fornecedores:
+        for s in emp.socios if (emp := empresas.get(doc)) else []:
+            empresas_por_socio[s.chave].add(doc)
+            nomes_socio[s.chave] = s.nome
+
+    # Agrupa por conjunto de empresas para não repetir o mesmo alerta por sócio.
+    grupos: dict[frozenset[str], list[str]] = defaultdict(list)
+    for chave, docs in empresas_por_socio.items():
+        if len(docs) > 1:
+            grupos[frozenset(docs)].append(nomes_socio[chave])
+
+    alertas = []
+    for docs, socios in grupos.items():
+        if not _empresas_distintas(docs):
+            continue  # matriz e filiais da mesma empresa
+        nomes = sorted(empresas[d].razao_social for d in docs)
+        ids = [c.id for d in sorted(docs) for c in fornecedores[d]]
+        alertas.append(
+            Alerta(
+                regra="socios_em_comum",
+                severidade=Severidade.ALTA,
+                titulo=f"{len(docs)} fornecedores do mesmo órgão com sócio(s) em comum",
+                descricao=f"{', '.join(nomes)} compartilham: {', '.join(sorted(socios))}.",
+                contratos=ids,
+                fornecedores=sorted(docs),
+                evidencias={"cnpjs": sorted(docs), "socios": sorted(socios)},
+            )
+        )
+    return alertas
+
+
+@regra("contato_em_comum")
+def contato_em_comum(
+    contratos: list[Contrato], empresas: dict[str, Empresa], max_empresas: int = 4
+) -> list[Alerta]:
+    """Fornecedores diferentes com o mesmo endereço, telefone ou e-mail na Receita.
+
+    Escritórios de contabilidade costumam cadastrar o próprio telefone/e-mail para
+    dezenas de clientes. Por isso, um contato compartilhado por mais de
+    `max_empresas` fornecedores é tratado como contador e ignorado.
+    """
+    fornecedores = _por_fornecedor(contratos)
+    por_chave: dict[tuple[str, str], set[str]] = defaultdict(set)
+    for doc in fornecedores:
+        emp = empresas.get(doc)
+        if not emp:
+            continue
+        if emp.endereco:
+            por_chave[("endereço", emp.endereco)].add(doc)
+        for tel in emp.telefones:
+            por_chave[("telefone", tel)].add(doc)
+        if emp.email:
+            por_chave[("e-mail", emp.email)].add(doc)
+
+    grupos: dict[frozenset[str], dict[str, str]] = defaultdict(dict)
+    for (tipo, valor), docs in por_chave.items():
+        if 1 < len(docs) <= max_empresas:
+            grupos[frozenset(docs)][tipo] = valor
+
+    alertas = []
+    for docs, compartilhado in grupos.items():
+        if not _empresas_distintas(docs):
+            continue
+        tipos = sorted(compartilhado)
+        forte = "endereço" in compartilhado or len(compartilhado) >= 2
+        nomes = sorted(empresas[d].razao_social for d in docs)
+        alertas.append(
+            Alerta(
+                regra="contato_em_comum",
+                severidade=Severidade.ALTA if forte else Severidade.MEDIA,
+                titulo=f"{len(docs)} fornecedores com mesmo {' e '.join(tipos)}",
+                descricao=f"{', '.join(nomes)} informam à Receita o mesmo {' e '.join(tipos)}.",
+                contratos=[c.id for d in sorted(docs) for c in fornecedores[d]],
+                fornecedores=sorted(docs),
+                evidencias={"cnpjs": sorted(docs), **compartilhado},
+            )
+        )
+    return alertas
+
+
+# =========================================================================== padrões de gasto
+
+
+_DISPENSA = 8  # código PNCP da modalidade "Dispensa de Licitação"
+
+
+def _grupos_fracionamento(contratos: list[Contrato]):
+    """Grupos (fornecedor, categoria, ano) com 2+ contratações abaixo do limite de dispensa
+    que, somadas, passam dele. Contratos de modalidade conhecida e diferente de dispensa
+    (pregão, concorrência...) ficam de fora: não são fracionamento."""
+    grupos: dict[tuple[str, str, int], list[Contrato]] = defaultdict(list)
+    for c in contratos:
+        if not c.data_assinatura or c.valor_global <= 0:
+            continue
+        if c.modalidade_id is not None and c.modalidade_id != _DISPENSA:
+            continue
+        grupos[(c.fornecedor_documento, c.categoria or "", c.data_assinatura.year)].append(c)
+
+    for (doc, categoria, ano), cs in grupos.items():
+        limite, ano_ref = limite_dispensa(ano, categoria)
+        abaixo = [c for c in cs if c.valor_global < limite]
+        processos = {c.compra_id or c.id for c in abaixo}
+        soma = sum(c.valor_global for c in abaixo)
+        if len(processos) >= 2 and soma > limite:
+            yield doc, categoria, ano, abaixo, processos, soma, limite, ano_ref
+
+
+def candidatos_fracionamento(contratos: list[Contrato]) -> set[str]:
+    """Compras que PODEM ser fracionamento — só delas vale buscar a modalidade no PNCP."""
+    return {
+        c.compra_id
+        for *_, abaixo, _p, _s, _l, _a in _grupos_fracionamento(contratos)
+        for c in abaixo
+        if c.compra_id and c.modalidade_id is None
+    }
+
+
+@regra("fracionamento")
+def fracionamento(contratos: list[Contrato], empresas: dict[str, Empresa]) -> list[Alerta]:
+    """Várias DISPENSAS com o mesmo fornecedor, na mesma categoria e no mesmo ano, cada uma
+    abaixo do limite de dispensa de licitação, mas que somadas passam do limite.
+
+    É o padrão clássico de "fatiar" uma compra para fugir da licitação
+    (Lei 14.133/2021, art. 75, §1º). Não conta:
+    - contratos de pregão/concorrência (ex.: empenhos de registro de preços);
+    - contratos da mesma compra (lotes de um mesmo processo contam como um só).
+
+    Quando a modalidade não foi verificada, o alerta sai com severidade baixa.
+    """
+    alertas = []
+    for doc, categoria, ano, abaixo, processos, soma, limite, ano_ref in _grupos_fracionamento(
+        contratos
+    ):
+        verificado = all(c.modalidade_id == _DISPENSA for c in abaixo)
+        if not verificado:
+            sev = Severidade.BAIXA
+        elif len(processos) >= 3 and soma > 2 * limite:
+            sev = Severidade.ALTA
+        else:
+            sev = Severidade.MEDIA
+        tipo = "dispensas" if verificado else "contratações (modalidade não verificada)"
+        alertas.append(
+            Alerta(
+                regra="fracionamento",
+                severidade=sev,
+                titulo=f"Possível fracionamento: {len(processos)} {tipo.split(' ')[0]} somando "
+                f"{formatar_reais(soma)}",
+                descricao=(
+                    f"{_nome(doc, empresas, abaixo)} teve {len(processos)} {tipo} separadas de "
+                    f"'{categoria or 'sem categoria'}' em {ano}, todas abaixo do limite de "
+                    f"dispensa ({formatar_reais(limite)}), mas que juntas passam dele. "
+                    "Confira se os objetos são da mesma natureza."
+                ),
+                contratos=[c.id for c in abaixo],
+                fornecedores=[doc],
+                evidencias={
+                    "documento": doc,
+                    "ano": ano,
+                    "categoria": categoria,
+                    "soma": soma,
+                    "limite_dispensa": limite,
+                    "limite_referencia_ano": ano_ref,
+                    "processos": len(processos),
+                    "modalidade_verificada": verificado,
+                },
+            )
+        )
+    return alertas
+
+
+@regra("concentracao_fornecedor")
+def concentracao_fornecedor(
+    contratos: list[Contrato],
+    empresas: dict[str, Empresa],
+    limite: float = 0.5,
+    minimo_contratos: int = 10,
+) -> list[Alerta]:
+    """Um único fornecedor fica com a maior parte do valor contratado pelo órgão."""
+    total = sum(c.valor_global for c in contratos)
+    if len(contratos) < minimo_contratos or total <= 0:
+        return []
+    alertas = []
+    for doc, cs in _por_fornecedor(contratos).items():
+        valor = sum(c.valor_global for c in cs)
+        fatia = valor / total
+        if fatia < limite:
+            continue
+        alertas.append(
+            Alerta(
+                regra="concentracao_fornecedor",
+                severidade=Severidade.MEDIA,
+                titulo=f"Um fornecedor concentra {fatia:.0%} do valor contratado",
+                descricao=(
+                    f"{_nome(doc, empresas, cs)} recebeu {formatar_reais(valor)} de "
+                    f"{formatar_reais(total)} ({len(cs)} de {len(contratos)} contratos) no período."
+                ),
+                contratos=[c.id for c in cs],
+                fornecedores=[doc],
+                evidencias={"documento": doc, "fatia": round(fatia, 3), "valor": valor},
+            )
+        )
+    return alertas
+
+
+@regra("valor_atipico")
+def valor_atipico(
+    contratos: list[Contrato],
+    empresas: dict[str, Empresa],
+    limiar: float = 3.5,
+    minimo_grupo: int = 8,
+) -> list[Alerta]:
+    """Contrato com valor muito fora do padrão da mesma categoria (z-score robusto).
+
+    Usa log(valor) e o desvio absoluto mediano (MAD), que não é distorcido pelos
+    próprios outliers como a média e o desvio padrão seriam.
+    """
+    grupos: dict[str, list[Contrato]] = defaultdict(list)
+    for c in contratos:
+        if c.valor_global > 0:
+            grupos[c.categoria or "Sem categoria"].append(c)
+
+    alertas = []
+    for categoria, cs in grupos.items():
+        if len(cs) < minimo_grupo:
+            continue
+        logs = [math.log(c.valor_global) for c in cs]
+        mediana = statistics.median(logs)
+        mad = statistics.median(abs(x - mediana) for x in logs)
+        if mad == 0:
+            continue
+        mediana_reais = math.exp(mediana)
+        for c, x in zip(cs, logs, strict=True):
+            z = 0.6745 * (x - mediana) / mad
+            if z < limiar:  # só valores acima do padrão
+                continue
+            alertas.append(
+                Alerta(
+                    regra="valor_atipico",
+                    severidade=Severidade.ALTA if z > 2 * limiar else Severidade.MEDIA,
+                    titulo=f"Valor {c.valor_global / mediana_reais:.0f}x acima do típico",
+                    descricao=(
+                        f"Contrato de {formatar_reais(c.valor_global)} com {c.fornecedor_nome} "
+                        f"na categoria '{categoria}', cujo valor típico (mediana) é "
+                        f"{formatar_reais(mediana_reais)}. Objeto: {c.objeto[:150]}"
+                    ),
+                    contratos=[c.id],
+                    fornecedores=[c.fornecedor_documento],
+                    evidencias={
+                        "categoria": categoria,
+                        "z_robusto": round(z, 2),
+                        "mediana_categoria": round(mediana_reais, 2),
+                        "tamanho_grupo": len(cs),
+                    },
+                )
+            )
+    return alertas
