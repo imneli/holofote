@@ -8,6 +8,7 @@ from datetime import date
 
 from holofote.fontes import PNCP, ConsultaCNPJ
 from holofote.modelos import Alerta, Contrato, Empresa, Relatorio, RiscoFornecedor
+from holofote.radar.grafo import montar_grafo
 from holofote.radar.regras import REGRAS, candidatos_fracionamento
 from holofote.util import so_digitos
 
@@ -106,6 +107,7 @@ async def analisar_orgao(
             contratos = await pncp.com_modalidades(contratos, suspeitas)
     avisar("Aplicando as regras do radar...")
     alertas = aplicar_regras(contratos, empresas, regras)
+    ranking = ranquear(alertas, contratos, empresas)
 
     return Relatorio(
         orgao_cnpj=cnpj_orgao,
@@ -115,7 +117,8 @@ async def analisar_orgao(
         total_contratos=len(contratos),
         valor_total=sum(c.valor_global for c in contratos),
         alertas=alertas,
-        ranking=ranquear(alertas, contratos, empresas),
+        ranking=ranking,
+        grafo=montar_grafo(fornecedores_pj, empresas, ranking),
         fornecedores_pj=len(set(fornecedores_pj)),
         cnpjs_nao_verificados=falhas,
     )

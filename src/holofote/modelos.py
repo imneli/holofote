@@ -131,6 +131,33 @@ class RiscoFornecedor(BaseModel):
     valor_contratado: float
 
 
+class No(BaseModel):
+    """Nó do grafo de relações; x/y já vêm calculados pelo layout."""
+
+    id: str
+    tipo: str = Field(description="fornecedor, socio, endereço, telefone ou e-mail")
+    rotulo: str
+    pontos: int = 0
+    x: float = 0.0
+    y: float = 0.0
+
+
+class Aresta(BaseModel):
+    origem: str
+    destino: str
+
+
+class Grafo(BaseModel):
+    nos: list[No] = Field(default_factory=list)
+    arestas: list[Aresta] = Field(default_factory=list)
+    largura: float = 0.0
+    altura: float = 0.0
+
+    @property
+    def vazio(self) -> bool:
+        return not self.nos
+
+
 class Relatorio(BaseModel):
     orgao_cnpj: str
     orgao_nome: str | None = None
@@ -140,6 +167,10 @@ class Relatorio(BaseModel):
     valor_total: float
     alertas: list[Alerta]
     ranking: list[RiscoFornecedor] = Field(default_factory=list)
+    grafo: Grafo = Field(
+        default_factory=lambda: Grafo(),
+        description="Relações compartilhadas (sócios, endereços, contatos) entre fornecedores",
+    )
     fornecedores_pj: int = Field(default=0, description="Empresas fornecedoras no período")
     cnpjs_nao_verificados: list[str] = Field(
         default_factory=list,

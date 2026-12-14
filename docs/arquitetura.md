@@ -33,7 +33,7 @@
 - [ ] Comparar valores por **objeto semelhante** (embeddings), não só por categoria
 - [ ] **CNAE × objeto**: oficina mecânica vendendo medicamento (classificação com IA)
 - [ ] Ranking **entre órgãos**: o mesmo grupo de empresas aparecendo em vários municípios
-- [ ] **Grafo** de fornecedores, sócios e endereços no relatório HTML
+- [x] **Grafo** de fornecedores, sócios e endereços no relatório HTML
 - [ ] Fonte: **Querido Diário** (diários oficiais municipais) para achar aditivos e nomeações
 - [ ] Fonte: **CEIS/CNEP** (empresas inidôneas e punidas) via Portal da Transparência
 - [ ] Publicação no PyPI

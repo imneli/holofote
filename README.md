@@ -27,6 +27,7 @@ Já existem ótimos projetos que *buscam* dados públicos. O Holofote *interpret
 | | |
 |---|---|
 | 🧩 **Cruza fontes** | Contrato (PNCP) + cadastro da empresa e sócios (Receita) + modalidade da compra |
+| 🕸️ **Rede de relações** | Grafo mostrando quem está ligado a quem por sócios, endereços, telefones e e-mails |
 | 🏆 **Ranking de risco** | Um indício isolado vale pouco. Vários indícios de naturezas diferentes no mesmo fornecedor são um padrão |
 | 🎯 **Poucos falsos positivos** | Trata MEI à parte, ignora matriz/filial, separa contador de laranja e só aponta fracionamento quando a compra foi mesmo uma dispensa |
 | 🧾 **Explica cada alerta** | Toda regra diz o porquê, com as evidências e o link para o contrato original |

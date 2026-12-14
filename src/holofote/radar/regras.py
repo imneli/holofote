@@ -45,7 +45,7 @@ def _por_fornecedor(contratos: list[Contrato]) -> dict[str, list[Contrato]]:
     return grupos
 
 
-def _empresas_distintas(docs: frozenset[str] | set[str]) -> bool:
+def empresas_distintas(docs: frozenset[str] | set[str]) -> bool:
     """Matriz e filiais têm o mesmo CNPJ raiz (8 primeiros dígitos): são a mesma empresa."""
     return len({d[:8] if len(d) == 14 else d for d in docs}) > 1
 
@@ -319,7 +319,7 @@ def socios_em_comum(contratos: list[Contrato], empresas: dict[str, Empresa]) -> 
 
     alertas = []
     for docs, socios in grupos.items():
-        if not _empresas_distintas(docs):
+        if not empresas_distintas(docs):
             continue  # matriz e filiais da mesma empresa
         nomes = sorted(empresas[d].razao_social for d in docs)
         ids = [c.id for d in sorted(docs) for c in fornecedores[d]]
@@ -337,9 +337,24 @@ def socios_em_comum(contratos: list[Contrato], empresas: dict[str, Empresa]) -> 
     return alertas
 
 
+# Contato compartilhado por mais empresas que isto é, quase sempre, de um contador.
+MAX_EMPRESAS_POR_CONTATO = 4
+
+
+def contatos(emp: Empresa) -> list[tuple[str, str]]:
+    """Pares (tipo, valor normalizado) de endereço, telefones e e-mail de uma empresa."""
+    pares = [("endereço", emp.endereco)] if emp.endereco else []
+    pares += [("telefone", t) for t in emp.telefones]
+    if emp.email:
+        pares.append(("e-mail", emp.email))
+    return pares
+
+
 @regra("contato_em_comum")
 def contato_em_comum(
-    contratos: list[Contrato], empresas: dict[str, Empresa], max_empresas: int = 4
+    contratos: list[Contrato],
+    empresas: dict[str, Empresa],
+    max_empresas: int = MAX_EMPRESAS_POR_CONTATO,
 ) -> list[Alerta]:
     """Fornecedores diferentes com o mesmo endereço, telefone ou e-mail na Receita.
 
@@ -350,15 +365,8 @@ def contato_em_comum(
     fornecedores = _por_fornecedor(contratos)
     por_chave: dict[tuple[str, str], set[str]] = defaultdict(set)
     for doc in fornecedores:
-        emp = empresas.get(doc)
-        if not emp:
-            continue
-        if emp.endereco:
-            por_chave[("endereço", emp.endereco)].add(doc)
-        for tel in emp.telefones:
-            por_chave[("telefone", tel)].add(doc)
-        if emp.email:
-            por_chave[("e-mail", emp.email)].add(doc)
+        for par in contatos(emp) if (emp := empresas.get(doc)) else []:
+            por_chave[par].add(doc)
 
     grupos: dict[frozenset[str], dict[str, str]] = defaultdict(dict)
     for (tipo, valor), docs in por_chave.items():
@@ -367,7 +375,7 @@ def contato_em_comum(
 
     alertas = []
     for docs, compartilhado in grupos.items():
-        if not _empresas_distintas(docs):
+        if not empresas_distintas(docs):
             continue
         tipos = sorted(compartilhado)
         forte = "endereço" in compartilhado or len(compartilhado) >= 2

@@ -9,7 +9,7 @@ from __future__ import annotations
 from datetime import datetime
 from html import escape
 
-from holofote.modelos import Relatorio
+from holofote.modelos import Grafo, Relatorio
 from holofote.util import formatar_reais
 
 _ROTULO = {"alta": "Alta", "media": "Média", "baixa": "Baixa"}
@@ -45,6 +45,20 @@ color:var(--suave);margin-right:6px}
 .alerta a{color:#1f5fa8;font-size:13px;margin-right:10px}
 .aviso{background:#fff8e1;border:1px solid #f5d77a;border-radius:10px;padding:12px 16px;
 font-size:14px;margin-top:32px}
+.expl{color:var(--suave);font-size:14px;margin:-4px 0 10px}
+.legenda{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--suave);margin-bottom:8px}
+.legenda i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px}
+.grafo{background:#fff;border:1px solid var(--borda);border-radius:10px;overflow:auto}
+.grafo svg{display:block;width:100%;height:auto;min-width:600px}
+.grafo .arestas line{stroke:#c5d0dc;stroke-width:1.6}
+.grafo .forn{stroke:#0b1d33;stroke-width:1.5}
+.grafo text{text-anchor:middle;font-family:inherit;paint-order:stroke;stroke:#fff;
+stroke-width:4px;stroke-linejoin:round}
+.grafo .pts{stroke:none}
+.grafo .lf{font-size:12px;font-weight:600;fill:#1c2733}
+.grafo .ll{font-size:11px;fill:#5b6b7c}
+.grafo .pts{font-size:11px;font-weight:700;fill:#0b1d33}
+.grafo g:hover text{fill:#000}
 footer{color:var(--suave);font-size:12px;text-align:center;padding:24px}
 """
 
@@ -57,6 +71,81 @@ def _link_contrato(id_pncp: str) -> str:
         return f"https://pncp.gov.br/app/contratos/{cnpj}/{ano}/{int(seq)}"
     except ValueError:
         return "https://pncp.gov.br"
+
+
+_COR = {
+    "socio": "#2f6fdb",
+    "endereço": "#12946b",
+    "telefone": "#7c4dcc",
+    "e-mail": "#c2418f",
+}
+_LEGENDA = [
+    ("fornecedor com indícios", "#f5b301"),
+    ("fornecedor", "#9fb0c3"),
+    ("sócio", _COR["socio"]),
+    ("endereço", _COR["endereço"]),
+    ("telefone", _COR["telefone"]),
+    ("e-mail", _COR["e-mail"]),
+]
+
+
+def _curto(texto: str, n: int = 30) -> str:
+    return texto if len(texto) <= n else texto[: n - 1] + "…"
+
+
+def svg_grafo(grafo: Grafo) -> str:
+    """Desenha o grafo (layout já calculado) como SVG estático."""
+    if grafo.vazio:
+        return ""
+    pos = {n.id: n for n in grafo.nos}
+    linhas = "".join(
+        f'<line x1="{pos[a.origem].x}" y1="{pos[a.origem].y}" '
+        f'x2="{pos[a.destino].x}" y2="{pos[a.destino].y}"/>'
+        for a in grafo.arestas
+    )
+    nos = []
+    for n in grafo.nos:
+        titulo = f"<title>{escape(n.rotulo)}</title>"
+        x, y = n.x, n.y
+        if n.tipo == "fornecedor":
+            r = 9 + min(n.pontos, 20) * 0.6
+            cor = "#f5b301" if n.pontos else "#9fb0c3"
+            forma = f'<circle cx="{x}" cy="{y}" r="{r:.1f}" fill="{cor}" class="forn"/>'
+            texto = (
+                f'<text x="{x}" y="{y + r + 14:.1f}" class="lf">{escape(_curto(n.rotulo))}</text>'
+            )
+            if n.pontos:
+                texto += f'<text x="{x}" y="{y + 4:.1f}" class="pts">{n.pontos}</text>'
+        elif n.tipo == "socio":
+            forma = f'<circle cx="{x}" cy="{y}" r="7" fill="{_COR["socio"]}"/>'
+            texto = f'<text x="{x}" y="{y + 20}" class="ll">{escape(_curto(n.rotulo, 26))}</text>'
+        elif n.tipo == "endereço":
+            forma = (
+                f'<rect x="{x - 7}" y="{y - 7}" width="14" height="14" rx="3" '
+                f'fill="{_COR["endereço"]}"/>'
+            )
+            texto = f'<text x="{x}" y="{y + 21}" class="ll">{escape(_curto(n.rotulo, 34))}</text>'
+        else:
+            cor = _COR.get(n.tipo, "#888")
+            forma = (
+                f'<polygon points="{x},{y - 8} {x + 8},{y} {x},{y + 8} {x - 8},{y}" fill="{cor}"/>'
+            )
+            texto = f'<text x="{x}" y="{y + 21}" class="ll">{escape(n.rotulo)}</text>'
+        nos.append(f"<g>{titulo}{forma}{texto}</g>")
+    legenda = "".join(
+        f'<span><i style="background:{cor}"></i>{rotulo}</span>' for rotulo, cor in _LEGENDA
+    )
+    return (
+        "<h2>Rede de relações</h2>"
+        "<p class=expl>Fornecedores ligados por sócios, endereços, telefones ou e-mails em "
+        "comum na Receita Federal. Empresas que se apresentam como concorrentes, mas têm os "
+        "mesmos donos ou o mesmo endereço, merecem atenção. O número no círculo é a pontuação "
+        "de risco. Telefones e e-mails aparecem mascarados.</p>"
+        f'<div class="legenda">{legenda}</div>'
+        f'<div class="grafo"><svg viewBox="0 0 {grafo.largura} {grafo.altura}" '
+        f'role="img" aria-label="Rede de relações entre fornecedores">'
+        f'<g class="arestas">{linhas}</g>{"".join(nos)}</svg></div>'
+    )
 
 
 def gerar_html(rel: Relatorio, max_links: int = 8) -> str:
@@ -77,6 +166,8 @@ def gerar_html(rel: Relatorio, max_links: int = 8) -> str:
         if rel.ranking
         else ""
     )
+
+    grafo = svg_grafo(rel.grafo)
 
     cartoes = []
     for a in rel.alertas:
@@ -125,6 +216,7 @@ def gerar_html(rel: Relatorio, max_links: int = 8) -> str:
 </div>
 {incompleto}
 {ranking}
+{grafo}
 <h2>Alertas</h2>
 {alertas}
 <div class="aviso">⚠️ {escape(rel.aviso)}</div>
