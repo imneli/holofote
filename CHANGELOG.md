@@ -6,6 +6,15 @@ Todas as mudanças relevantes do Holofote. O formato segue o
 
 ## [Não lançado]
 
+## [0.3.0] - 2026-12-14
+
+### Adicionado
+
+- `holofote vitrine`: página pública de um vigia **só com números** (contratos analisados,
+  pontos para conferir por tipo, evolução semana a semana), sem nome de empresa, pessoa, CNPJ
+  ou contrato. Guarda o histórico em JSON Lines com `--historico`.
+- Vigia: gera a vitrine e o histórico toda semana.
+
 ## [0.2.2] - 2026-12-14
 
 ### Corrigido

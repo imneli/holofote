@@ -59,6 +59,16 @@ Um indício já conhecido que só ganhou mais um contrato (o mesmo grupo de sóc
 
 O relatório completo em HTML de cada semana fica em **Actions → (a execução) → Artifacts**.
 
+## Vitrine: a parte que dá para mostrar
+
+Toda semana o vigia também atualiza `vitrine/index.html`, uma página **só com números**: quantos contratos foram olhados, quantos pontos merecem conferência, de que tipo, e a evolução semana a semana (guardada em `dados/historico.jsonl`). Ela não traz nome de empresa, pessoa, CNPJ ou número de contrato, então pode ser compartilhada mesmo com o repositório privado: baixe o arquivo e publique onde quiser.
+
+Para gerar à mão a partir de qualquer análise salva com `--json`:
+
+```bash
+uvx holofote vitrine analise.json --titulo "Uberlândia (MG)" --historico historico.jsonl --html vitrine.html
+```
+
 ## Cuidados
 
 - **Indício não é prova.** Toda issue traz esse aviso, mas vale repetir: um alerta é um ponto de partida para investigar, não uma acusação. Muitos têm explicação legal.

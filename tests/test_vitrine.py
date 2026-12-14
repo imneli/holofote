@@ -1,0 +1,64 @@
+from datetime import timedelta
+
+from holofote import cli
+from holofote.demo import relatorio_demo, relatorio_regional_demo
+from holofote.radar.novidades import marcar_novos
+from holofote.vitrine import gerar_vitrine, registrar, resumir
+
+
+def test_resumo_so_tem_numeros():
+    rel = relatorio_demo()
+    r = resumir(rel)
+    assert r.contratos == rel.total_contratos and r.indicios == len(rel.alertas)
+    assert sum(r.por_regra.values()) == r.indicios == sum(r.por_severidade.values())
+    assert r.novos is None and r.orgaos == 1
+    texto = r.model_dump_json()
+    for a in rel.alertas:  # nenhum CNPJ, contrato ou nome sai no resumo
+        for dado in [*a.fornecedores, *a.contratos]:
+            assert dado not in texto
+
+
+def test_resumo_regional_conta_orgaos_e_rede():
+    reg = relatorio_regional_demo()
+    r = resumir(reg)
+    assert r.orgaos == len(reg.relatorios)
+    assert r.indicios == sum(len(x.alertas) for x in reg.relatorios) + len(reg.alertas_rede)
+
+
+def test_historico_substitui_a_mesma_data(tmp_path):
+    arq = tmp_path / "dados" / "historico.jsonl"
+    rel = relatorio_demo()
+    registrar(arq, resumir(rel))
+    rel.data_final += timedelta(days=7)
+    marcar_novos(rel, relatorio_demo())
+    registrar(arq, resumir(rel))
+    semanas = registrar(arq, resumir(rel))  # mesma semana de novo
+    assert len(semanas) == 2 and semanas[-1].novos == 0
+    assert len(arq.read_text().splitlines()) == 2
+
+
+def test_pagina_sem_nomes_e_com_grafico(tmp_path):
+    rel = relatorio_demo()
+    hist = [resumir(rel)]
+    rel.data_final += timedelta(days=7)
+    marcar_novos(rel, relatorio_demo())
+    hist.append(resumir(rel))
+    html = gerar_vitrine("Vila Serena (FICTÍCIA)", hist)
+    assert "Novos na semana" in html and "<svg" in html
+    assert "ALFA MERENDA" not in html and "JOANA PRADO" not in html
+    assert not any(c in html for a in rel.alertas for c in a.contratos)
+    um = gerar_vitrine("Vila Serena", hist[:1])
+    assert "a partir da segunda análise" in um
+
+
+def test_cli_vitrine(tmp_path, monkeypatch):
+    analise = tmp_path / "a.json"
+    analise.write_text(relatorio_demo().model_dump_json(), encoding="utf-8")
+    saida, hist = tmp_path / "v.html", tmp_path / "h.jsonl"
+    monkeypatch.setattr(
+        "sys.argv",
+        ["holofote", "vitrine", str(analise), "--titulo", "Vila Serena", "--historico",
+         str(hist), "--html", str(saida)],
+    )  # fmt: skip
+    cli.main()
+    assert "Vila Serena" in saida.read_text(encoding="utf-8") and hist.exists()

@@ -124,6 +124,8 @@ Rodar de novo é rápido, porque as consultas ficam em cache em `~/.cache/holofo
 
 O **vigia** é um modelo de GitHub Action que roda o Holofote na sua cidade toda segunda-feira e **abre uma issue só quando aparece um indício novo**. É grátis e não precisa de servidor. Monte o seu em 5 minutos com o guia [docs/vigia.md](https://github.com/imneli/holofote/blob/main/docs/vigia.md).
 
+Toda semana o vigia também atualiza uma **vitrine**: uma página pública só com números (contratos analisados, pontos para conferir por tipo, evolução semana a semana), sem nenhum nome de empresa ou pessoa, para compartilhar o trabalho sem expor ninguém. Ela também pode ser gerada à mão com `holofote vitrine`.
+
 Por baixo, ele usa duas opções que você também pode usar à mão: `--novos-desde ANTERIOR.json`, que compara com uma análise salva com `--json` e destaca só o que é novo, e `--markdown ARQUIVO`, que gera um resumo pronto para colar numa issue.
 
 ```bash
@@ -225,6 +227,7 @@ src/holofote/
 ├── localizar.py   do nome da cidade aos órgãos públicos dela (IBGE + PNCP)
 ├── demo.py        prefeitura fictícia para experimentar sem internet
 ├── relatorio_md.py    resumo em Markdown (corpo das issues do vigia)
+├── vitrine.py         página pública do vigia, só com números
 └── relatorio_html.py
 ```
 

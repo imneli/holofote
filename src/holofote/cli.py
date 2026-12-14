@@ -208,6 +208,19 @@ def _parser() -> argparse.ArgumentParser:
     _datas(orgaos, obrigatorias=False)
     orgaos.add_argument("--json", action="store_true", help="saída em JSON")
 
+    vit = sub.add_parser(
+        "vitrine",
+        help="página pública de um vigia: só números, sem nomes de empresas ou pessoas",
+    )
+    vit.add_argument("analise", metavar="ANALISE.json", help="análise salva com --json")
+    vit.add_argument("--titulo", required=True, help='nome do lugar, ex.: "São Paulo (SP)"')
+    vit.add_argument(
+        "--historico",
+        metavar="ARQUIVO.jsonl",
+        help="guarda o resumo da semana neste arquivo e mostra a evolução",
+    )
+    vit.add_argument("--html", metavar="ARQUIVO", required=True, help="onde salvar a página")
+
     demo = sub.add_parser(
         "demo", help="roda o radar numa prefeitura fictícia, sem internet (para experimentar)"
     )
@@ -314,6 +327,16 @@ def main() -> None:
                 _resultado(args, reg=exemplo.relatorio_regional_demo())
             else:
                 _resultado(args, rel=exemplo.relatorio_demo())
+
+        elif args.comando == "vitrine":
+            from pathlib import Path
+
+            from holofote.radar.novidades import carregar_relatorio
+            from holofote.vitrine import gerar_vitrine, registrar, resumir
+
+            resumo = resumir(carregar_relatorio(args.analise))
+            historico = registrar(Path(args.historico), resumo) if args.historico else [resumo]
+            _salvar(args.html, gerar_vitrine(args.titulo, historico))
 
         elif args.comando == "orgaos":
             ate = args.ate or date.today()

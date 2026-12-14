@@ -58,10 +58,16 @@ jobs:
           else
             analise=(radar --municipio "$CIDADE")
           fi
-          uvx --from 'holofote>=0.2.2' holofote "${analise[@]}" \
+          uvx --from 'holofote>=0.3' holofote "${analise[@]}" \
             --de "$(date -d "-$DIAS days" +%F)" --ate "$(date +%F)" \
             "${comparar[@]}" --json --markdown resumo.md --html relatorio.html \
             > analise.json
+
+      - name: Atualiza a vitrine pública (só números, sem nomes)
+        run: |
+          titulo="${CIDADE% *} (${CIDADE##* })"
+          uvx --from 'holofote>=0.3' holofote vitrine analise.json --titulo "$titulo" \
+            --historico dados/historico.jsonl --html vitrine/index.html
 
       - name: Guarda o relatório completo (HTML) na execução
         uses: actions/upload-artifact@v4
@@ -98,6 +104,6 @@ jobs:
           mv analise.json dados/ultima-analise.json
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add dados/ultima-analise.json
+          git add dados/ultima-analise.json dados/historico.jsonl vitrine/index.html
           git commit -m "Análise de $(date +%d/%m/%Y)" || echo "Nada mudou."
           git push
