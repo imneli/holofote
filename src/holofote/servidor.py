@@ -139,7 +139,8 @@ async def analisar_orgao_publico(
 
     Cruza contratos do PNCP com o cadastro dos fornecedores e aplica regras como:
     empresa recém-aberta, sócios em comum entre fornecedores, valor atípico,
-    concentração em um fornecedor e capital social incompatível.
+    concentração em um fornecedor, capital social incompatível e empresa punida
+    (CEIS/CNEP, da CGU) contratada durante a punição.
     Pode levar alguns minutos em órgãos grandes.
     """
     return await analisar_orgao(
