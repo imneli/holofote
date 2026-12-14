@@ -53,6 +53,7 @@ Um indício já conhecido que só ganhou mais um contrato (o mesmo grupo de sóc
 |---|---|
 | Dia e horário | `cron: "17 11 * * 1"`: minuto, hora (UTC, 3h a mais que Brasília), dia do mês, mês, dia da semana. `* * 1` = segunda-feira |
 | Período analisado | `DIAS: "90"` |
+| Cidade inteira | `CIDADE_INTEIRA: "sim"` analisa os 15 órgãos municipais com mais contratações (secretarias, fundos, autarquias), não só a prefeitura. Use em capitais como São Paulo, onde cada secretaria publica com CNPJ próprio |
 | Rodar agora | Actions → Vigia do Holofote → Run workflow |
 | Recomeçar do zero | Apague `dados/ultima-analise.json`: a próxima rodada vira uma "primeira análise" |
 

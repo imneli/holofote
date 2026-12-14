@@ -6,6 +6,23 @@ Todas as mudanças relevantes do Holofote. O formato segue o
 
 ## [Não lançado]
 
+## [0.2.2] - 2026-12-14
+
+### Corrigido
+
+- Em cidades grandes, a busca escolhia uma "prefeitura regional" ou subprefeitura como se
+  fosse a prefeitura (em São Paulo, a de Sapopemba). Agora só vale o órgão com nome de
+  prefeitura/município da própria cidade; sem nenhum, a CLI explica o que fazer em vez de
+  chutar.
+- Aviso quando a prefeitura publica só uma pequena parte das contratações da cidade (caso de
+  São Paulo, onde cada secretaria tem CNPJ próprio).
+
+### Adicionado
+
+- `rede --cidade-inteira` em cidades com muitos órgãos usa os 15 com mais contratações.
+- Vigia: opção `CIDADE_INTEIRA: "sim"` para analisar a cidade toda, e tempo máximo maior
+  para capitais.
+
 ## [0.2.1] - 2026-12-14
 
 ### Corrigido

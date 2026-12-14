@@ -20,6 +20,10 @@ permissions:
 
 env:
   CIDADE: "Sua Cidade UF" # ex.: "Uberlândia MG"
+  # "nao": só a prefeitura. "sim": os 15 órgãos municipais com mais contratações (secretarias,
+  # fundos, autarquias) e as empresas ligadas entre eles. Use "sim" em capitais como São Paulo,
+  # onde cada secretaria publica com CNPJ próprio.
+  CIDADE_INTEIRA: "nao"
   DIAS: "90" # analisa os contratos dos últimos N dias
 
 concurrency:
@@ -29,7 +33,7 @@ concurrency:
 jobs:
   vigia:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
 
@@ -49,7 +53,12 @@ jobs:
           if [ -f dados/ultima-analise.json ]; then
             comparar=(--novos-desde dados/ultima-analise.json)
           fi
-          uvx --from 'holofote>=0.2.1' holofote radar --municipio "$CIDADE" \
+          if [ "$CIDADE_INTEIRA" = "sim" ]; then
+            analise=(rede --municipios "$CIDADE" --cidade-inteira)
+          else
+            analise=(radar --municipio "$CIDADE")
+          fi
+          uvx --from 'holofote>=0.2.2' holofote "${analise[@]}" \
             --de "$(date -d "-$DIAS days" +%F)" --ate "$(date +%F)" \
             "${comparar[@]}" --json --markdown resumo.md --html relatorio.html \
             > analise.json
@@ -64,7 +73,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          novos=$(jq '(.novos // .alertas) | length' analise.json)
+          novos=$(jq 'if .novos then (.novos | length)
+            elif .relatorios then ([.relatorios[].alertas[]] | length) + (.alertas_rede | length)
+            else (.alertas | length) end' analise.json)
           primeira=$(jq '.novos == null' analise.json)
           if [ "$novos" -gt 0 ]; then
             if [ "$primeira" = "true" ]; then
