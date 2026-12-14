@@ -14,6 +14,12 @@ cd holofote && uv sync
 ```
 
 ```bash
+uv run pre-commit install
+```
+
+Isso faz o `ruff` arrumar a formatação sozinho antes de cada commit, para o CI não reclamar.
+
+```bash
 uv run pytest
 ```
 
