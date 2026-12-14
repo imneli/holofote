@@ -4,16 +4,28 @@ from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 
-from holofote.fontes import PNCP, ConsultaCNPJ
-from holofote.modelos import Alerta, Contrato, Empresa, Relatorio, ResumoIA, RiscoFornecedor
+from holofote.fontes import PNCP, CadastroSancoes, ConsultaCNPJ
+from holofote.http import ErroFonte
+from holofote.modelos import (
+    Alerta,
+    Contrato,
+    Empresa,
+    Relatorio,
+    ResumoIA,
+    RiscoFornecedor,
+    Sancao,
+)
 from holofote.radar.grafo import montar_grafo
 from holofote.radar.regras import REGRAS, candidatos_fracionamento
+from holofote.radar.sancoes import empresa_punida
 from holofote.util import so_digitos
 
 _ORDEM = {"alta": 0, "media": 1, "baixa": 2}
+REGRAS_COM_FONTE_PROPRIA = {"empresa_punida"}
+"""Regras que precisam de dados além de contratos + cadastro (aqui, o CEIS/CNEP da CGU)."""
 PESOS = {"alta": 5, "media": 3, "baixa": 1}
 # Indícios de naturezas diferentes se reforçam: cada regra distinta além da primeira soma isto.
 BONUS_REGRA_DISTINTA = 3
@@ -25,7 +37,7 @@ def aplicar_regras(
     regras: list[str] | None = None,
 ) -> list[Alerta]:
     """Roda as regras escolhidas (ou todas) e ordena por severidade."""
-    nomes = regras or list(REGRAS)
+    nomes = [n for n in (regras or list(REGRAS)) if n not in REGRAS_COM_FONTE_PROPRIA]
     desconhecidas = set(nomes) - set(REGRAS)
     if desconhecidas:
         raise ValueError(f"Regras desconhecidas: {sorted(desconhecidas)}")
@@ -79,6 +91,9 @@ class Coleta:
     contratos: list[Contrato]
     empresas: dict[str, Empresa]
     falhas: list[str]
+    sancoes: dict[str, list[Sancao]] = field(default_factory=dict)
+    lista_sancoes: date | None = None
+    """Data da lista CEIS/CNEP consultada; None = não foi possível consultar."""
 
     @property
     def fornecedores_pj(self) -> list[str]:
@@ -96,6 +111,7 @@ async def coletar(
     *,
     pncp: PNCP,
     cnpj: ConsultaCNPJ,
+    sancoes: CadastroSancoes | None = None,
     limite_contratos: int = 2000,
     verificar_fracionamento: bool = True,
     avisar: Callable[[str], None] = lambda _msg: None,
@@ -119,7 +135,16 @@ async def coletar(
     if verificar_fracionamento and (suspeitas := candidatos_fracionamento(contratos)):
         avisar(f"Verificando a modalidade de {len(suspeitas)} compras suspeitas...")
         contratos = await pncp.com_modalidades(contratos, suspeitas)
-    return Coleta(cnpj_orgao, contratos, empresas, falhas)
+    punidas: dict[str, list[Sancao]] = {}
+    lista: date | None = None
+    if sancoes is not None:
+        avisar("Conferindo a lista de empresas punidas (CEIS/CNEP, CGU)...")
+        try:
+            punidas = await sancoes.das_empresas({c.fornecedor_documento for c in contratos})
+            lista = sancoes.data_lista
+        except ErroFonte as e:
+            avisar(f"⚠️  Lista de empresas punidas indisponível ({e}); seguindo sem ela.")
+    return Coleta(cnpj_orgao, contratos, empresas, falhas, punidas, lista)
 
 
 def montar_relatorio(
@@ -132,6 +157,9 @@ def montar_relatorio(
     ia: ResumoIA | None = None,
 ) -> Relatorio:
     alertas = aplicar_regras(coleta.contratos, coleta.empresas, regras)
+    if not regras or "empresa_punida" in regras:
+        alertas += empresa_punida(coleta.contratos, coleta.sancoes)
+        alertas.sort(key=lambda a: _ORDEM[a.severidade])
     if alertas_extra:
         ordem = {"alta": 0, "media": 1, "baixa": 2}
         alertas = sorted([*alertas, *alertas_extra], key=lambda a: ordem[a.severidade])
@@ -150,6 +178,7 @@ def montar_relatorio(
         fornecedores_pj=len(set(fornecedores)),
         ia=ia,
         cnpjs_nao_verificados=coleta.falhas,
+        lista_sancoes=coleta.lista_sancoes,
     )
 
 
@@ -160,6 +189,7 @@ async def analisar_orgao(
     *,
     pncp: PNCP | None = None,
     cnpj: ConsultaCNPJ | None = None,
+    sancoes: CadastroSancoes | None = None,
     limite_contratos: int = 2000,
     regras: list[str] | None = None,
     progresso: Callable[[str], None] | None = None,
@@ -176,6 +206,7 @@ async def analisar_orgao(
         data_final,
         pncp=pncp or PNCP(),
         cnpj=cnpj or ConsultaCNPJ(),
+        sancoes=sancoes if sancoes is not None else CadastroSancoes(),
         limite_contratos=limite_contratos,
         verificar_fracionamento=not regras or "fracionamento" in regras,
         avisar=progresso or (lambda _msg: None),

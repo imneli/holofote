@@ -10,7 +10,7 @@ from collections import defaultdict
 from collections.abc import Callable
 from datetime import date
 
-from holofote.fontes import PNCP, ConsultaCNPJ
+from holofote.fontes import PNCP, CadastroSancoes, ConsultaCNPJ
 from holofote.modelos import (
     Alerta,
     Contrato,
@@ -147,6 +147,7 @@ async def analisar_regiao(
     *,
     pncp: PNCP | None = None,
     cnpj: ConsultaCNPJ | None = None,
+    sancoes: CadastroSancoes | None = None,
     progresso: Callable[[str], None] | None = None,
 ) -> RelatorioRegional:
     orgaos = list(dict.fromkeys(so_digitos(c) for c in cnpjs_orgaos))
@@ -156,12 +157,21 @@ async def analisar_regiao(
         raise ValueError(f"Máximo de {MAXIMO_ORGAOS} órgãos por análise.")
     avisar = progresso or (lambda _msg: None)
     pncp, cnpj = pncp or PNCP(), cnpj or ConsultaCNPJ()
+    sancoes = sancoes if sancoes is not None else CadastroSancoes()  # baixa uma vez só
 
     coletas: list[Coleta] = []
     for i, org in enumerate(orgaos, start=1):
         avisar(f"[{i}/{len(orgaos)}] Órgão {org}")
         coletas.append(
-            await coletar(org, data_inicial, data_final, pncp=pncp, cnpj=cnpj, avisar=avisar)
+            await coletar(
+                org,
+                data_inicial,
+                data_final,
+                pncp=pncp,
+                cnpj=cnpj,
+                sancoes=sancoes,
+                avisar=avisar,
+            )
         )
 
     avisar("Cruzando fornecedores entre os órgãos...")

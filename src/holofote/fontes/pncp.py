@@ -44,6 +44,7 @@ def contrato_de_pncp(bruto: dict[str, Any]) -> Contrato:
         id=bruto.get("numeroControlePNCP", ""),
         orgao_cnpj=cnpj_orgao,
         orgao_nome=orgao.get("razaoSocial", ""),
+        orgao_esfera=orgao.get("esferaId"),
         uf=unidade.get("ufSigla"),
         municipio=unidade.get("municipioNome"),
         codigo_ibge=unidade.get("codigoIbge"),

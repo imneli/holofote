@@ -3,5 +3,6 @@
 from holofote.fontes.cnpj import ConsultaCNPJ
 from holofote.fontes.ibge import IBGE
 from holofote.fontes.pncp import PNCP
+from holofote.fontes.sancoes import CadastroSancoes
 
-__all__ = ["PNCP", "IBGE", "ConsultaCNPJ"]
+__all__ = ["PNCP", "IBGE", "ConsultaCNPJ", "CadastroSancoes"]

@@ -6,6 +6,20 @@ Todas as mudanças relevantes do Holofote. O formato segue o
 
 ## [Não lançado]
 
+## [0.4.0] - 2026-12-14
+
+### Adicionado
+
+- Regra `empresa_punida`: contrato assinado enquanto o fornecedor cumpria punição que impede
+  contratar com o governo (CEIS e CNEP, da CGU). Considera o alcance da punição (inidoneidade
+  e "todas as esferas" valem para todos; impedimento vale para o ente que puniu) e explica a
+  dúvida quando não dá para saber. Punições de outros entes só viram alerta (leve) quando a
+  empresa tem 3 ou mais ao mesmo tempo.
+- A lista vem dos dados abertos do Portal da Transparência, sem chave, e fica no cache por um
+  dia. O relatório diz a data da lista usada e avisa se não foi possível consultá-la.
+- Ferramenta MCP `consultar_sancoes` (punições de um CNPJ/CPF).
+- Demo: uma empresa fictícia declarada inidônea.
+
 ## [0.3.0] - 2026-12-14
 
 ### Adicionado

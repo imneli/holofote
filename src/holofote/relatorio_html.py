@@ -374,6 +374,16 @@ def _incompleto(falhas: list[str]) -> str:
     )
 
 
+def _nota_sancoes(rel: Relatorio) -> str:
+    if rel.lista_sancoes:
+        return ""
+    return (
+        '<div class="aviso">Não foi possível consultar a lista de empresas punidas (CEIS/CNEP, '
+        "da CGU): a regra de empresa punida não foi aplicada. Gere o relatório de novo para "
+        "completar.</div>"
+    )
+
+
 def _nota_ia(rel: Relatorio) -> str:
     if not rel.ia:
         return ""
@@ -513,8 +523,9 @@ def _pagina(
 {corpo}
 <div class="aviso final">{escape(aviso)}</div>
 </div></main>
-<footer>Gerado pelo Holofote em {datetime.now():%d/%m/%Y %H:%M} · dados: PNCP e Receita Federal
-(via BrasilAPI) · software livre (MIT) · github.com/imneli/holofote</footer>
+<footer>Gerado pelo Holofote em {datetime.now():%d/%m/%Y %H:%M} · dados: PNCP, Receita Federal
+(via BrasilAPI) e empresas punidas CEIS/CNEP (CGU) · software livre (MIT) ·
+github.com/imneli/holofote</footer>
 {_SCRIPT}
 </body></html>
 """
@@ -552,6 +563,7 @@ def gerar_html(rel: Relatorio, max_links: int = 8) -> str:
     )
     corpo = (
         _incompleto(rel.cnpjs_nao_verificados)
+        + _nota_sancoes(rel)
         + _nota_ia(rel)
         + _destaques(rel.ranking)
         + ranking

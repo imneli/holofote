@@ -12,7 +12,7 @@ from __future__ import annotations
 from datetime import date, timedelta
 from itertools import count
 
-from holofote.modelos import Contrato, Empresa, Relatorio, RelatorioRegional, Socio
+from holofote.modelos import Contrato, Empresa, Relatorio, RelatorioRegional, Sancao, Socio
 from holofote.radar.analise import Coleta, montar_relatorio
 from holofote.radar.regional import montar_regional
 
@@ -138,6 +138,7 @@ def _contratos(empresas: dict[str, Empresa]) -> list[Contrato]:
             id=f"{ORGAO_CNPJ}-2-{next(seq):06d}/2024",
             orgao_cnpj=ORGAO_CNPJ,
             orgao_nome=ORGAO_NOME,
+            orgao_esfera="M",
             uf="ZZ",
             municipio="Vila Serena",
             fornecedor_documento=emp.cnpj,
@@ -196,10 +197,39 @@ def _contratos(empresas: dict[str, Empresa]) -> list[Contrato]:
     return cs
 
 
+def _sancoes() -> dict[str, list[Sancao]]:
+    """A distribuidora de combustível foi declarada inidônea por outro órgão: a punição vale
+    para toda a administração, inclusive para Vila Serena."""
+    doc = _cnpj(13)
+    return {
+        doc: [
+            Sancao(
+                cadastro="CEIS",
+                codigo="000001",
+                documento=doc,
+                nome="LAMBDA COMBUSTIVEIS LTDA",
+                categoria="Declaração de Inidoneidade com prazo determinado",
+                data_inicio=date(2023, 9, 1),
+                data_fim=date(2026, 9, 1),
+                abrangencia="Todas as Esferas em todos os Poderes",
+                orgao_sancionador="SECRETARIA DE ESTADO FICTICIA",
+                uf_sancionador="ZZ",
+                esfera_sancionador="ESTADUAL",
+                processo="0000/2023 (FICTICIO)",
+            )
+        ]
+    }
+
+
 def coleta_demo() -> Coleta:
     empresas = _empresas()
     return Coleta(
-        cnpj_orgao=ORGAO_CNPJ, contratos=_contratos(empresas), empresas=empresas, falhas=[]
+        cnpj_orgao=ORGAO_CNPJ,
+        contratos=_contratos(empresas),
+        empresas=empresas,
+        falhas=[],
+        sancoes=_sancoes(),
+        lista_sancoes=FIM,
     )
 
 

@@ -44,18 +44,19 @@ contar bastidores, não só listar funcionalidades. Detalhes em [backlog.md](bac
 
 **Pronto quando:** os posts saíram e as issues abertas têm alguém respondendo rápido.
 
-## Etapa 3: empresas punidas (CEIS/CNEP) → v0.2
+## Etapa 3: empresas punidas (CEIS/CNEP) ✅ (v0.4)
 
 **Objetivo:** avisar quando um órgão contrata uma empresa impedida de contratar com o poder
 público. Diferente das outras regras, é irregularidade de fato, não só indício.
 
-- [ ] 👤 Chave gratuita da API do Portal da Transparência (pedida pelo formulário seguro)
-- [ ] Conector `fontes/transparencia.py` (CEIS e CNEP por CNPJ, com cache)
-- [ ] Regra `empresa_punida` (alta): sanção vigente na data de assinatura do contrato;
+- [x] ~~Chave da API do Portal da Transparência~~: não foi preciso. A CGU publica os cadastros
+      inteiros, todo dia, como dados abertos sem chave
+- [x] Conector `fontes/sancoes.py` (CEIS e CNEP, com cache de um dia)
+- [x] Regra `empresa_punida`: sanção vigente na data de assinatura do contrato;
       sanção encerrada antes do contrato não conta
-- [ ] Considerar o alcance da sanção (âmbito federal, estadual, municipal) e explicar no alerta
-- [ ] Ferramenta MCP `consultar_sancoes`
-- [ ] Testes com respostas gravadas da API e documentação da regra
+- [x] Considerar o alcance da sanção (âmbito federal, estadual, municipal) e explicar no alerta
+- [x] Ferramenta MCP `consultar_sancoes`
+- [x] Testes com arquivos fictícios no formato da CGU e documentação da regra
 
 **Pronto quando:** a regra roda nos órgãos de teste sem falso positivo de sanção vencida.
 

@@ -45,7 +45,11 @@ def imprimir(rel: Relatorio) -> None:
     print(f"   {rel.data_inicial:%d/%m/%Y} a {rel.data_final:%d/%m/%Y}")
     print(f"   {rel.total_contratos} contratos, {formatar_reais(rel.valor_total)}")
     verificados = rel.fornecedores_pj - len(rel.cnpjs_nao_verificados)
-    print(f"   cadastro verificado: {verificados} de {rel.fornecedores_pj} empresas fornecedoras\n")
+    print(f"   cadastro verificado: {verificados} de {rel.fornecedores_pj} empresas fornecedoras")
+    if rel.lista_sancoes:
+        print(f"   empresas punidas (CEIS/CNEP, CGU): lista de {rel.lista_sancoes:%d/%m/%Y}\n")
+    else:
+        print("   ⚠️  lista de empresas punidas (CEIS/CNEP) não consultada\n")
     if rel.cnpjs_nao_verificados:
         print(
             f"⚠️  Não foi possível consultar {len(rel.cnpjs_nao_verificados)} CNPJ(s); "
@@ -176,7 +180,9 @@ def _parser() -> argparse.ArgumentParser:
         metavar="CIDADE",
         help='analisa a prefeitura da cidade, sem precisar do CNPJ (ex.: "Uberlândia MG")',
     )
-    r.add_argument("--regras", nargs="*", choices=sorted(REGRAS), help="padrão: todas")
+    r.add_argument(
+        "--regras", nargs="*", choices=sorted([*REGRAS, "empresa_punida"]), help="padrão: todas"
+    )
     r.add_argument(
         "--ia",
         action="store_true",

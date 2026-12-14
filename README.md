@@ -176,6 +176,7 @@ Aí é só perguntar: *"Analise os contratos da prefeitura de Exemplo no último
 | `analisar_rede_de_orgaos` | Cruza 2 a 15 órgãos atrás de grupos de empresas ligadas |
 | `buscar_contratos` | Lista contratos do PNCP por período e órgão |
 | `consultar_empresa` | Cadastro de um CNPJ: abertura, capital, situação, sócios |
+| `consultar_sancoes` | Punições de um CNPJ/CPF no CEIS e no CNEP (CGU) |
 | `listar_orgaos_do_municipio` | Nome da cidade → prefeitura e demais órgãos, com CNPJ |
 | `buscar_municipio` | Nome do município → código IBGE |
 
@@ -188,6 +189,7 @@ Aí é só perguntar: *"Analise os contratos da prefeitura de Exemplo no último
 | `contato_em_comum` | Fornecedores com o mesmo endereço, telefone ou e-mail (ignorando contadores) |
 | `fracionamento` | Dispensas fatiadas para ficar abaixo do limite legal (Lei 14.133, art. 75) |
 | `mei_acima_do_limite` | MEI recebendo mais que o faturamento anual permitido |
+| `empresa_punida` | Contrato com empresa que cumpria punição que impede contratar com o governo (CEIS/CNEP, da CGU), considerando o alcance da punição |
 | `situacao_irregular` | Contrato assinado com CNPJ já baixado ou inapto |
 | `empresa_recente` | Empresa aberta pouco antes de ser contratada |
 | `capital_incompativel` | Contratos muito maiores que o capital social |
@@ -220,7 +222,7 @@ O raciocínio, os limites e os falsos positivos conhecidos de cada regra estão 
 
 ```
 src/holofote/
-├── fontes/        conectores: PNCP, BrasilAPI (Receita), IBGE → modelos comuns
+├── fontes/        conectores: PNCP, BrasilAPI (Receita), IBGE, CEIS/CNEP (CGU) → modelos comuns
 ├── radar/         regras (funções puras), limites legais, ranking, grafo e análise regional
 ├── servidor.py    servidor MCP
 ├── cli.py         linha de comando
@@ -239,7 +241,7 @@ Dá para ajudar mesmo sem programar muito. Criar uma regra nova é escrever **um
 
 ## Fontes de dados
 
-[PNCP](https://pncp.gov.br/api/consulta/swagger-ui/index.html) · [BrasilAPI](https://brasilapi.com.br) (dados abertos da Receita Federal) · [IBGE](https://servicodados.ibge.gov.br/api/docs/localidades)
+[PNCP](https://pncp.gov.br/api/consulta/swagger-ui/index.html) · [BrasilAPI](https://brasilapi.com.br) (dados abertos da Receita Federal) · [IBGE](https://servicodados.ibge.gov.br/api/docs/localidades) · [CEIS e CNEP](https://portaldatransparencia.gov.br/download-de-dados) (empresas punidas, CGU)
 
 ## Licença
 

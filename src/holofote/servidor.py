@@ -12,11 +12,12 @@ from typing import Annotated
 from mcp.server.mcpserver import MCPServer
 from pydantic import Field
 
-from holofote.fontes import IBGE, PNCP, ConsultaCNPJ
+from holofote.fontes import IBGE, PNCP, CadastroSancoes, ConsultaCNPJ
 from holofote.localizar import JANELA_MINIMA_DIAS, orgaos_da_cidade, prefeitura
-from holofote.modelos import Empresa, Municipio, Relatorio, RelatorioRegional
+from holofote.modelos import Empresa, Municipio, Relatorio, RelatorioRegional, Sancao
 from holofote.radar import REGRAS, analisar_orgao
 from holofote.radar.regional import analisar_regiao
+from holofote.util import so_digitos
 
 mcp = MCPServer(
     "holofote",
@@ -34,6 +35,7 @@ logging.getLogger("httpx").setLevel(logging.WARNING)
 _pncp = PNCP()
 _cnpj = ConsultaCNPJ()
 _ibge = IBGE()
+_sancoes = CadastroSancoes()
 
 Data = Annotated[date, Field(description="Data no formato AAAA-MM-DD")]
 
@@ -69,6 +71,23 @@ async def consultar_empresa(
 ) -> Empresa | None:
     """Dados cadastrais de uma empresa na Receita Federal: abertura, capital, situação e sócios."""
     return await _cnpj.empresa(cnpj)
+
+
+@mcp.tool()
+async def consultar_sancoes(
+    documento: Annotated[str, Field(description="CNPJ ou CPF, com ou sem pontuação")],
+) -> list[Sancao]:
+    """Punições que impedem contratar com o governo (CEIS e CNEP, da CGU) registradas para o
+    CNPJ/CPF, inclusive as de outros estabelecimentos da mesma empresa (mesmo CNPJ raiz).
+
+    Mostra punições vigentes e vencidas; use data_inicio/data_fim para saber se valia numa
+    data. O alcance (campo abrangencia) diz se a punição vale para todos os órgãos ou só para
+    o ente que puniu.
+    """
+    doc = so_digitos(documento)
+    if len(doc) not in (11, 14):
+        raise ValueError("Informe um CNPJ (14 dígitos) ou CPF (11 dígitos).")
+    return (await _sancoes.das_empresas({doc})).get(doc, [])
 
 
 @mcp.tool()
@@ -124,7 +143,13 @@ async def analisar_orgao_publico(
     Pode levar alguns minutos em órgãos grandes.
     """
     return await analisar_orgao(
-        cnpj_orgao, data_inicial, data_final, pncp=_pncp, cnpj=_cnpj, usar_ia=usar_ia
+        cnpj_orgao,
+        data_inicial,
+        data_final,
+        pncp=_pncp,
+        cnpj=_cnpj,
+        sancoes=_sancoes,
+        usar_ia=usar_ia,
     )
 
 
@@ -140,13 +165,18 @@ async def analisar_rede_de_orgaos(
     sócios, endereço ou contatos) que atuam em vários deles, além de somar os indícios
     de cada fornecedor na região. Pode levar vários minutos.
     """
-    return await analisar_regiao(cnpjs_orgaos, data_inicial, data_final, pncp=_pncp, cnpj=_cnpj)
+    return await analisar_regiao(
+        cnpjs_orgaos, data_inicial, data_final, pncp=_pncp, cnpj=_cnpj, sancoes=_sancoes
+    )
 
 
 @mcp.resource("holofote://regras")
 def listar_regras() -> str:
     """Explicação de cada regra do radar."""
-    return "\n\n".join(f"## {nome}\n{(fn.__doc__ or '').strip()}" for nome, fn in REGRAS.items())
+    from holofote.radar.sancoes import empresa_punida
+
+    regras = {**REGRAS, "empresa_punida": empresa_punida}
+    return "\n\n".join(f"## {nome}\n{(fn.__doc__ or '').strip()}" for nome, fn in regras.items())
 
 
 def main() -> None:

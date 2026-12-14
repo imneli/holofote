@@ -66,6 +66,35 @@ MEI com contratos de um único órgão, num único ano, acima do faturamento má
 
 **Atenção:** valor contratado não é igual a valor pago. Confira os pagamentos.
 
+## `empresa_punida` (alta / média / baixa)
+Contrato assinado **enquanto** o fornecedor cumpria uma punição que impede contratar com o
+governo, registrada pela própria administração no CEIS ou no CNEP (CGU). A lista é baixada
+inteira, todo dia, dos dados abertos do Portal da Transparência: não precisa de chave.
+
+Só contam sanções que impedem contratar (impedimento, suspensão, inidoneidade, interdição) e
+que estavam **vigentes na data de assinatura**. Multa, advertência e punições vencidas antes
+do contrato ficam de fora.
+
+O cuidado está no **alcance** da punição, porque nem toda sanção vale para todos os órgãos:
+
+- **Alta:** declaração de inidoneidade (vale para toda a administração pública), sanção
+  "em todas as esferas", ou punição do próprio ente que contratou (a mesma prefeitura, o
+  mesmo estado, a União).
+- **Média:** a punição pode valer só para o órgão que puniu, ou não dá para saber se quem
+  puniu é o mesmo ente (ex.: "Fundo Municipal de Saúde", sem o nome da cidade). O alerta diz
+  qual é a dúvida.
+- **Baixa:** punições de outros entes, que não impediam o contrato, mas só quando a empresa
+  tem **3 ou mais** vigentes ao mesmo tempo. Uma só é comum (testando em uma capital
+  regional, 22 de 337 fornecedores tinham alguma punição em outra cidade); várias são um
+  padrão.
+
+Um alerta por fornecedor, com a punição de maior alcance; as outras vão nas evidências.
+Punição aplicada a outro estabelecimento da mesma empresa (mesmo CNPJ raiz) vale para a
+empresa toda, mas o alerta cai um nível e diz qual CNPJ foi punido.
+
+**Atenção:** confira a sanção no Portal da Transparência (o código e o processo estão nas
+evidências). Punições podem ser suspensas por decisão judicial antes de a lista ser atualizada.
+
 ## `situacao_irregular` (alta)
 Contrato assinado **depois** de o CNPJ ficar baixado, inapto, suspenso ou nulo.
 

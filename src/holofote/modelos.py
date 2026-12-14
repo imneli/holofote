@@ -20,6 +20,10 @@ class Contrato(BaseModel):
     id: str = Field(description="Número de controle no PNCP")
     orgao_cnpj: str
     orgao_nome: str
+    orgao_esfera: str | None = Field(
+        default=None,
+        description="Esfera do órgão no PNCP: F (federal), E (estadual), M (municipal)",
+    )
     uf: str | None = None
     municipio: str | None = None
     codigo_ibge: str | None = None
@@ -127,6 +131,28 @@ class Severidade(StrEnum):
     ALTA = "alta"
 
 
+class Sancao(BaseModel):
+    """Uma punição registrada no CEIS ou no CNEP (CGU) que impede contratar com o governo."""
+
+    cadastro: str = Field(description="CEIS ou CNEP")
+    codigo: str
+    documento: str = Field(description="CNPJ ou CPF punido")
+    nome: str
+    categoria: str
+    data_inicio: date | None = None
+    data_fim: date | None = Field(default=None, description="None = sem prazo determinado")
+    abrangencia: str = ""
+    orgao_sancionador: str = ""
+    uf_sancionador: str = ""
+    esfera_sancionador: str = Field(default="", description="FEDERAL, ESTADUAL ou MUNICIPAL")
+    processo: str = ""
+
+    def vigente_em(self, dia: date) -> bool:
+        if self.data_inicio and dia < self.data_inicio:
+            return False
+        return self.data_fim is None or dia <= self.data_fim
+
+
 class Alerta(BaseModel):
     """Um indício encontrado pelo radar.
 
@@ -215,6 +241,11 @@ class Relatorio(BaseModel):
         default_factory=list,
         description="Fornecedores cujo cadastro não pôde ser consultado: regras cadastrais "
         "não foram aplicadas a eles",
+    )
+    lista_sancoes: date | None = Field(
+        default=None,
+        description="Data da lista de empresas punidas (CEIS/CNEP, CGU) usada; None = não "
+        "foi possível verificar",
     )
     aviso: str = (
         "Alertas são indícios estatísticos e cadastrais, não provas de irregularidade. "

@@ -22,6 +22,7 @@ async def test_servidor_expoe_ferramentas():
     assert nomes == {
         "buscar_contratos",
         "consultar_empresa",
+        "consultar_sancoes",
         "buscar_municipio",
         "listar_orgaos_do_municipio",
         "analisar_orgao_publico",
