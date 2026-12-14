@@ -23,6 +23,7 @@ async def test_servidor_expoe_ferramentas():
         "buscar_contratos",
         "consultar_empresa",
         "buscar_municipio",
+        "listar_orgaos_do_municipio",
         "analisar_orgao_publico",
         "analisar_rede_de_orgaos",
     }

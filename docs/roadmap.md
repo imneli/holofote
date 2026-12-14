@@ -59,16 +59,17 @@ público. Diferente das outras regras, é irregularidade de fato, não só indí
 
 **Pronto quando:** a regra roda nos órgãos de teste sem falso positivo de sanção vencida.
 
-## Etapa 4: achar os órgãos pelo nome da cidade → v0.3
+## Etapa 4: achar os órgãos pelo nome da cidade ✅ (entrou na v0.1)
 
 **Objetivo:** tirar a exigência de saber CNPJ:
 `holofote radar --municipio "Uberlândia MG"`.
 
-- [ ] Investigar como listar os órgãos de um município no PNCP (a busca por nome ignora o
-      filtro; testar código IBGE e as unidades dos contratos)
-- [ ] Comando e ferramenta MCP `listar_orgaos(municipio)`: prefeitura, fundos e secretarias
-- [ ] `--municipio` no `radar` e `--municipios` no `rede` (vizinhos via IBGE, opcional)
-- [ ] Mensagem clara quando há mais de uma cidade com o mesmo nome
+- [x] Investigar como listar os órgãos de um município no PNCP: a busca de contratações
+      (`/v1/contratacoes/publicacao`) respeita o filtro `codigoMunicipioIbge`
+- [x] Comando `holofote orgaos "Cidade UF"` e ferramenta MCP `listar_orgaos_do_municipio`
+- [x] `--municipio` no `radar` e `--municipios` / `--cidade-inteira` no `rede`
+- [x] Mensagem clara quando há mais de uma cidade com o mesmo nome
+- [ ] Sugerir os municípios vizinhos automaticamente (malha do IBGE)
 
 **Pronto quando:** dá para analisar uma cidade sem procurar nenhum CNPJ.
 

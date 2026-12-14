@@ -60,10 +60,10 @@ O jeito mais rápido é com o [uv](https://docs.astral.sh/uv/), sem instalar nad
 uvx holofote demo --html demo.html
 ```
 
-Para analisar um órgão de verdade:
+Para analisar uma cidade de verdade, basta o nome (o Holofote acha a prefeitura sozinho):
 
 ```bash
-uvx holofote radar <CNPJ_DO_ORGAO> --de 2024-01-01 --ate 2024-03-31 --html relatorio.html
+uvx holofote radar --municipio "Uberlândia MG" --de 2024-01-01 --ate 2024-03-31 --html relatorio.html
 ```
 
 Também dá para instalar com `pip install holofote` (Python 3.11+).
@@ -92,19 +92,33 @@ E a análise regional fictícia, com três prefeituras vizinhas:
 uv run holofote demo --rede --html demo-rede.html
 ```
 
-Para analisar um órgão de verdade:
+Para analisar a prefeitura de uma cidade:
+
+```bash
+uv run holofote radar --municipio "Uberlândia MG" --de 2024-01-01 --ate 2024-03-31 --html relatorio.html
+```
+
+Para ver todos os órgãos da cidade (prefeitura, câmara, fundos, autarquias, consórcios) e seus CNPJs:
+
+```bash
+uv run holofote orgaos "Uberlândia MG"
+```
+
+Qualquer um deles pode ser analisado pelo CNPJ:
 
 ```bash
 uv run holofote radar <CNPJ_DO_ORGAO> --de 2024-01-01 --ate 2024-03-31 --html relatorio.html
 ```
 
-Para cruzar vários órgãos (ex.: prefeituras vizinhas) atrás de grupos de empresas que atuam em todos eles:
+Para cruzar cidades vizinhas atrás de grupos de empresas que atuam em todas elas:
 
 ```bash
-uv run holofote rede <CNPJ_1> <CNPJ_2> <CNPJ_3> --de 2024-01-01 --ate 2024-03-31 --html regiao.html
+uv run holofote rede --municipios "Uberlândia MG" "Araguari MG" "Monte Carmelo MG" --de 2024-01-01 --ate 2024-03-31 --html regiao.html
 ```
 
-Dica: o CNPJ do órgão (prefeitura, secretaria, fundo) aparece no próprio PNCP. Rodar de novo é rápido, porque as consultas ficam em cache em `~/.cache/holofote`.
+Com `--cidade-inteira`, entram todos os órgãos municipais de cada cidade, não só a prefeitura. Também dá para passar CNPJs direto: `holofote rede <CNPJ_1> <CNPJ_2> ...`.
+
+Rodar de novo é rápido, porque as consultas ficam em cache em `~/.cache/holofote`.
 
 ## Usando com IA (MCP)
 
@@ -135,6 +149,7 @@ Aí é só perguntar: *"Analise os contratos da prefeitura de Exemplo no último
 | `analisar_rede_de_orgaos` | Cruza 2 a 15 órgãos atrás de grupos de empresas ligadas |
 | `buscar_contratos` | Lista contratos do PNCP por período e órgão |
 | `consultar_empresa` | Cadastro de um CNPJ: abertura, capital, situação, sócios |
+| `listar_orgaos_do_municipio` | Nome da cidade → prefeitura e demais órgãos, com CNPJ |
 | `buscar_municipio` | Nome do município → código IBGE |
 
 ## Regras do radar
@@ -182,6 +197,7 @@ src/holofote/
 ├── radar/         regras (funções puras), limites legais, ranking, grafo e análise regional
 ├── servidor.py    servidor MCP
 ├── cli.py         linha de comando
+├── localizar.py   do nome da cidade aos órgãos públicos dela (IBGE + PNCP)
 ├── demo.py        prefeitura fictícia para experimentar sem internet
 └── relatorio_html.py
 ```

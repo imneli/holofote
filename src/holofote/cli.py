@@ -4,16 +4,21 @@ holofote radar 44705055000172 --de 2024-01-01 --ate 2024-06-30
 holofote radar 44705055000172 --de 2024-01-01 --ate 2024-06-30 --json
 holofote radar 44705055000172 --de 2024-01-01 --ate 2024-06-30 --html relatorio.html
 holofote rede CNPJ_1 CNPJ_2 CNPJ_3 --de 2024-01-01 --ate 2024-06-30 --html regiao.html
+holofote orgaos "Uberlândia MG"
+holofote radar --municipio "Uberlândia MG" --de 2024-01-01 --ate 2024-06-30
+holofote rede --municipios "Uberlândia MG" "Araguari MG" --de 2024-01-01 --ate 2024-06-30
 """
 
 from __future__ import annotations
 
 import argparse
 import asyncio
+import json
 import sys
-from datetime import date
+from datetime import date, timedelta
 
 from holofote import __version__
+from holofote.localizar import ErroMunicipio, orgaos_da_cidade, prefeitura
 from holofote.modelos import Relatorio, RelatorioRegional
 from holofote.radar import REGRAS, analisar_orgao
 from holofote.radar.regional import analisar_regiao
@@ -81,15 +86,31 @@ def _salvar(caminho: str, conteudo: str) -> None:
     print(f"\n📄 Relatório salvo em {caminho}")
 
 
-def main() -> None:
+def _datas(cmd: argparse.ArgumentParser, obrigatorias: bool = True) -> None:
+    ajuda = "AAAA-MM-DD" if obrigatorias else "AAAA-MM-DD (padrão: últimos 90 dias)"
+    cmd.add_argument("--de", type=date.fromisoformat, required=obrigatorias, help=ajuda)
+    cmd.add_argument("--ate", type=date.fromisoformat, required=obrigatorias, help=ajuda)
+
+
+def _saidas(cmd: argparse.ArgumentParser) -> None:
+    cmd.add_argument("--json", action="store_true", help="saída em JSON")
+    cmd.add_argument("--html", metavar="ARQUIVO", help="salva um relatório HTML")
+
+
+def _parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
-        prog="holofote", description="Radar de indícios em contratos públicos"
+        prog="holofote", description="Radar de indícios em contratações públicas"
     )
     p.add_argument("--version", action="version", version=f"holofote {__version__}")
     sub = p.add_subparsers(dest="comando", required=True)
 
     r = sub.add_parser("radar", help="analisa os contratos de um órgão")
-    r.add_argument("cnpj_orgao")
+    r.add_argument("cnpj_orgao", nargs="?", help="CNPJ do órgão (ou use --municipio)")
+    r.add_argument(
+        "--municipio",
+        metavar="CIDADE",
+        help='analisa a prefeitura da cidade, sem precisar do CNPJ (ex.: "Uberlândia MG")',
+    )
     r.add_argument("--regras", nargs="*", choices=sorted(REGRAS), help="padrão: todas")
     r.add_argument(
         "--ia",
@@ -97,11 +118,38 @@ def main() -> None:
         help="compara o ramo (CNAE) de cada empresa com o que ela vendeu usando o Claude "
         "(opcional, tem custo; requer `uv sync --extra ia` e credencial da Anthropic)",
     )
+    _datas(r)
+    _saidas(r)
 
     rede = sub.add_parser(
         "rede", help="cruza vários órgãos (ex.: prefeituras vizinhas) atrás de grupos de empresas"
     )
-    rede.add_argument("cnpjs_orgaos", nargs="+", metavar="CNPJ_ORGAO", help="2 a 15 órgãos")
+    rede.add_argument("cnpjs_orgaos", nargs="*", metavar="CNPJ_ORGAO", help="2 a 15 órgãos")
+    rede.add_argument(
+        "--municipios",
+        nargs="+",
+        metavar="CIDADE",
+        default=[],
+        help='usa a prefeitura de cada cidade (ex.: "Uberlândia MG" "Araguari MG")',
+    )
+    rede.add_argument(
+        "--cidade-inteira",
+        action="store_true",
+        help="com --municipios: inclui todos os órgãos municipais (câmara, autarquias...), "
+        "não só a prefeitura",
+    )
+    _datas(rede)
+    _saidas(rede)
+
+    orgaos = sub.add_parser(
+        "orgaos", help='lista os órgãos públicos de uma cidade e seus CNPJs (ex.: "Uberlândia MG")'
+    )
+    orgaos.add_argument("cidade")
+    orgaos.add_argument(
+        "--todos", action="store_true", help="inclui órgãos estaduais e federais na cidade"
+    )
+    _datas(orgaos, obrigatorias=False)
+    orgaos.add_argument("--json", action="store_true", help="saída em JSON")
 
     demo = sub.add_parser(
         "demo", help="roda o radar numa prefeitura fictícia, sem internet (para experimentar)"
@@ -109,54 +157,118 @@ def main() -> None:
     demo.add_argument(
         "--rede", action="store_true", help="análise regional de três prefeituras fictícias"
     )
+    _saidas(demo)
+    return p
 
-    for cmd in (r, rede):
-        cmd.add_argument("--de", type=date.fromisoformat, required=True, help="AAAA-MM-DD")
-        cmd.add_argument("--ate", type=date.fromisoformat, required=True, help="AAAA-MM-DD")
-    for cmd in (r, rede, demo):
-        cmd.add_argument("--json", action="store_true", help="saída em JSON")
-        cmd.add_argument("--html", metavar="ARQUIVO", help="salva um relatório HTML")
-    args = p.parse_args()
 
-    if args.comando == "demo":
-        from holofote import demo as exemplo
-
-        print("Dados fictícios: nenhuma empresa ou pessoa deste exemplo existe.\n", file=sys.stderr)
-        rel = exemplo.relatorio_demo()
-    if args.comando == "rede" or (args.comando == "demo" and args.rede):
-        if args.comando == "demo":
-            reg = exemplo.relatorio_regional_demo()
-        else:
-            try:
-                reg = asyncio.run(
-                    analisar_regiao(args.cnpjs_orgaos, args.de, args.ate, progresso=_progresso)
-                )
-            except ValueError as e:
-                p.error(str(e))
-        if args.json:
-            print(reg.model_dump_json(indent=2))
-        else:
-            imprimir_regional(reg)
-        if args.html:
-            _salvar(args.html, gerar_html_regional(reg))
-        return
-    if args.comando == "radar":
-        rel = asyncio.run(
-            analisar_orgao(
-                args.cnpj_orgao,
-                args.de,
-                args.ate,
-                regras=args.regras,
-                progresso=_progresso,
-                usar_ia=args.ia,
-            )
+def imprimir_orgaos(municipio, orgaos, todos: bool) -> None:
+    print(
+        f"\n🏛️  Órgãos públicos em {municipio.nome} ({municipio.uf}), IBGE {municipio.codigo_ibge}"
+    )
+    principal = prefeitura(orgaos)
+    mostrados = [o for o in orgaos if todos or o.municipal or o.esfera == "N"]
+    esfera = {"M": "municipal", "E": "estadual", "F": "federal", "D": "distrital", "N": "outro"}
+    for o in mostrados:
+        marca = "  ⭐" if principal and o.cnpj == principal.cnpj else ""
+        print(
+            f"   {o.cnpj}  {o.nome} ({esfera.get(o.esfera or '', 'outro')}, "
+            f"{o.contratacoes} {'contratação' if o.contratacoes == 1 else 'contratações'}){marca}"
         )
+    if not mostrados:
+        print("   Nenhum órgão publicou contratações no período. Tente um período maior.")
+    ocultos = len(orgaos) - len(mostrados)
+    if ocultos:
+        print(f"   (+{ocultos} órgãos estaduais/federais na cidade: use --todos para ver)")
+    if principal:
+        print(f"\n⭐ Prefeitura. Para analisar: holofote radar {principal.cnpj} --de ... --ate ...")
+
+
+async def _cnpjs_das_cidades(
+    cidades: list[str], de: date, ate: date, cidade_inteira: bool
+) -> list[str]:
+    cnpjs: list[str] = []
+    for cidade in cidades:
+        municipio, orgaos = await orgaos_da_cidade(cidade, de, ate)
+        escolhidos = [o for o in orgaos if o.municipal] if cidade_inteira else []
+        if not escolhidos and (principal := prefeitura(orgaos)):
+            escolhidos = [principal]
+        if not escolhidos:
+            raise ErroMunicipio(
+                f"Nenhum órgão municipal de {municipio.nome} ({municipio.uf}) publicou "
+                "contratações no PNCP nesse período."
+            )
+        for o in escolhidos:
+            _progresso(f"{municipio.nome} ({municipio.uf}): {o.nome} ({o.cnpj})")
+        cnpjs += [o.cnpj for o in escolhidos]
+    return cnpjs
+
+
+def _resultado(args, rel: Relatorio | None = None, reg: RelatorioRegional | None = None) -> None:
+    modelo = rel or reg
     if args.json:
-        print(rel.model_dump_json(indent=2))
-    else:
+        print(modelo.model_dump_json(indent=2))
+    elif rel:
         imprimir(rel)
+    else:
+        imprimir_regional(reg)
     if args.html:
-        _salvar(args.html, gerar_html(rel))
+        _salvar(args.html, gerar_html(rel) if rel else gerar_html_regional(reg))
+
+
+def main() -> None:
+    p = _parser()
+    args = p.parse_args()
+    try:
+        if args.comando == "demo":
+            from holofote import demo as exemplo
+
+            print(
+                "Dados fictícios: nenhuma empresa ou pessoa deste exemplo existe.\n",
+                file=sys.stderr,
+            )
+            if args.rede:
+                _resultado(args, reg=exemplo.relatorio_regional_demo())
+            else:
+                _resultado(args, rel=exemplo.relatorio_demo())
+
+        elif args.comando == "orgaos":
+            ate = args.ate or date.today()
+            de = args.de or ate - timedelta(days=90)
+            municipio, orgaos = asyncio.run(orgaos_da_cidade(args.cidade, de, ate))
+            if args.json:
+                print(json.dumps([o.model_dump() for o in orgaos], ensure_ascii=False, indent=2))
+            else:
+                imprimir_orgaos(municipio, orgaos, args.todos)
+
+        elif args.comando == "rede":
+            cnpjs = list(args.cnpjs_orgaos)
+            if args.municipios:
+                cnpjs += asyncio.run(
+                    _cnpjs_das_cidades(args.municipios, args.de, args.ate, args.cidade_inteira)
+                )
+            reg = asyncio.run(analisar_regiao(cnpjs, args.de, args.ate, progresso=_progresso))
+            _resultado(args, reg=reg)
+
+        else:  # radar
+            if bool(args.cnpj_orgao) == bool(args.municipio):
+                p.error('informe o CNPJ do órgão OU --municipio "Cidade UF"')
+            cnpj = (
+                args.cnpj_orgao
+                or asyncio.run(_cnpjs_das_cidades([args.municipio], args.de, args.ate, False))[0]
+            )
+            rel = asyncio.run(
+                analisar_orgao(
+                    cnpj,
+                    args.de,
+                    args.ate,
+                    regras=args.regras,
+                    progresso=_progresso,
+                    usar_ia=args.ia,
+                )
+            )
+            _resultado(args, rel=rel)
+    except ValueError as e:  # inclui ErroMunicipio: mensagens feitas para o usuário
+        p.exit(2, f"holofote: erro: {e}\n")
 
 
 if __name__ == "__main__":

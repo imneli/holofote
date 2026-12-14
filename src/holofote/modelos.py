@@ -103,6 +103,24 @@ class Municipio(BaseModel):
     regiao: str | None = None
 
 
+class OrgaoPublico(BaseModel):
+    """Órgão que publicou contratações no PNCP (prefeitura, câmara, autarquia, consórcio...)."""
+
+    cnpj: str
+    nome: str
+    esfera: str | None = Field(
+        default=None, description="M municipal, E estadual, F federal, D distrital, N outra"
+    )
+    poder: str | None = Field(default=None, description="E executivo, L legislativo, J judiciário")
+    municipio: str | None = None
+    codigo_ibge: str | None = None
+    contratacoes: int = Field(0, description="Contratações publicadas no período consultado")
+
+    @property
+    def municipal(self) -> bool:
+        return self.esfera == "M"
+
+
 class Severidade(StrEnum):
     BAIXA = "baixa"
     MEDIA = "media"

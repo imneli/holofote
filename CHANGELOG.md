@@ -17,6 +17,9 @@ Primeira versão pública.
   irregular, sócio recém-chegado, sócios em comum, contato em comum, possível fracionamento,
   concentração em um fornecedor, valor atípico e rede em vários órgãos.
 - Regra opcional com IA (`--ia`): contrato fora do ramo da empresa (CNAE x objeto).
+- Busca pela cidade, sem precisar de CNPJ: `holofote orgaos "Uberlândia MG"` lista a
+  prefeitura e os demais órgãos, `radar --municipio` e `rede --municipios` analisam direto pelo
+  nome. Também como ferramenta MCP (`listar_orgaos_do_municipio`).
 - Ranking de risco por fornecedor: indícios de regras diferentes pesam mais.
 - Filtros contra falsos positivos: MEI, matriz e filial, contador compartilhado, telefone de
   preenchimento da Receita, fracionamento só em dispensas confirmadas.

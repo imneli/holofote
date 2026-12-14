@@ -6,13 +6,14 @@ Rodar:  uv run holofote-mcp        (transporte stdio, para Claude Desktop/Code e
 from __future__ import annotations
 
 import logging
-from datetime import date
+from datetime import date, timedelta
 from typing import Annotated
 
 from mcp.server.mcpserver import MCPServer
 from pydantic import Field
 
 from holofote.fontes import IBGE, PNCP, ConsultaCNPJ
+from holofote.localizar import JANELA_MINIMA_DIAS, orgaos_da_cidade, prefeitura
 from holofote.modelos import Empresa, Municipio, Relatorio, RelatorioRegional
 from holofote.radar import REGRAS, analisar_orgao
 from holofote.radar.regional import analisar_regiao
@@ -77,6 +78,29 @@ async def buscar_municipio(
 ) -> list[Municipio]:
     """Encontra municípios pelo nome (ignora acentos) e devolve o código IBGE."""
     return (await _ibge.buscar_municipio(nome, uf))[:20]
+
+
+@mcp.tool()
+async def listar_orgaos_do_municipio(
+    cidade: Annotated[str, Field(description='Nome da cidade com UF, ex.: "Uberlândia MG"')],
+    data_inicial: Annotated[
+        date | None, Field(description="Início do período (AAAA-MM-DD); padrão: 90 dias atrás")
+    ] = None,
+    data_final: Annotated[date | None, Field(description="Fim do período; padrão: hoje")] = None,
+) -> dict:
+    """Descobre os órgãos públicos de uma cidade (prefeitura, câmara, fundos, autarquias,
+    consórcios) e seus CNPJs, a partir das contratações publicadas no PNCP. Use antes de
+    analisar_orgao_publico quando o usuário só souber o nome da cidade. Olha no mínimo 90 dias.
+    """
+    fim = data_final or date.today()
+    ini = data_inicial or fim - timedelta(days=JANELA_MINIMA_DIAS)
+    municipio, orgaos = await orgaos_da_cidade(cidade, ini, fim, ibge=_ibge, pncp=_pncp)
+    principal = prefeitura(orgaos)
+    return {
+        "municipio": municipio.model_dump(),
+        "prefeitura": principal.model_dump() if principal else None,
+        "orgaos": [o.model_dump() for o in orgaos],
+    }
 
 
 @mcp.tool()

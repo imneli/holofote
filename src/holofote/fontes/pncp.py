@@ -12,7 +12,7 @@ from datetime import date, timedelta
 from typing import Any
 
 from holofote.http import ClienteHTTP
-from holofote.modelos import Contrato
+from holofote.modelos import Contrato, OrgaoPublico
 from holofote.util import so_digitos
 
 BASE_URL = "https://pncp.gov.br/api/consulta"
@@ -85,6 +85,11 @@ def _partes_compra(compra_id: str) -> tuple[str, int, int] | None:
         return cnpj, int(ano), int(seq)
     except ValueError:
         return None
+
+
+# Modalidades de contratação do PNCP. A busca por município exige uma por consulta.
+MODALIDADES = range(1, 14)
+TAMANHO_PAGINA_CONTRATACOES = 50  # o endpoint recusa páginas maiores
 
 
 class PNCP:
@@ -170,3 +175,70 @@ class PNCP:
                     if limite is not None and vistos >= limite:
                         return
                 pagina += 1
+
+    async def pagina_contratacoes(
+        self, codigo_ibge: str, modalidade: int, data_inicial: date, data_final: date, pagina: int
+    ) -> tuple[list[dict[str, Any]], int]:
+        """Contratações publicadas por órgãos de um município (filtro por código IBGE).
+
+        Diferente da busca de órgãos por nome, que ignora o filtro sem avisar, este endpoint
+        respeita o município. Retorna (registros brutos, total_paginas).
+        """
+        dados = await self.http.get_json(
+            "/v1/contratacoes/publicacao",
+            {
+                "dataInicial": data_inicial.strftime("%Y%m%d"),
+                "dataFinal": data_final.strftime("%Y%m%d"),
+                "codigoModalidadeContratacao": modalidade,
+                "codigoMunicipioIbge": codigo_ibge,
+                "pagina": pagina,
+                "tamanhoPagina": TAMANHO_PAGINA_CONTRATACOES,
+            },
+        )
+        if not dados:
+            return [], 0
+        return dados.get("data") or [], int(dados.get("totalPaginas") or 0)
+
+    async def orgaos_do_municipio(
+        self, codigo_ibge: str, data_inicial: date, data_final: date, concorrencia: int = 5
+    ) -> list[OrgaoPublico]:
+        """Órgãos que publicaram contratações no município no período, os municipais primeiro.
+
+        Percorre todas as modalidades e páginas; numa cidade grande, um mês dá umas 20 chamadas.
+        """
+        sem = asyncio.Semaphore(concorrencia)
+
+        async def pagina(mod: int, ini: date, fim: date, n: int):
+            async with sem:
+                return await self.pagina_contratacoes(codigo_ibge, mod, ini, fim, n)
+
+        async def modalidade(mod: int, ini: date, fim: date) -> list[dict[str, Any]]:
+            registros, total = await pagina(mod, ini, fim, 1)
+            resto = await asyncio.gather(*(pagina(mod, ini, fim, n) for n in range(2, total + 1)))
+            return registros + [r for regs, _ in resto for r in regs]
+
+        lotes = await asyncio.gather(
+            *(
+                modalidade(m, ini, fim)
+                for ini, fim in janelas(data_inicial, data_final)
+                for m in MODALIDADES
+            )
+        )
+        orgaos: dict[str, OrgaoPublico] = {}
+        for registro in (r for lote in lotes for r in lote):
+            org = registro.get("orgaoEntidade") or {}
+            unidade = registro.get("unidadeOrgao") or {}
+            cnpj = so_digitos(org.get("cnpj") or "")
+            if not cnpj or str(unidade.get("codigoIbge") or "") != str(codigo_ibge):
+                continue  # se a API ignorar o filtro um dia, não misturamos cidades
+            if cnpj not in orgaos:
+                orgaos[cnpj] = OrgaoPublico(
+                    cnpj=cnpj,
+                    nome=(org.get("razaoSocial") or cnpj).strip(),
+                    esfera=org.get("esferaId"),
+                    poder=org.get("poderId"),
+                    municipio=unidade.get("municipioNome"),
+                    codigo_ibge=str(unidade.get("codigoIbge") or ""),
+                )
+            orgaos[cnpj].contratacoes += 1
+        return sorted(orgaos.values(), key=lambda o: (not o.municipal, -o.contratacoes, o.nome))
