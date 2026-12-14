@@ -15,6 +15,13 @@ Todas as mudanças relevantes do Holofote. O formato segue o
   ou contrato. Guarda o histórico em JSON Lines com `--historico`.
 - Vigia: gera a vitrine e o histórico toda semana.
 
+### Corrigido
+
+- Resumo em Markdown respeita o limite de tamanho das issues do GitHub: numa capital, a
+  primeira análise passava de 65 mil caracteres e a issue era recusada. Os indícios menos
+  graves que não cabem são contados e apontam para o relatório completo.
+- Vigia: o cache das consultas é salvo mesmo quando um passo seguinte falha.
+
 ## [0.2.2] - 2026-12-14
 
 ### Corrigido

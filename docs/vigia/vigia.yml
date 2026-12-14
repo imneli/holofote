@@ -40,7 +40,7 @@ jobs:
       - uses: astral-sh/setup-uv@v7
 
       # Guarda as consultas à Receita entre uma semana e outra: as próximas rodadas ficam rápidas.
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         with:
           path: ~/.cache/holofote
           key: holofote-${{ github.run_id }}
@@ -62,6 +62,14 @@ jobs:
             --de "$(date -d "-$DIAS days" +%F)" --ate "$(date +%F)" \
             "${comparar[@]}" --json --markdown resumo.md --html relatorio.html \
             > analise.json
+
+      # Salva o cache mesmo se um passo seguinte falhar: numa capital, a 1ª análise leva ~20 min.
+      - name: Guarda o cache das consultas
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.cache/holofote
+          key: holofote-${{ github.run_id }}
 
       - name: Atualiza a vitrine pública (só números, sem nomes)
         run: |

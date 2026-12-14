@@ -118,3 +118,15 @@ def test_alerta_sem_fornecedor_usa_o_titulo():
     extra = Alerta(regra="x", severidade="baixa", titulo="Sem fornecedor", descricao="-")
     atual.alertas.append(extra)
     assert alertas_novos(atual, anterior) == [extra]
+
+
+def test_markdown_respeita_o_limite_do_github():
+    rel = relatorio_regional_demo()
+    for r in rel.relatorios:  # infla a análise com muitos indícios
+        r.alertas = r.alertas * 60
+    md = gerar_markdown(rel, limite=8_000)
+    assert len(md) <= 8_000
+    assert "que não couberam aqui" in md and "veja todos no relatório completo" in md
+    assert md.rstrip().endswith("</sub>")
+    curto = gerar_markdown(relatorio_demo())
+    assert "couber" not in curto

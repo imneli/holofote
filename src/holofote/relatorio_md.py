@@ -20,6 +20,8 @@ _SECAO = {
     Severidade.BAIXA: "🟡 Indícios leves",
 }
 MAX_CONTRATOS = 5
+# O GitHub recusa issues com mais de 65.536 caracteres; sobra folga para o rodapé do vigia.
+LIMITE_CARACTERES = 60_000
 
 
 def _texto(s: str) -> str:
@@ -50,7 +52,9 @@ def _plural(n: int, um: str, varios: str) -> str:
     return f"{n} {um if n == 1 else varios}"
 
 
-def gerar_markdown(rel: Relatorio | RelatorioRegional) -> str:
+def gerar_markdown(rel: Relatorio | RelatorioRegional, limite: int = LIMITE_CARACTERES) -> str:
+    """Resumo em Markdown. Passando de `limite` caracteres, os indícios menos graves ficam
+    de fora e o texto diz quantos faltaram (o relatório HTML continua com todos)."""
     regional = isinstance(rel, RelatorioRegional)
     if regional:
         nomes = {r.orgao_cnpj: _nome_orgao(r.orgao_nome or r.orgao_cnpj) for r in rel.relatorios}
@@ -92,16 +96,37 @@ def gerar_markdown(rel: Relatorio | RelatorioRegional) -> str:
         )
     if not lista:
         partes += ["", "Nenhum indício novo. 🎉" if comparado else "Nenhum indício encontrado."]
-    for sev in (Severidade.ALTA, Severidade.MEDIA, Severidade.BAIXA):
-        do_grupo = [(o, a) for o, a in lista if a.severidade == sev]
-        if do_grupo:
-            partes += ["", f"### {_SECAO[sev]} ({len(do_grupo)})", ""]
-            partes += [_alerta(a, nomes.get(o) if regional else None) for o, a in do_grupo]
-    partes += [
+    rodape = [
         "",
         f"> ⚠️ {_texto(rel.aviso)}",
         "",
         f"<sub>Gerado pelo [Holofote](https://github.com/imneli/holofote) {__version__}.</sub>",
         "",
     ]
+    orcamento = limite - len("\n".join(partes + rodape)) - 300  # 300: aviso de corte
+    fora = 0
+    for sev in (Severidade.ALTA, Severidade.MEDIA, Severidade.BAIXA):
+        do_grupo = [(o, a) for o, a in lista if a.severidade == sev]
+        if not do_grupo:
+            continue
+        cabecalho = ["", f"### {_SECAO[sev]} ({len(do_grupo)})", ""]
+        cabe = len("\n".join(cabecalho)) + 1 <= orcamento and not fora
+        if cabe:
+            partes += cabecalho
+            orcamento -= len("\n".join(cabecalho)) + 1
+        for o, a in do_grupo:
+            texto = _alerta(a, nomes.get(o) if regional else None)
+            if cabe and not fora and len(texto) + 1 <= orcamento:
+                partes.append(texto)
+                orcamento -= len(texto) + 1
+            else:
+                fora += 1
+    if fora:
+        partes += [
+            "",
+            f"_E mais {_plural(fora, 'indício', 'indícios')} que não "
+            f"{'coube' if fora == 1 else 'couberam'} "
+            "aqui (os menos graves): veja todos no relatório completo em HTML._",
+        ]
+    partes += rodape
     return "\n".join(partes)
