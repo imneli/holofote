@@ -21,6 +21,12 @@ uv run pytest
 uv run ruff check . && uv run ruff format --check .
 ```
 
+Para ver o relatório na hora, sem internet e sem dados reais (útil ao mexer no visual):
+
+```bash
+uv run holofote demo --html demo.html
+```
+
 ## Formas de ajudar
 
 - **Criar uma regra nova:** veja [docs/regras-do-radar.md](docs/regras-do-radar.md). Uma

@@ -35,29 +35,21 @@ Já existem ótimos projetos que *buscam* dados públicos. O Holofote *interpret
 | 📊 **Diz o que não viu** | Se alguma consulta falhou, o relatório avisa, em vez de fingir que está tudo limpo |
 | 🤖 **Fala com IAs** | Servidor [MCP](https://modelcontextprotocol.io): Claude e outros agentes podem investigar contratos em linguagem natural |
 
-## Exemplo
+## Veja funcionando
 
-```console
-$ holofote radar 00000000000191 --de 2024-10-01 --ate 2024-11-30 --html relatorio.html
+<p align="center">
+  <img src="assets/demo.gif" alt="O Holofote rodando no terminal e o relatório HTML com destaques, ranking de risco, rede de relações e filtros" width="800">
+</p>
 
-🔦 Holofote — MUNICIPIO EXEMPLO
-   01/10/2024 a 30/11/2024
-   367 contratos, R$ 643.431,29
-   cadastro verificado: 61 de 61 empresas fornecedoras
+*(Prefeitura, empresas e pessoas fictícias, geradas pelo `holofote demo`.)*
 
-🏆 Fornecedores com mais indícios
-   1. ALFA COMERCIO LTDA — 11 pts (contato_em_comum, socios_em_comum)
-   2. BETA SERVICOS LTDA — 11 pts (contato_em_comum, socios_em_comum)
+O relatório HTML é um arquivo único: abre em qualquer navegador, funciona no celular, tem modo escuro e versão para impressão. Ele traz:
 
-🔴 [socios_em_comum] 2 fornecedores do mesmo órgão com sócio(s) em comum
-   ALFA COMERCIO LTDA, BETA SERVICOS LTDA compartilham: FULANA DE TAL.
-🟠 [contato_em_comum] 2 fornecedores com mesmo telefone
-   ALFA COMERCIO LTDA, BETA SERVICOS LTDA informam à Receita o mesmo telefone.
-🟠 [valor_atipico] Valor 61x acima do típico
-   Contrato de R$ 39.606,46 na categoria 'Compras', cujo valor típico (mediana) é R$ 644,37.
-```
-
-*(Nomes fictícios. O relatório HTML traz o mesmo conteúdo com links para cada contrato no PNCP.)*
+- **a manchete** com o achado principal e os números do período;
+- **onde olhar primeiro**: os fornecedores que somam mais indícios;
+- **ranking de risco** com o motivo de cada pontuação;
+- **quem está ligado a quem**: o grafo de sócios, endereços e contatos em comum;
+- **todos os alertas**, com filtros por gravidade e por regra e o link de cada contrato no PNCP.
 
 ## Instalação
 
@@ -70,6 +62,14 @@ git clone https://github.com/imneli/holofote.git
 ```bash
 cd holofote && uv sync
 ```
+
+Para experimentar sem internet, com uma prefeitura fictícia:
+
+```bash
+uv run holofote demo --html demo.html
+```
+
+Para analisar um órgão de verdade:
 
 ```bash
 uv run holofote radar <CNPJ_DO_ORGAO> --de 2024-01-01 --ate 2024-03-31 --html relatorio.html
@@ -146,6 +146,7 @@ src/holofote/
 ├── radar/         regras (funções puras), limites legais, ranking, grafo e análise regional
 ├── servidor.py    servidor MCP
 ├── cli.py         linha de comando
+├── demo.py        prefeitura fictícia para experimentar sem internet
 └── relatorio_html.py
 ```
 

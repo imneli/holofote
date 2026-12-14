@@ -16,6 +16,7 @@ from datetime import date
 from holofote.modelos import Relatorio, RelatorioRegional
 from holofote.radar import REGRAS, analisar_orgao
 from holofote.radar.regional import analisar_regiao
+from holofote.radar.regras import nome_regra
 from holofote.relatorio_html import gerar_html, gerar_html_regional
 from holofote.util import formatar_reais
 
@@ -36,12 +37,12 @@ def imprimir(rel: Relatorio) -> None:
     if rel.ranking:
         print("🏆 Fornecedores com mais indícios")
         for i, r in enumerate(rel.ranking[:5], start=1):
-            print(f"   {i}. {r.nome} — {r.pontos} pts ({', '.join(r.regras)})")
+            print(f"   {i}. {r.nome} — {r.pontos} pts ({', '.join(map(nome_regra, r.regras))})")
         print()
     if not rel.alertas:
         print("Nenhum indício encontrado pelas regras atuais.")
     for a in rel.alertas:
-        print(f"{_ICONE[a.severidade]} [{a.regra}] {a.titulo}")
+        print(f"{_ICONE[a.severidade]} [{nome_regra(a.regra)}] {a.titulo}")
         print(f"   {a.descricao}")
         print(f"   contratos: {', '.join(a.contratos[:5])}{' …' if len(a.contratos) > 5 else ''}\n")
     print(f"⚠️  {rel.aviso}")
@@ -94,14 +95,24 @@ def main() -> None:
     )
     rede.add_argument("cnpjs_orgaos", nargs="+", metavar="CNPJ_ORGAO", help="2 a 15 órgãos")
 
+    demo = sub.add_parser(
+        "demo", help="roda o radar numa prefeitura fictícia, sem internet (para experimentar)"
+    )
+
     for cmd in (r, rede):
         cmd.add_argument("--de", type=date.fromisoformat, required=True, help="AAAA-MM-DD")
         cmd.add_argument("--ate", type=date.fromisoformat, required=True, help="AAAA-MM-DD")
+    for cmd in (r, rede, demo):
         cmd.add_argument("--json", action="store_true", help="saída em JSON")
         cmd.add_argument("--html", metavar="ARQUIVO", help="salva um relatório HTML")
     args = p.parse_args()
 
-    if args.comando == "rede":
+    if args.comando == "demo":
+        from holofote.demo import relatorio_demo
+
+        print("Dados fictícios: nenhuma empresa ou pessoa deste exemplo existe.\n", file=sys.stderr)
+        rel = relatorio_demo()
+    elif args.comando == "rede":
         try:
             reg = asyncio.run(
                 analisar_regiao(args.cnpjs_orgaos, args.de, args.ate, progresso=_progresso)
@@ -115,10 +126,12 @@ def main() -> None:
         if args.html:
             _salvar(args.html, gerar_html_regional(reg))
         return
-
-    rel = asyncio.run(
-        analisar_orgao(args.cnpj_orgao, args.de, args.ate, regras=args.regras, progresso=_progresso)
-    )
+    else:
+        rel = asyncio.run(
+            analisar_orgao(
+                args.cnpj_orgao, args.de, args.ate, regras=args.regras, progresso=_progresso
+            )
+        )
     if args.json:
         print(rel.model_dump_json(indent=2))
     else:

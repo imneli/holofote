@@ -1,0 +1,207 @@
+"""Dados 100% fictícios para demonstrar o Holofote sem internet.
+
+`holofote demo --html demo.html` gera um relatório completo de uma prefeitura inventada.
+Serve para experimentar a ferramenta, gravar demonstrações e testar o relatório.
+
+Todos os CNPJs daqui têm dígito verificador INVÁLIDO de propósito: não podem
+coincidir com nenhuma empresa real. Nomes de empresas e pessoas também são inventados.
+"""
+
+from __future__ import annotations
+
+from datetime import date, timedelta
+from itertools import count
+
+from holofote.modelos import Contrato, Empresa, Relatorio, Socio
+from holofote.radar.analise import Coleta, montar_relatorio
+
+ORGAO_CNPJ = "00000000000100"
+ORGAO_NOME = "MUNICIPIO DE VILA SERENA (FICTICIO)"
+INICIO = date(2024, 3, 1)
+FIM = date(2024, 6, 30)
+
+# (cnpj, razão social, ramo CNAE, capital, aberta em, extras)
+_ANTIGA = date(2009, 5, 4)
+
+
+def _cnpj(n: int) -> str:
+    """CNPJ fictício: '0000000N000100' sempre tem dígito verificador inválido."""
+    return f"{n:08d}000100"
+
+
+def _empresa(n: int, nome: str, cnae: str, **kw) -> Empresa:
+    base = dict(
+        cnpj=_cnpj(n),
+        razao_social=nome,
+        data_inicio_atividade=_ANTIGA,
+        capital_social=250_000.0,
+        situacao_cadastral="ATIVA",
+        cnae_codigo=cnae,
+        logradouro=f"RUA FICTICIA {n}",
+        numero=str(100 + n),
+        cep=f"99{n:06d}",
+        municipio="VILA SERENA",
+        uf="ZZ",
+        telefones=[f"99{n:04d}{n:04d}"],
+        socios=[Socio(nome=f"PESSOA FICTICIA {n}", qualificacao="Sócio-Administrador")],
+    )
+    return Empresa(**(base | kw))
+
+
+def _empresas() -> dict[str, Empresa]:
+    cartel = [Socio(nome="JOANA PRADO (FICTICIA)", qualificacao="Sócio-Administrador")]
+    lista = [
+        # Duas "concorrentes" da merenda com a mesma dona e o mesmo endereço.
+        _empresa(
+            1,
+            "ALFA MERENDA COMERCIAL LTDA",
+            "4639701",
+            socios=cartel,
+            logradouro="AVENIDA DAS ACACIAS",
+            numero="77",
+            cep="99000077",
+        ),
+        _empresa(
+            2,
+            "BETA ALIMENTOS E SERVICOS LTDA",
+            "4639701",
+            socios=cartel,
+            logradouro="AVENIDA DAS ACACIAS",
+            numero="77",
+            cep="99000077",
+        ),
+        # Aberta semanas antes de ganhar uma obra grande, com capital simbólico.
+        _empresa(
+            3,
+            "GAMA PAVIMENTACAO LTDA",
+            "4211101",
+            data_inicio_atividade=date(2024, 2, 10),
+            capital_social=1_000.0,
+        ),
+        _empresa(4, "DELTA PAPELARIA LTDA", "4761003"),
+        # MEI que faturou bem acima do teto anual.
+        _empresa(
+            5,
+            "EPSILON MANUTENCAO PREDIAL",
+            "4321500",
+            mei=True,
+            porte="MICRO EMPRESA",
+            capital_social=5_000.0,
+        ),
+        # CNPJ baixado antes da assinatura.
+        _empresa(
+            6,
+            "ZETA TRANSPORTES LTDA",
+            "4930202",
+            situacao_cadastral="BAIXADA",
+            data_situacao_cadastral=date(2023, 11, 20),
+        ),
+        # Sócio que entrou pouco antes do contrato.
+        _empresa(
+            7,
+            "ETA LIMPEZA E CONSERVACAO LTDA",
+            "8121400",
+            socios=[
+                Socio(nome="PESSOA FICTICIA 7", qualificacao="Sócio-Administrador"),
+                Socio(
+                    nome="CARLOS ANDRADE (FICTICIO)",
+                    qualificacao="Sócio",
+                    data_entrada=date(2024, 3, 2),
+                ),
+            ],
+        ),
+    ]
+    normais = [
+        "TETA INFORMATICA LTDA",
+        "IOTA MATERIAIS DE CONSTRUCAO LTDA",
+        "CAPA FARMACIA E DROGARIA LTDA",
+        "LAMBDA COMBUSTIVEIS LTDA",
+        "MI ELETRICA E HIDRAULICA LTDA",
+        "NI GRAFICA E EDITORA LTDA",
+        "XI SERVICOS MEDICOS LTDA",
+        "OMICRON PNEUS LTDA",
+        "PI MOVEIS ESCOLARES LTDA",
+        "RO CLIMATIZACAO LTDA",
+    ]
+    cnaes = ["4751201", "4744099", "4771701", "4731800", "4742300"]
+    lista += [_empresa(10 + i, nome, cnaes[i % 5]) for i, nome in enumerate(normais)]
+    return {e.cnpj: e for e in lista}
+
+
+def _contratos(empresas: dict[str, Empresa]) -> list[Contrato]:
+    seq = count(1)
+
+    def novo(n: int, objeto: str, valor: float, dia: int, categoria="Compras", **kw) -> Contrato:
+        emp = empresas[_cnpj(n)]
+        return Contrato(
+            id=f"{ORGAO_CNPJ}-2-{next(seq):06d}/2024",
+            orgao_cnpj=ORGAO_CNPJ,
+            orgao_nome=ORGAO_NOME,
+            uf="ZZ",
+            municipio="Vila Serena",
+            fornecedor_documento=emp.cnpj,
+            fornecedor_nome=emp.razao_social,
+            tipo_pessoa="PJ",
+            objeto=objeto,
+            categoria=categoria,
+            valor_global=valor,
+            data_assinatura=INICIO + timedelta(days=dia),
+            **kw,
+        )
+
+    cs = [
+        novo(1, "Gêneros alimentícios para a merenda escolar", 48_300.00, 5),
+        novo(2, "Gêneros alimentícios para a merenda escolar", 46_900.00, 6),
+        novo(1, "Hortifrutigranjeiros para as escolas municipais", 21_750.00, 40),
+        novo(2, "Hortifrutigranjeiros para as escolas municipais", 22_180.00, 41),
+        novo(3, "Recapeamento asfáltico de vias urbanas", 1_480_000.00, 20, "Obras"),
+        novo(5, "Manutenção predial das unidades de saúde", 58_000.00, 12, "Serviços"),
+        novo(5, "Manutenção predial das escolas", 56_400.00, 70, "Serviços"),
+        novo(6, "Transporte escolar rural", 34_500.00, 15, "Serviços"),
+        novo(7, "Limpeza e conservação do paço municipal", 29_800.00, 25, "Serviços"),
+    ]
+    # Três dispensas separadas da mesma papelaria: juntas passam do limite.
+    for i, (valor, dia) in enumerate([(24_900.0, 10), (23_800.0, 38), (24_300.0, 66)]):
+        cs.append(
+            novo(
+                4,
+                "Material de expediente",
+                valor,
+                dia,
+                compra_id=f"{ORGAO_CNPJ}-1-{900 + i:06d}/2024",
+                modalidade_id=8,
+                modalidade="Dispensa",
+            )
+        )
+    # Compras do dia a dia, de fornecedores sem nada de anormal.
+    objetos = [
+        "Suprimentos de informática",
+        "Material de construção para reparos",
+        "Medicamentos da farmácia básica",
+        "Combustível para a frota",
+        "Material elétrico",
+        "Impressão de cartilhas",
+        "Plantões médicos",
+        "Pneus para a frota",
+        "Carteiras escolares",
+        "Manutenção de ar-condicionado",
+    ]
+    valores = [6_200, 8_750, 11_300, 15_900, 4_480, 9_120, 13_640, 7_350, 10_200, 5_980]
+    for rodada in range(4):
+        for i, objeto in enumerate(objetos):
+            categoria = "Serviços" if i in (6, 9) else "Compras"
+            valor = valores[(i + rodada * 3) % len(valores)] * (1 + 0.07 * rodada)
+            cs.append(novo(10 + i, objeto, round(valor, 2), 3 + rodada * 27 + i, categoria))
+    return cs
+
+
+def coleta_demo() -> Coleta:
+    empresas = _empresas()
+    return Coleta(
+        cnpj_orgao=ORGAO_CNPJ, contratos=_contratos(empresas), empresas=empresas, falhas=[]
+    )
+
+
+def relatorio_demo() -> Relatorio:
+    """Relatório completo de uma prefeitura fictícia, sem acessar nenhuma API."""
+    return montar_relatorio(coleta_demo(), INICIO, FIM)
