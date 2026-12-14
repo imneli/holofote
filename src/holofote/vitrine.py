@@ -96,6 +96,13 @@ def _n(valor: int) -> str:
     return f"{valor:,}".replace(",", ".")
 
 
+def _kpis_html(kpis: list[tuple[str, str, bool]]) -> str:
+    return "".join(
+        f'<div class="kpi{" luz" if luz else ""}"><b>{escape(v)}</b><span>{escape(t)}</span></div>'
+        for v, t, luz in kpis
+    )
+
+
 def _barras_por_regra(r: ResumoPublico) -> str:
     if not r.por_regra:
         return '<p class="expl">Nenhum indício nesta semana.</p>'
@@ -208,10 +215,7 @@ def gerar_vitrine(titulo: str, historico: list[ResumoPublico]) -> str:
             False,
         ),
     ]
-    kpis_html = "".join(
-        f'<div class="kpi{" luz" if luz else ""}"><b>{escape(v)}</b><span>{escape(t)}</span></div>'
-        for v, t, luz in kpis
-    )
+    kpis_html = _kpis_html(kpis)
     return f"""<!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -264,3 +268,66 @@ def carregar_historico(caminho: Path) -> list[ResumoPublico]:
         for linha in caminho.read_text(encoding="utf-8").splitlines()
         if linha.strip()
     ]
+
+
+def gerar_indice(vigias: list[tuple[str, str, ResumoPublico]]) -> str:
+    """Página de entrada com um cartão por vigia: (título, link da vitrine, resumo)."""
+    total_contratos = sum(r.contratos for _, _, r in vigias)
+    total_valor = sum(r.valor_total for _, _, r in vigias)
+    total_indicios = sum(r.indicios for _, _, r in vigias)
+    cartoes = "".join(
+        f'<a class="destaque vigia" href="{escape(link)}">'
+        f'<span class="pos">Vigia semanal · até {r.data:%d/%m/%Y}</span>'
+        f"<h3>{escape(titulo)}</h3>"
+        f'<div class="pts"><b>{_n(r.indicios)}</b><span>pontos para conferir</span></div>'
+        f'<span class="valor">{_n(r.contratos)} contratos · {escape(_reais_curto(r.valor_total))}'
+        f" · {_n(r.por_severidade.get('alta', 0))} graves</span>"
+        f'<span class="ver">Ver a vitrine →</span></a>'
+        for titulo, link, r in vigias
+    )
+    kpis_html = _kpis_html(
+        [
+            (_n(len(vigias)), "cidades vigiadas toda semana", False),
+            (_n(total_contratos), "contratos analisados", False),
+            (_reais_curto(total_valor), "em contratos públicos", False),
+            (_n(total_indicios), "pontos para conferir", True),
+        ]
+    )
+    return f"""<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Holofote · vigias de contratos públicos</title>
+<meta name="description" content="Robôs open source que leem os contratos das prefeituras \
+toda semana e apontam o que merece conferência.">
+<style>{_CSS}{_CSS_VITRINE}
+.vigia{{text-decoration:none;color:inherit;transition:border-color .15s}}
+.vigia:hover{{border-color:var(--luz)}}.vigia .ver{{color:var(--link);font-weight:600}}
+</style></head><body>
+<header class="topo faixa"><div class="miolo">
+<div class="marca">{_ICONE}<span>Holofote <small>· radar de contratos públicos</small></span></div>
+<h1>Um robô lê os contratos da sua prefeitura toda semana. \
+<em>E avisa o que merece conferência.</em></h1>
+<p class="sub">Open source e gratuito: cruza o Portal Nacional de Contratações Públicas com \
+a Receita Federal e explica cada indício.</p>
+<div class="kpis">{kpis_html}</div>
+</div></header>
+<main class="faixa"><div class="miolo">
+<section><h2>Cidades vigiadas</h2>
+<p class="expl">Cada vigia roda sozinho toda segunda-feira. As vitrines mostram só números: \
+nomes de empresas e pessoas ficam de fora de propósito.</p>
+<div class="destaques">{cartoes}</div></section>
+<section><h2>Vigie a sua cidade</h2>
+<p class="expl">Leva 5 minutos e não custa nada: um arquivo num repositório do GitHub, e o \
+vigia passa a abrir uma issue para você sempre que aparecer um indício novo.</p>
+<a class="cta" href="https://github.com/imneli/holofote/blob/main/docs/vigia.md">\
+Monte o vigia da sua cidade →</a>
+<p class="expl" style="margin-top:14px">Ou experimente agora, sem instalar nada: \
+<code>uvx holofote demo --html demo.html</code></p></section>
+<section><p class="aviso">Indício não é prova: cada ponto é um convite para conferir os \
+documentos originais, e muitos têm explicação perfeitamente legal.</p></section>
+</div></main>
+<footer class="faixa"><div class="miolo"><small>
+<a href="https://github.com/imneli/holofote">Holofote</a> {__version__} · open source (MIT) · \
+dados: PNCP e Receita Federal (via BrasilAPI).</small></div></footer>
+</body></html>
+"""

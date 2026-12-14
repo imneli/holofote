@@ -62,3 +62,12 @@ def test_cli_vitrine(tmp_path, monkeypatch):
     )  # fmt: skip
     cli.main()
     assert "Vila Serena" in saida.read_text(encoding="utf-8") and hist.exists()
+
+
+def test_indice_soma_os_vigias():
+    from holofote.vitrine import gerar_indice
+
+    a, b = resumir(relatorio_demo()), resumir(relatorio_regional_demo())
+    html = gerar_indice([("Vila Serena", "vila/", a), ("Região", "regiao/", b)])
+    assert 'href="vila/"' in html and 'href="regiao/"' in html
+    assert f"<b>{a.contratos + b.contratos}</b>" in html
