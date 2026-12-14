@@ -207,6 +207,10 @@ class Relatorio(BaseModel):
     ia: ResumoIA | None = Field(
         default=None, description="Presente quando a regra com IA (CNAE x objeto) rodou"
     )
+    novos: list[Alerta] | None = Field(
+        default=None,
+        description="Com --novos-desde: alertas que não estavam na análise anterior",
+    )
     cnpjs_nao_verificados: list[str] = Field(
         default_factory=list,
         description="Fornecedores cujo cadastro não pôde ser consultado: regras cadastrais "
@@ -265,6 +269,10 @@ class RelatorioRegional(BaseModel):
     grafo: Grafo = Field(default_factory=lambda: Grafo())
     relatorios: list[Relatorio] = Field(description="Relatório individual de cada órgão")
     cnpjs_nao_verificados: list[str] = Field(default_factory=list)
+    novos: list[Alerta] | None = Field(
+        default=None,
+        description="Com --novos-desde: alertas que não estavam na análise anterior",
+    )
     aviso: str = (
         "Alertas são indícios estatísticos e cadastrais, não provas de irregularidade. "
         "Empresas do mesmo grupo econômico atuando em vários municípios é algo comum e "

@@ -22,9 +22,11 @@ from holofote import __version__
 from holofote.localizar import ErroMunicipio, orgaos_da_cidade, prefeitura
 from holofote.modelos import Relatorio, RelatorioRegional
 from holofote.radar import REGRAS, analisar_orgao
+from holofote.radar.novidades import carregar_relatorio, marcar_novos
 from holofote.radar.regional import analisar_regiao
 from holofote.radar.regras import nome_regra
 from holofote.relatorio_html import gerar_html, gerar_html_regional
+from holofote.relatorio_md import gerar_markdown
 from holofote.util import formatar_reais
 
 _ICONE = {"alta": "🔴", "media": "🟠", "baixa": "🟡"}
@@ -46,9 +48,15 @@ def imprimir(rel: Relatorio) -> None:
         for i, r in enumerate(rel.ranking[:5], start=1):
             print(f"   {i}. {r.nome} — {r.pontos} pts ({', '.join(map(nome_regra, r.regras))})")
         print()
-    if not rel.alertas:
-        print("Nenhum indício encontrado pelas regras atuais.")
-    for a in rel.alertas:
+    alertas = rel.alertas if rel.novos is None else rel.novos
+    if rel.novos is not None:
+        print(
+            f"🆕 {len(rel.novos)} de {len(rel.alertas)} indício(s) são novos "
+            "desde a última análise\n"
+        )
+    if not alertas:
+        print("Nada novo." if rel.novos is not None else "Nenhum indício pelas regras atuais.")
+    for a in alertas:
         print(f"{_ICONE[a.severidade]} [{nome_regra(a.regra)}] {a.titulo}")
         print(f"   {a.descricao}")
         print(f"   contratos: {', '.join(a.contratos[:5])}{' …' if len(a.contratos) > 5 else ''}\n")
@@ -74,6 +82,11 @@ def imprimir_regional(rel: RelatorioRegional) -> None:
     for a in rel.alertas_rede:
         print(f"{_ICONE[a.severidade]} {a.titulo}")
         print(f"   {a.descricao}\n")
+    if rel.novos is not None:
+        print(f"🆕 {len(rel.novos)} indício(s) novo(s) desde a análise anterior")
+        for a in rel.novos:
+            print(f"{_ICONE[a.severidade]} [{nome_regra(a.regra)}] {a.titulo}")
+            print(f"   {a.descricao}\n")
     print(f"⚠️  {rel.aviso}")
 
 
@@ -84,7 +97,7 @@ def _progresso(msg: str) -> None:
 def _salvar(caminho: str, conteudo: str) -> None:
     with open(caminho, "w", encoding="utf-8") as f:
         f.write(conteudo)
-    print(f"\n📄 Relatório salvo em {caminho}")
+    print(f"📄 Relatório salvo em {caminho}", file=sys.stderr)
 
 
 def _datas(cmd: argparse.ArgumentParser, obrigatorias: bool = True) -> None:
@@ -97,6 +110,16 @@ def _saidas(cmd: argparse.ArgumentParser) -> None:
     cmd.add_argument("--json", action="store_true", help="saída em JSON")
     cmd.add_argument("--html", metavar="ARQUIVO", help="salva um relatório HTML")
     cmd.add_argument("--csv", metavar="ARQUIVO", help="salva os alertas em CSV")
+    cmd.add_argument(
+        "--markdown",
+        metavar="ARQUIVO",
+        help="salva um resumo em Markdown (ex.: corpo de uma issue no GitHub)",
+    )
+    cmd.add_argument(
+        "--novos-desde",
+        metavar="ANTERIOR.json",
+        help="compara com uma análise anterior salva com --json e destaca só os indícios novos",
+    )
 
 
 def _salvar_csv(caminho: str, rel: Relatorio | RelatorioRegional) -> None:
@@ -121,7 +144,7 @@ def _salvar_csv(caminho: str, rel: Relatorio | RelatorioRegional) -> None:
                     "contratos": ";".join(alerta.contratos),
                 }
             )
-    print(f"\n📄 Alertas salvos em {caminho}")
+    print(f"📄 Alertas salvos em {caminho}", file=sys.stderr)
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -232,6 +255,8 @@ async def _cnpjs_das_cidades(
 
 def _resultado(args, rel: Relatorio | None = None, reg: RelatorioRegional | None = None) -> None:
     modelo = rel or reg
+    if args.novos_desde:
+        marcar_novos(modelo, carregar_relatorio(args.novos_desde))
     if args.json:
         print(modelo.model_dump_json(indent=2))
     elif rel:
@@ -242,6 +267,8 @@ def _resultado(args, rel: Relatorio | None = None, reg: RelatorioRegional | None
         _salvar(args.html, gerar_html(rel) if rel else gerar_html_regional(reg))
     if args.csv:
         _salvar_csv(args.csv, modelo)
+    if args.markdown:
+        _salvar(args.markdown, gerar_markdown(modelo))
 
 
 def main() -> None:

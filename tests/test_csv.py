@@ -16,7 +16,7 @@ def test_demo_exporta_csv(tmp_path, monkeypatch, capsys, regional):
         argumentos.append("--rede")
     monkeypatch.setattr("sys.argv", argumentos)
     cli.main()
-    assert str(caminho) in capsys.readouterr().out
+    assert str(caminho) in capsys.readouterr().err
     assert caminho.read_bytes().startswith(codecs.BOM_UTF8)
     rel = relatorio_regional_demo() if regional else relatorio_demo()
     alertas = (

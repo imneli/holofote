@@ -6,9 +6,22 @@ Todas as mudanças relevantes do Holofote. O formato segue o
 
 ## [Não lançado]
 
+## [0.2.0] - 2026-12-14
+
 ### Adicionado
 
-- Opção `--csv ARQUIVO` em `radar`, `rede` e `demo` para exportar os alertas em UTF-8 compatível com Excel.
+- **Vigia**: modelo de GitHub Action que analisa uma cidade toda semana e abre uma issue só
+  com os indícios novos. Guia em `docs/vigia.md`.
+- `--novos-desde ANTERIOR.json`: compara com uma análise salva com `--json` e destaca só os
+  indícios novos (ou que ficaram mais graves). O JSON ganha o campo `novos`.
+- `--markdown ARQUIVO`: resumo em Markdown, pronto para virar corpo de issue.
+- Opção `--csv ARQUIVO` em `radar`, `rede` e `demo` para exportar os alertas em UTF-8
+  compatível com Excel (contribuição de @jwalith4418-Mj).
+
+### Mudado
+
+- Mensagens de "arquivo salvo" vão para a saída de erro, para `--json` continuar gerando um
+  JSON válido quando usado junto com outras saídas.
 
 ## [0.1.0] - 2026-12-14
 

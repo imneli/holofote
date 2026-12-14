@@ -120,6 +120,16 @@ Com `--cidade-inteira`, entram todos os órgãos municipais de cada cidade, não
 
 Rodar de novo é rápido, porque as consultas ficam em cache em `~/.cache/holofote`.
 
+## Vigie sua cidade toda semana
+
+O **vigia** é um modelo de GitHub Action que roda o Holofote na sua cidade toda segunda-feira e **abre uma issue só quando aparece um indício novo**. É grátis e não precisa de servidor. Monte o seu em 5 minutos com o guia [docs/vigia.md](https://github.com/imneli/holofote/blob/main/docs/vigia.md).
+
+Por baixo, ele usa duas opções que você também pode usar à mão: `--novos-desde ANTERIOR.json`, que compara com uma análise salva com `--json` e destaca só o que é novo, e `--markdown ARQUIVO`, que gera um resumo pronto para colar numa issue.
+
+```bash
+uv run holofote radar --municipio "Uberlândia MG" --de 2024-01-08 --ate 2024-04-07 --novos-desde semana-passada.json --markdown novos.md
+```
+
 ## Exportar alertas para planilha
 
 Os comandos `radar`, `rede` e `demo` aceitam `--csv ARQUIVO`. Para experimentar sem internet:
@@ -214,6 +224,7 @@ src/holofote/
 ├── cli.py         linha de comando
 ├── localizar.py   do nome da cidade aos órgãos públicos dela (IBGE + PNCP)
 ├── demo.py        prefeitura fictícia para experimentar sem internet
+├── relatorio_md.py    resumo em Markdown (corpo das issues do vigia)
 └── relatorio_html.py
 ```
 

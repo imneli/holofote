@@ -73,13 +73,19 @@ público. Diferente das outras regras, é irregularidade de fato, não só indí
 
 **Pronto quando:** dá para analisar uma cidade sem procurar nenhum CNPJ.
 
-## Etapa 5: "vigie minha cidade" → v0.4
+## Etapa 5: "vigie minha cidade" → v0.2
 
 **Objetivo:** monitoramento contínuo e gratuito, sem servidor.
 
-- [ ] `holofote radar --novos-desde relatorio-anterior.json`: só alertas novos
-- [ ] Modelo de GitHub Action que roda toda semana e abre uma issue com os alertas novos
-- [ ] Guia "monte o vigia da sua cidade em 5 minutos" (com prints)
+- [x] `--novos-desde ANTERIOR.json` (radar, rede, demo): destaca só os indícios novos ou
+      mais graves. Testado em dados reais: contar "mesmo indício com mais um contrato" como
+      novo fazia quase tudo reaparecer toda semana, então isso não conta
+- [x] `--markdown ARQUIVO`: resumo pronto para virar corpo de issue (texto dos dados escapado:
+      sem HTML, sem `@menções` e sem links `#123` acidentais)
+- [x] Modelo de GitHub Action ([docs/vigia/vigia.yml](vigia/vigia.yml)) e guia
+      ([docs/vigia.md](vigia.md))
+- [ ] 👤 Repositório de exemplo rodando o vigia (precisa ser criado na conta do mantenedor)
+- [ ] Prints no guia
 
 **Pronto quando:** um repositório de exemplo recebe uma issue automática por semana.
 

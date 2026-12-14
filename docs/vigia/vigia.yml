@@ -1,0 +1,90 @@
+# Vigia do Holofote: analisa uma cidade toda semana e abre uma issue com os indícios NOVOS.
+#
+# Como usar (guia completo em https://github.com/imneli/holofote/blob/main/docs/vigia.md):
+#   1. Crie um repositório seu (de preferência privado) e salve este arquivo em
+#      .github/workflows/vigia.yml
+#   2. Troque CIDADE abaixo pela sua cidade, com a UF.
+#   3. Em Actions → Vigia do Holofote → Run workflow, rode a primeira vez.
+name: Vigia do Holofote
+
+on:
+  schedule:
+    - cron: "17 11 * * 1" # toda segunda-feira, 8h17 no horário de Brasília
+  workflow_dispatch: # botão "Run workflow" para rodar quando quiser
+
+permissions:
+  contents: write # guardar a última análise no repositório (dados/ultima-analise.json)
+  issues: write # abrir a issue com os indícios novos
+
+env:
+  CIDADE: "Sua Cidade UF" # ex.: "Uberlândia MG"
+  DIAS: "90" # analisa os contratos dos últimos N dias
+
+concurrency:
+  group: vigia
+  cancel-in-progress: false
+
+jobs:
+  vigia:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v7
+
+      # Guarda as consultas à Receita entre uma semana e outra: as próximas rodadas ficam rápidas.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/holofote
+          key: holofote-${{ github.run_id }}
+          restore-keys: holofote-
+
+      - name: Roda o radar e compara com a semana anterior
+        run: |
+          mkdir -p dados
+          comparar=()
+          if [ -f dados/ultima-analise.json ]; then
+            comparar=(--novos-desde dados/ultima-analise.json)
+          fi
+          uvx --from 'holofote>=0.2' holofote radar --municipio "$CIDADE" \
+            --de "$(date -d "-$DIAS days" +%F)" --ate "$(date +%F)" \
+            "${comparar[@]}" --json --markdown resumo.md --html relatorio.html \
+            > analise.json
+
+      - name: Guarda o relatório completo (HTML) na execução
+        uses: actions/upload-artifact@v4
+        with:
+          name: relatorio-${{ github.run_number }}
+          path: relatorio.html
+
+      - name: Abre uma issue se houver indícios novos
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          novos=$(jq '(.novos // .alertas) | length' analise.json)
+          primeira=$(jq '.novos == null' analise.json)
+          if [ "$novos" -gt 0 ]; then
+            if [ "$primeira" = "true" ]; then
+              titulo="🔦 Primeira análise de $CIDADE: $novos indício(s)"
+            else
+              titulo="🔦 $novos indício(s) novo(s) em $CIDADE"
+            fi
+            {
+              cat resumo.md
+              echo
+              echo "📄 Relatório completo (HTML): ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            } > corpo.md
+            gh issue create --title "$titulo ($(date +%d/%m/%Y))" --body-file corpo.md
+          else
+            echo "Nenhum indício novo nesta semana."
+          fi
+
+      - name: Guarda esta análise para a comparação da próxima semana
+        run: |
+          mv analise.json dados/ultima-analise.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add dados/ultima-analise.json
+          git commit -m "Análise de $(date +%d/%m/%Y)" || echo "Nada mudou."
+          git push
