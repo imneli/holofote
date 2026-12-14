@@ -49,7 +49,7 @@ jobs:
           if [ -f dados/ultima-analise.json ]; then
             comparar=(--novos-desde dados/ultima-analise.json)
           fi
-          uvx --from 'holofote>=0.2' holofote radar --municipio "$CIDADE" \
+          uvx --from 'holofote>=0.2.1' holofote radar --municipio "$CIDADE" \
             --de "$(date -d "-$DIAS days" +%F)" --ate "$(date +%F)" \
             "${comparar[@]}" --json --markdown resumo.md --html relatorio.html \
             > analise.json
