@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import csv
 import json
 import sys
 from datetime import date, timedelta
@@ -95,6 +96,32 @@ def _datas(cmd: argparse.ArgumentParser, obrigatorias: bool = True) -> None:
 def _saidas(cmd: argparse.ArgumentParser) -> None:
     cmd.add_argument("--json", action="store_true", help="saída em JSON")
     cmd.add_argument("--html", metavar="ARQUIVO", help="salva um relatório HTML")
+    cmd.add_argument("--csv", metavar="ARQUIVO", help="salva os alertas em CSV")
+
+
+def _salvar_csv(caminho: str, rel: Relatorio | RelatorioRegional) -> None:
+    """Exporta um alerta por linha, incluindo os relatórios individuais da região."""
+    alertas = (
+        rel.alertas
+        if isinstance(rel, Relatorio)
+        else [a for r in rel.relatorios for a in r.alertas] + rel.alertas_rede
+    )
+    with open(caminho, "w", encoding="utf-8-sig", newline="") as arquivo:
+        escritor = csv.DictWriter(
+            arquivo, fieldnames=["severidade", "regra", "titulo", "fornecedores", "contratos"]
+        )
+        escritor.writeheader()
+        for alerta in alertas:
+            escritor.writerow(
+                {
+                    "severidade": alerta.severidade,
+                    "regra": nome_regra(alerta.regra),
+                    "titulo": alerta.titulo,
+                    "fornecedores": ";".join(alerta.fornecedores),
+                    "contratos": ";".join(alerta.contratos),
+                }
+            )
+    print(f"\n📄 Alertas salvos em {caminho}")
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -213,6 +240,8 @@ def _resultado(args, rel: Relatorio | None = None, reg: RelatorioRegional | None
         imprimir_regional(reg)
     if args.html:
         _salvar(args.html, gerar_html(rel) if rel else gerar_html_regional(reg))
+    if args.csv:
+        _salvar_csv(args.csv, modelo)
 
 
 def main() -> None:

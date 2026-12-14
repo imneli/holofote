@@ -6,6 +6,10 @@ Todas as mudanças relevantes do Holofote. O formato segue o
 
 ## [Não lançado]
 
+### Adicionado
+
+- Opção `--csv ARQUIVO` em `radar`, `rede` e `demo` para exportar os alertas em UTF-8 compatível com Excel.
+
 ## [0.1.0] - 2026-12-14
 
 Primeira versão pública.

@@ -120,6 +120,21 @@ Com `--cidade-inteira`, entram todos os órgãos municipais de cada cidade, não
 
 Rodar de novo é rápido, porque as consultas ficam em cache em `~/.cache/holofote`.
 
+## Exportar alertas para planilha
+
+Os comandos `radar`, `rede` e `demo` aceitam `--csv ARQUIVO`. Para experimentar sem internet:
+
+```bash
+uv run holofote demo --csv alertas.csv
+uv run holofote demo --rede --csv alertas-regionais.csv
+```
+
+O CSV usa UTF-8 com BOM (compatível com Excel) e contém severidade, nome da regra,
+título, fornecedores e contratos. Listas são separadas por `;`. Na análise regional,
+inclui alertas de cada órgão e da rede. Um relatório sem alertas gera só o cabeçalho.
+O arquivo existente é substituído; as saídas de texto, JSON e HTML continuam disponíveis.
+Alertas são indícios para análise humana, não provas de irregularidade.
+
 ## Usando com IA (MCP)
 
 Adicione o Holofote ao Claude Code:
