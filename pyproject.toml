@@ -13,6 +13,11 @@ dependencies = [
     "mcp>=2.3,<3",
 ]
 
+[project.optional-dependencies]
+# Regra opcional "CNAE x objeto", que usa o Claude para comparar o ramo da empresa
+# com o que ela vendeu. Instale com: uv sync --extra ia
+ia = ["anthropic>=2.20,<3"]
+
 [project.scripts]
 holofote = "holofote.cli:main"
 holofote-mcp = "holofote.servidor:main"
@@ -23,6 +28,7 @@ dev = [
     "pytest-asyncio>=0.24",
     "respx>=0.21",
     "ruff>=0.6",
+    "anthropic>=2.20,<3",
 ]
 
 [build-system]

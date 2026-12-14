@@ -82,8 +82,14 @@ def test_converte_empresa_brasilapi():
             "cnae_fiscal": 4644301,
             "descricao_situacao_cadastral": "ATIVA",
             "qsa": [{"nome_socio": "JOAO", "cnpj_cpf_do_socio": "***123456**"}],
+            "cnaes_secundarios": [{"codigo": 4771701, "descricao": "Farmácia"}],
         }
     )
+    sem_secundario = empresa_de_brasilapi(
+        {"cnpj": "1", "razao_social": "Y", "cnaes_secundarios": [{"codigo": 0, "descricao": ""}]}
+    )
+    assert e.cnaes_secundarios == ["4771701 - Farmácia"]
+    assert sem_secundario.cnaes_secundarios == []
     assert e.data_inicio_atividade == date(2024, 5, 1)
     assert e.socios[0].chave == "JOAO|***123456**"
     assert e.cnae_codigo == "4644301"

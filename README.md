@@ -33,6 +33,7 @@ Já existem ótimos projetos que *buscam* dados públicos. O Holofote *interpret
 | 🎯 **Poucos falsos positivos** | Trata MEI à parte, ignora matriz/filial, separa contador de laranja e só aponta fracionamento quando a compra foi mesmo uma dispensa |
 | 🧾 **Explica cada alerta** | Toda regra diz o porquê, com as evidências e o link para o contrato original |
 | 📊 **Diz o que não viu** | Se alguma consulta falhou, o relatório avisa, em vez de fingir que está tudo limpo |
+| 🧠 **IA onde ela ajuda** | Regra opcional que lê o objeto do contrato e compara com o ramo declarado da empresa |
 | 🤖 **Fala com IAs** | Servidor [MCP](https://modelcontextprotocol.io): Claude e outros agentes podem investigar contratos em linguagem natural |
 
 ## Veja funcionando
@@ -135,6 +136,19 @@ Aí é só perguntar: *"Analise os contratos da prefeitura de Exemplo no último
 | `socio_recente` | Troca de dono pouco antes do contrato |
 | `valor_atipico` | Valor muito acima do padrão da categoria (z-score robusto) |
 | `concentracao_fornecedor` | Um fornecedor concentrando a maior parte do gasto |
+| `cnae_incompativel` *(opcional, IA)* | Empresa vendendo algo fora do próprio ramo, como uma oficina mecânica vendendo remédio |
+
+A regra com IA fica desligada por padrão porque tem custo. Para usar, instale o extra e faça login na API da Anthropic (ou defina `ANTHROPIC_API_KEY`):
+
+```bash
+uv sync --extra ia
+```
+
+```bash
+uv run holofote radar <CNPJ_DO_ORGAO> --de 2024-01-01 --ate 2024-03-31 --ia --html relatorio.html
+```
+
+Ela avalia até 150 fornecedores por análise (os de maior valor), agrupa vários numa chamada e guarda cada resposta em cache, então rodar de novo não paga de novo.
 
 O raciocínio, os limites e os falsos positivos conhecidos de cada regra estão em [docs/regras-do-radar.md](docs/regras-do-radar.md).
 

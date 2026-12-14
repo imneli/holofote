@@ -310,7 +310,7 @@ class TestRamoDeAtividade:
 def test_toda_regra_tem_nome_legivel():
     from holofote.radar.regras import NOMES, REGRAS
 
-    assert set(NOMES) == set(REGRAS)
+    assert set(REGRAS) <= set(NOMES)
 
 
 def test_telefone_de_preenchimento_nao_liga_empresas():

@@ -374,6 +374,19 @@ def _incompleto(falhas: list[str]) -> str:
     )
 
 
+def _nota_ia(rel: Relatorio) -> str:
+    if not rel.ia:
+        return ""
+    fora = len(rel.ia.nao_avaliados)
+    resto = f" {_plural(fora, 'fornecedor ficou', 'fornecedores ficaram')} de fora." if fora else ""
+    return (
+        f'<div class="aviso">A regra "Fora do ramo" usou IA ({escape(rel.ia.modelo)}) para '
+        f"comparar o ramo declarado à Receita com o objeto dos contratos de "
+        f"{_plural(rel.ia.avaliados, 'fornecedor', 'fornecedores')}.{resto} É uma triagem "
+        "automática: confira cada caso.</div>"
+    )
+
+
 def _kpis(itens: list[tuple[str, str, bool]]) -> str:
     return (
         '<div class="kpis">'
@@ -539,6 +552,7 @@ def gerar_html(rel: Relatorio, max_links: int = 8) -> str:
     )
     corpo = (
         _incompleto(rel.cnpjs_nao_verificados)
+        + _nota_ia(rel)
         + _destaques(rel.ranking)
         + ranking
         + svg_grafo(rel.grafo)

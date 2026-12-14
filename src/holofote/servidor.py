@@ -84,6 +84,13 @@ async def analisar_orgao_publico(
     cnpj_orgao: Annotated[str, Field(description="CNPJ do órgão (prefeitura, secretaria...)")],
     data_inicial: Data,
     data_final: Data,
+    usar_ia: Annotated[
+        bool,
+        Field(
+            description="Também compara o ramo (CNAE) das empresas com o objeto dos "
+            "contratos usando o Claude. Tem custo de API; use só se o usuário pedir."
+        ),
+    ] = False,
 ) -> Relatorio:
     """Roda o radar de indícios sobre os contratos de um órgão no período.
 
@@ -92,7 +99,9 @@ async def analisar_orgao_publico(
     concentração em um fornecedor e capital social incompatível.
     Pode levar alguns minutos em órgãos grandes.
     """
-    return await analisar_orgao(cnpj_orgao, data_inicial, data_final, pncp=_pncp, cnpj=_cnpj)
+    return await analisar_orgao(
+        cnpj_orgao, data_inicial, data_final, pncp=_pncp, cnpj=_cnpj, usar_ia=usar_ia
+    )
 
 
 @mcp.tool()

@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from holofote.fontes import PNCP, ConsultaCNPJ
-from holofote.modelos import Alerta, Contrato, Empresa, Relatorio, RiscoFornecedor
+from holofote.modelos import Alerta, Contrato, Empresa, Relatorio, ResumoIA, RiscoFornecedor
 from holofote.radar.grafo import montar_grafo
 from holofote.radar.regras import REGRAS, candidatos_fracionamento
 from holofote.util import so_digitos
@@ -123,9 +123,18 @@ async def coletar(
 
 
 def montar_relatorio(
-    coleta: Coleta, data_inicial: date, data_final: date, regras: list[str] | None = None
+    coleta: Coleta,
+    data_inicial: date,
+    data_final: date,
+    regras: list[str] | None = None,
+    *,
+    alertas_extra: list[Alerta] = (),
+    ia: ResumoIA | None = None,
 ) -> Relatorio:
     alertas = aplicar_regras(coleta.contratos, coleta.empresas, regras)
+    if alertas_extra:
+        ordem = {"alta": 0, "media": 1, "baixa": 2}
+        alertas = sorted([*alertas, *alertas_extra], key=lambda a: ordem[a.severidade])
     ranking = ranquear(alertas, coleta.contratos, coleta.empresas)
     fornecedores = coleta.fornecedores_pj
     return Relatorio(
@@ -139,6 +148,7 @@ def montar_relatorio(
         ranking=ranking,
         grafo=montar_grafo(fornecedores, coleta.empresas, ranking),
         fornecedores_pj=len(set(fornecedores)),
+        ia=ia,
         cnpjs_nao_verificados=coleta.falhas,
     )
 
@@ -153,7 +163,13 @@ async def analisar_orgao(
     limite_contratos: int = 2000,
     regras: list[str] | None = None,
     progresso: Callable[[str], None] | None = None,
+    usar_ia: bool = False,
 ) -> Relatorio:
+    """Coleta os contratos do órgão, consulta os fornecedores e aplica as regras.
+
+    Com `usar_ia=True`, roda também a regra opcional CNAE x objeto (radar/ia.py), que
+    chama a API da Anthropic e tem custo.
+    """
     coleta = await coletar(
         cnpj_orgao,
         data_inicial,
@@ -164,6 +180,16 @@ async def analisar_orgao(
         verificar_fracionamento=not regras or "fracionamento" in regras,
         avisar=progresso or (lambda _msg: None),
     )
+    alertas_ia: list[Alerta] = []
+    resumo_ia = None
+    if usar_ia:
+        from holofote.radar.ia import verificar_cnae_objeto
+
+        if progresso:
+            progresso("Comparando o ramo das empresas com o que venderam (IA)...")
+        alertas_ia, resumo_ia = await verificar_cnae_objeto(coleta.contratos, coleta.empresas)
     if progresso:
         progresso("Aplicando as regras do radar...")
-    return montar_relatorio(coleta, data_inicial, data_final, regras)
+    return montar_relatorio(
+        coleta, data_inicial, data_final, regras, alertas_extra=alertas_ia, ia=resumo_ia
+    )

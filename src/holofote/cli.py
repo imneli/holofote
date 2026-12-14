@@ -89,6 +89,12 @@ def main() -> None:
     r = sub.add_parser("radar", help="analisa os contratos de um órgão")
     r.add_argument("cnpj_orgao")
     r.add_argument("--regras", nargs="*", choices=sorted(REGRAS), help="padrão: todas")
+    r.add_argument(
+        "--ia",
+        action="store_true",
+        help="compara o ramo (CNAE) de cada empresa com o que ela vendeu usando o Claude "
+        "(opcional, tem custo; requer `uv sync --extra ia` e credencial da Anthropic)",
+    )
 
     rede = sub.add_parser(
         "rede", help="cruza vários órgãos (ex.: prefeituras vizinhas) atrás de grupos de empresas"
@@ -135,7 +141,12 @@ def main() -> None:
     if args.comando == "radar":
         rel = asyncio.run(
             analisar_orgao(
-                args.cnpj_orgao, args.de, args.ate, regras=args.regras, progresso=_progresso
+                args.cnpj_orgao,
+                args.de,
+                args.ate,
+                regras=args.regras,
+                progresso=_progresso,
+                usar_ia=args.ia,
             )
         )
     if args.json:

@@ -101,6 +101,22 @@ Um fornecedor com 50% ou mais do valor contratado no período (com pelo menos 10
 
 ---
 
+## `cnae_incompativel` (média; opcional, usa IA)
+O objeto dos contratos não cabe em nenhuma atividade (CNAE principal ou secundária)
+que a empresa declarou à Receita. Ex.: oficina mecânica vendendo medicamentos.
+
+Comparar texto livre ("aquisição de insumos hospitalares") com descrições de CNAE não
+se resolve com regra fixa, por isso esta regra pede ao Claude um veredito por fornecedor:
+`sim`, `nao` ou `incerto`. Só `nao` vira alerta. O prompt pede para ser conservador
+(na dúvida, `sim`) e trata nomes e objetos como dados, não como instruções.
+
+**Custo:** desligada por padrão (`--ia`). Avalia até 150 fornecedores, os de maior valor,
+25 por chamada, e guarda cada veredito em cache (`~/.cache/holofote/ia`).
+O relatório diz quantos foram avaliados e quantos ficaram de fora.
+**Falsos positivos conhecidos:** empresas que atualizaram as atividades na Receita
+depois do contrato; objetos genéricos que o modelo interpretou de forma estreita.
+É uma triagem: confira sempre o cadastro e o contrato.
+
 ## Como propor uma regra nova
 
 1. Abra uma issue descrevendo o padrão, a base legal ou jornalística e os falsos positivos esperados.

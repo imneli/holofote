@@ -62,6 +62,11 @@ def empresa_de_brasilapi(bruto: dict[str, Any]) -> Empresa:
         mei=mei,
         cnae_principal=cnae,
         cnae_codigo=f"{int(bruto['cnae_fiscal']):07d}" if bruto.get("cnae_fiscal") else None,
+        cnaes_secundarios=[
+            f"{int(c['codigo']):07d} - {c.get('descricao', '')}"
+            for c in bruto.get("cnaes_secundarios") or []
+            if c.get("codigo")  # a BrasilAPI manda {"codigo": 0} quando não há nenhuma
+        ],
         logradouro=bruto.get("logradouro") or None,
         numero=bruto.get("numero") or None,
         cep=so_digitos(bruto.get("cep") or "") or None,

@@ -73,6 +73,9 @@ class Empresa(BaseModel):
     mei: bool = Field(default=False, description="Optante pelo MEI (microempreendedor individual)")
     cnae_principal: str | None = None
     cnae_codigo: str | None = Field(default=None, description="CNAE principal, 7 dígitos")
+    cnaes_secundarios: list[str] = Field(
+        default_factory=list, description="Atividades secundárias, como 'código - descrição'"
+    )
     logradouro: str | None = None
     numero: str | None = None
     cep: str | None = None
@@ -159,6 +162,16 @@ class Grafo(BaseModel):
         return not self.nos
 
 
+class ResumoIA(BaseModel):
+    """O que a IA avaliou, para o relatório dizer com clareza o que foi e o que não foi visto."""
+
+    modelo: str
+    avaliados: int
+    nao_avaliados: list[str] = Field(
+        default_factory=list, description="CNPJs que ficaram de fora (limite, recusa ou erro)"
+    )
+
+
 class Relatorio(BaseModel):
     orgao_cnpj: str
     orgao_nome: str | None = None
@@ -173,6 +186,9 @@ class Relatorio(BaseModel):
         description="Relações compartilhadas (sócios, endereços, contatos) entre fornecedores",
     )
     fornecedores_pj: int = Field(default=0, description="Empresas fornecedoras no período")
+    ia: ResumoIA | None = Field(
+        default=None, description="Presente quando a regra com IA (CNAE x objeto) rodou"
+    )
     cnpjs_nao_verificados: list[str] = Field(
         default_factory=list,
         description="Fornecedores cujo cadastro não pôde ser consultado: regras cadastrais "
