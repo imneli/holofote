@@ -7,7 +7,9 @@ import respx
 from holofote.fontes import PNCP
 from holofote.localizar import (
     ErroMunicipio,
+    fatia_da_prefeitura,
     janela_de_busca,
+    maiores_orgaos_municipais,
     orgaos_da_cidade,
     prefeitura,
     resolver_municipio,
@@ -140,12 +142,32 @@ def test_prefeitura_pelo_nome_mesmo_com_menos_contratacoes():
     assert prefeitura(orgaos).cnpj == "2"
 
 
-def test_prefeitura_sem_nome_usa_executivo_com_mais_contratacoes():
+def test_sem_orgao_com_nome_de_prefeitura_nao_chuta():
     orgaos = [
         _org("1", "CAMARA MUNICIPAL", 99, poder="L"),
         _org("2", "FUNDO MUNICIPAL DE SAUDE", 30),
-        _org("3", "SECRETARIA DE OBRAS", 10),
         _org("4", "GOVERNO DO ESTADO", 500, esfera="E"),
     ]
-    assert prefeitura(orgaos).cnpj == "2"
-    assert prefeitura([_org("9", "UNIVERSIDADE FEDERAL", 5, esfera="F")]) is None
+    assert prefeitura(orgaos) is None
+
+
+def test_capital_com_subprefeituras():
+    # recorte real de São Paulo: a "prefeitura regional" publica mais que o município
+    orgaos = [
+        _org("1", "FUNDO MUNICIPAL DE SAUDE - FMS", 577),
+        _org("2", "PREFEITURA REGIONAL SAPOPEMBA", 40),
+        _org("3", "SMSUB - SUBPREFEITURA CAPELA DO SOCORRO", 40),
+        _org("4", "MUNICIPIO DE SAO PAULO", 26),
+    ]
+    principal = prefeitura(orgaos, "São Paulo")
+    assert principal.cnpj == "4"
+    assert fatia_da_prefeitura(orgaos, principal) < 0.05
+    assert [o.cnpj for o in maiores_orgaos_municipais(orgaos, 2)] == ["1", "2"]
+
+
+def test_prefeitura_prefere_o_nome_da_cidade():
+    orgaos = [
+        _org("1", "MUNICIPIO DE OUTRA CIDADE", 90),
+        _org("2", "PREFEITURA MUNICIPAL DE VILA SERENA", 10),
+    ]
+    assert prefeitura(orgaos, "Vila Serena").cnpj == "2"

@@ -20,11 +20,17 @@ from datetime import date, timedelta
 
 from holofote import __version__
 from holofote.http import ErroFonte
-from holofote.localizar import ErroMunicipio, orgaos_da_cidade, prefeitura
+from holofote.localizar import (
+    ErroMunicipio,
+    fatia_da_prefeitura,
+    maiores_orgaos_municipais,
+    orgaos_da_cidade,
+    prefeitura,
+)
 from holofote.modelos import Relatorio, RelatorioRegional
 from holofote.radar import REGRAS, analisar_orgao
 from holofote.radar.novidades import carregar_relatorio, marcar_novos
-from holofote.radar.regional import analisar_regiao
+from holofote.radar.regional import MAXIMO_ORGAOS, analisar_regiao
 from holofote.radar.regras import nome_regra
 from holofote.relatorio_html import gerar_html, gerar_html_regional
 from holofote.relatorio_md import gerar_markdown
@@ -216,7 +222,7 @@ def imprimir_orgaos(municipio, orgaos, todos: bool) -> None:
     print(
         f"\n🏛️  Órgãos públicos em {municipio.nome} ({municipio.uf}), IBGE {municipio.codigo_ibge}"
     )
-    principal = prefeitura(orgaos)
+    principal = prefeitura(orgaos, municipio.nome)
     mostrados = [o for o in orgaos if todos or o.municipal or o.esfera == "N"]
     esfera = {"M": "municipal", "E": "estadual", "F": "federal", "D": "distrital", "N": "outro"}
     for o in mostrados:
@@ -238,16 +244,37 @@ async def _cnpjs_das_cidades(
     cidades: list[str], de: date, ate: date, cidade_inteira: bool
 ) -> list[str]:
     cnpjs: list[str] = []
+    por_cidade = max(1, MAXIMO_ORGAOS // len(cidades))
     for cidade in cidades:
         municipio, orgaos = await orgaos_da_cidade(cidade, de, ate)
-        escolhidos = [o for o in orgaos if o.municipal] if cidade_inteira else []
-        if not escolhidos and (principal := prefeitura(orgaos)):
-            escolhidos = [principal]
-        if not escolhidos:
+        local = f"{municipio.nome} ({municipio.uf})"
+        if not any(o.municipal for o in orgaos):
             raise ErroMunicipio(
-                f"Nenhum órgão municipal de {municipio.nome} ({municipio.uf}) publicou "
-                "contratações no PNCP nesse período."
+                f"Nenhum órgão municipal de {local} publicou contratações no PNCP nesse período."
             )
+        if cidade_inteira:
+            escolhidos = maiores_orgaos_municipais(orgaos, por_cidade)
+            total = sum(o.municipal for o in orgaos)
+            if total > len(escolhidos):
+                _progresso(
+                    f"{local} tem {total} órgãos municipais; analisando os {len(escolhidos)} "
+                    "com mais contratações."
+                )
+        else:
+            principal = prefeitura(orgaos, municipio.nome)
+            if principal is None:
+                raise ErroMunicipio(
+                    f"Não achei a prefeitura de {local} entre os órgãos do PNCP. Veja os órgãos "
+                    f'com: holofote orgaos "{cidade}". Para a cidade inteira, use: '
+                    f'holofote rede --municipios "{cidade}" --cidade-inteira'
+                )
+            escolhidos = [principal]
+            if fatia_da_prefeitura(orgaos, principal) < 0.3:
+                _progresso(
+                    f"⚠️  Em {local}, a maior parte das contratações é publicada por secretarias "
+                    "e fundos com CNPJ próprio, não pela prefeitura. Para a cidade inteira, use: "
+                    f'holofote rede --municipios "{cidade}" --cidade-inteira'
+                )
         for o in escolhidos:
             _progresso(f"{municipio.nome} ({municipio.uf}): {o.nome} ({o.cnpj})")
         cnpjs += [o.cnpj for o in escolhidos]

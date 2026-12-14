@@ -95,7 +95,7 @@ async def listar_orgaos_do_municipio(
     fim = data_final or date.today()
     ini = data_inicial or fim - timedelta(days=JANELA_MINIMA_DIAS)
     municipio, orgaos = await orgaos_da_cidade(cidade, ini, fim, ibge=_ibge, pncp=_pncp)
-    principal = prefeitura(orgaos)
+    principal = prefeitura(orgaos, municipio.nome)
     return {
         "municipio": municipio.model_dump(),
         "prefeitura": principal.model_dump() if principal else None,

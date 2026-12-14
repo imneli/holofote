@@ -75,15 +75,42 @@ async def orgaos_da_cidade(
     return municipio, orgaos
 
 
-def prefeitura(orgaos: list[OrgaoPublico]) -> OrgaoPublico | None:
-    """O órgão principal da cidade: o 'MUNICIPIO DE ...' / 'PREFEITURA ...' da esfera municipal.
+_NOMES_DE_PREFEITURA = (
+    "municipio de ",
+    "prefeitura municipal",
+    "prefeitura de ",
+    "prefeitura do municipio",
+)
+_NAO_E_A_PREFEITURA = ("regional", "subprefeitura")
 
-    Não dá para usar só o volume: autarquias como o DMAE às vezes publicam mais que a prefeitura.
+
+def prefeitura(orgaos: list[OrgaoPublico], cidade: str | None = None) -> OrgaoPublico | None:
+    """O órgão principal da cidade: o 'MUNICÍPIO DE ...' / 'PREFEITURA MUNICIPAL ...'.
+
+    Só pelo nome: o volume engana (autarquias como o DMAE às vezes publicam mais que a
+    prefeitura) e cidades grandes têm "prefeituras regionais" e subprefeituras, que não são
+    a prefeitura. Sem nenhum candidato, devolve None em vez de chutar.
     """
-    municipais = [o for o in orgaos if o.municipal]
-    for o in municipais:
+    candidatos = []
+    for o in orgaos:
         nome = normalizar(o.nome)
-        if nome.startswith(("municipio de ", "prefeitura")):
-            return o
-    executivos = [o for o in municipais if o.poder != "L"]
-    return max(executivos, key=lambda o: o.contratacoes, default=None)
+        if not o.municipal or any(p in nome for p in _NAO_E_A_PREFEITURA):
+            continue
+        if nome.startswith(_NOMES_DE_PREFEITURA):
+            candidatos.append(o)
+    if cidade:
+        alvo = normalizar(cidade)
+        candidatos = [o for o in candidatos if alvo in normalizar(o.nome)] or candidatos
+    return max(candidatos, key=lambda o: o.contratacoes, default=None)
+
+
+def fatia_da_prefeitura(orgaos: list[OrgaoPublico], principal: OrgaoPublico) -> float:
+    """Que parte das contratações municipais é da prefeitura. Em capitais como São Paulo,
+    cada secretaria tem CNPJ próprio e a "prefeitura" é uma fatia pequena da cidade."""
+    total = sum(o.contratacoes for o in orgaos if o.municipal)
+    return principal.contratacoes / total if total else 1.0
+
+
+def maiores_orgaos_municipais(orgaos: list[OrgaoPublico], limite: int) -> list[OrgaoPublico]:
+    """Os órgãos municipais com mais contratações (a lista já vem nessa ordem)."""
+    return [o for o in orgaos if o.municipal][:limite]
