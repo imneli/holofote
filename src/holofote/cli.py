@@ -13,6 +13,7 @@ import asyncio
 import sys
 from datetime import date
 
+from holofote import __version__
 from holofote.modelos import Relatorio, RelatorioRegional
 from holofote.radar import REGRAS, analisar_orgao
 from holofote.radar.regional import analisar_regiao
@@ -84,6 +85,7 @@ def main() -> None:
     p = argparse.ArgumentParser(
         prog="holofote", description="Radar de indícios em contratos públicos"
     )
+    p.add_argument("--version", action="version", version=f"holofote {__version__}")
     sub = p.add_subparsers(dest="comando", required=True)
 
     r = sub.add_parser("radar", help="analisa os contratos de um órgão")

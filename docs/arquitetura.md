@@ -29,18 +29,4 @@
 
 ## Roadmap
 
-### Próximos passos
-- [ ] Comparar valores por **objeto semelhante** (embeddings), não só por categoria
-- [ ] **CNAE × objeto**: oficina mecânica vendendo medicamento (classificação com IA)
-- [x] Ranking **entre órgãos**: o mesmo grupo de empresas aparecendo em vários municípios
-- [ ] Descobrir automaticamente os órgãos de um município/região (a busca por nome do
-      PNCP ignora o filtro; hoje é preciso informar os CNPJs)
-- [x] **Grafo** de fornecedores, sócios e endereços no relatório HTML
-- [ ] Fonte: **Querido Diário** (diários oficiais municipais) para achar aditivos e nomeações
-- [ ] Fonte: **CEIS/CNEP** (empresas inidôneas e punidas) via Portal da Transparência
-- [ ] Publicação no PyPI
-
-### Boas primeiras contribuições
-- Atualizar os limites de dispensa do ano em `radar/limites.py`
-- Melhorar mensagens dos alertas
-- Testes com casos reais anonimizados
+O plano de desenvolvimento, dividido em etapas, está em [roadmap.md](roadmap.md).

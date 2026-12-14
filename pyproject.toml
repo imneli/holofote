@@ -1,17 +1,37 @@
 [project]
 name = "holofote"
 version = "0.1.0"
-description = "Dados públicos brasileiros para IAs (servidor MCP) e um radar de indícios em contratações públicas."
+description = "Radar open source de indícios em contratações públicas brasileiras: cruza contratos do PNCP com a Receita Federal. CLI, relatório HTML e servidor MCP."
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11"
 authors = [{ name = "Contribuidores do Holofote" }]
-keywords = ["mcp", "dados-abertos", "licitacoes", "transparencia", "brasil", "pncp"]
+keywords = ["mcp", "dados-abertos", "licitacoes", "transparencia", "brasil", "pncp", "receita-federal"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "Intended Audience :: Other Audience",
+    "Natural Language :: Portuguese (Brazilian)",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Sociology",
+    "Topic :: Scientific/Engineering :: Information Analysis",
+]
+
 dependencies = [
     "httpx>=0.27",
     "pydantic>=2.7",
     "mcp>=2.3,<3",
 ]
+
+[project.urls]
+Homepage = "https://github.com/imneli/holofote"
+Documentation = "https://github.com/imneli/holofote/tree/main/docs"
+Issues = "https://github.com/imneli/holofote/issues"
+Changelog = "https://github.com/imneli/holofote/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
 # Regra opcional "CNAE x objeto", que usa o Claude para comparar o ramo da empresa
@@ -35,6 +55,10 @@ dev = [
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.sdist]
+# o GIF do README é grande e não serve para quem instala o pacote
+exclude = ["assets/demo.gif", ".github"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/logo.svg" alt="Holofote — luz sobre o dinheiro público" width="470">
+  <img src="https://raw.githubusercontent.com/imneli/holofote/main/assets/logo.svg" alt="Holofote — luz sobre o dinheiro público" width="470">
 </p>
 
 <p align="center">
@@ -8,10 +8,10 @@
 </p>
 
 <p align="center">
-  <a href="LICENSE"><img alt="Licença MIT" src="https://img.shields.io/badge/licen%C3%A7a-MIT-f5b301"></a>
+  <a href="https://github.com/imneli/holofote/blob/main/LICENSE"><img alt="Licença MIT" src="https://img.shields.io/badge/licen%C3%A7a-MIT-f5b301"></a>
   <img alt="Python 3.11+" src="https://img.shields.io/badge/python-3.11%2B-0b1d33">
   <img alt="MCP" src="https://img.shields.io/badge/MCP-servidor-0b1d33">
-  <a href="CONTRIBUTING.md"><img alt="Contribuições bem-vindas" src="https://img.shields.io/badge/contribui%C3%A7%C3%B5es-bem--vindas-f5b301"></a>
+  <a href="https://github.com/imneli/holofote/blob/main/CONTRIBUTING.md"><img alt="Contribuições bem-vindas" src="https://img.shields.io/badge/contribui%C3%A7%C3%B5es-bem--vindas-f5b301"></a>
 </p>
 
 ---
@@ -39,7 +39,7 @@ Já existem ótimos projetos que *buscam* dados públicos. O Holofote *interpret
 ## Veja funcionando
 
 <p align="center">
-  <img src="assets/demo.gif" alt="O Holofote rodando no terminal e o relatório HTML com destaques, ranking de risco, rede de relações e filtros" width="800">
+  <img src="https://raw.githubusercontent.com/imneli/holofote/main/assets/demo.gif" alt="O Holofote rodando no terminal e o relatório HTML com destaques, ranking de risco, rede de relações e filtros" width="800">
 </p>
 
 *(Prefeitura, empresas e pessoas fictícias, geradas pelo `holofote demo`.)*
@@ -54,7 +54,23 @@ O relatório HTML é um arquivo único: abre em qualquer navegador, funciona no 
 
 ## Instalação
 
-Requer Python 3.11+ e [uv](https://docs.astral.sh/uv/).
+O jeito mais rápido é com o [uv](https://docs.astral.sh/uv/), sem instalar nada antes. Este comando gera um relatório de uma prefeitura fictícia, sem internet:
+
+```bash
+uvx holofote demo --html demo.html
+```
+
+Para analisar um órgão de verdade:
+
+```bash
+uvx holofote radar <CNPJ_DO_ORGAO> --de 2024-01-01 --ate 2024-03-31 --html relatorio.html
+```
+
+Também dá para instalar com `pip install holofote` (Python 3.11+).
+
+### A partir do código-fonte
+
+Para contribuir ou usar a versão mais nova:
 
 ```bash
 git clone https://github.com/imneli/holofote.git
@@ -95,7 +111,7 @@ Dica: o CNPJ do órgão (prefeitura, secretaria, fundo) aparece no próprio PNCP
 Adicione o Holofote ao Claude Code:
 
 ```bash
-claude mcp add holofote -- uvx --from git+https://github.com/imneli/holofote holofote-mcp
+claude mcp add holofote -- uvx --from holofote holofote-mcp
 ```
 
 Ou, em qualquer cliente MCP (Claude Desktop, Cursor...):
@@ -105,7 +121,7 @@ Ou, em qualquer cliente MCP (Claude Desktop, Cursor...):
   "mcpServers": {
     "holofote": {
       "command": "uvx",
-      "args": ["--from", "git+https://github.com/imneli/holofote", "holofote-mcp"]
+      "args": ["--from", "holofote", "holofote-mcp"]
     }
   }
 }
@@ -150,7 +166,7 @@ uv run holofote radar <CNPJ_DO_ORGAO> --de 2024-01-01 --ate 2024-03-31 --ia --ht
 
 Ela avalia até 150 fornecedores por análise (os de maior valor), agrupa vários numa chamada e guarda cada resposta em cache, então rodar de novo não paga de novo.
 
-O raciocínio, os limites e os falsos positivos conhecidos de cada regra estão em [docs/regras-do-radar.md](docs/regras-do-radar.md).
+O raciocínio, os limites e os falsos positivos conhecidos de cada regra estão em [docs/regras-do-radar.md](https://github.com/imneli/holofote/blob/main/docs/regras-do-radar.md).
 
 ## Uso responsável
 
@@ -170,11 +186,11 @@ src/holofote/
 └── relatorio_html.py
 ```
 
-Mais detalhes e o roadmap estão em [docs/arquitetura.md](docs/arquitetura.md).
+Mais detalhes e o roadmap estão em [docs/arquitetura.md](https://github.com/imneli/holofote/blob/main/docs/arquitetura.md).
 
 ## Contribua
 
-Dá para ajudar mesmo sem programar muito. Criar uma regra nova é escrever **uma função**. Veja o [CONTRIBUTING.md](CONTRIBUTING.md).
+Dá para ajudar mesmo sem programar muito. Criar uma regra nova é escrever **uma função**. Veja o [CONTRIBUTING.md](https://github.com/imneli/holofote/blob/main/CONTRIBUTING.md).
 
 ## Fontes de dados
 
@@ -182,4 +198,4 @@ Dá para ajudar mesmo sem programar muito. Criar uma regra nova é escrever **um
 
 ## Licença
 
-[MIT](LICENSE)
+[MIT](https://github.com/imneli/holofote/blob/main/LICENSE)

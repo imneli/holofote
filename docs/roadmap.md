@@ -1,0 +1,106 @@
+# Roadmap
+
+Plano de desenvolvimento do Holofote, em etapas. Cada etapa vira uma versão e só começa
+quando a anterior estiver pronta. Itens marcados com 👤 dependem de quem mantém o
+repositório (configurações no GitHub/PyPI, chaves, decisões).
+
+Princípio de sempre: preferir poucos alertas bem explicados a muitos alertas ruidosos, e
+nunca expor pessoas ou empresas reais como "suspeitas" em material público.
+
+---
+
+## Etapa 1: lançamento da v0.1 (instalação em um comando)
+
+**Objetivo:** qualquer pessoa experimenta o Holofote com um comando, sem clonar nada:
+`uvx holofote demo --html demo.html`.
+
+- [x] Metadados do pacote para o PyPI (links, classificadores, palavras-chave)
+- [x] README que funciona também no PyPI (imagens e links absolutos)
+- [x] `holofote --version`
+- [x] `CHANGELOG.md`
+- [x] Workflow de release: ao criar uma tag `v*`, roda os testes, publica no PyPI
+      (trusted publishing, sem senha guardada) e cria a release no GitHub
+- [x] Conferir o pacote: build, instalação limpa e `holofote demo` a partir do wheel
+- [ ] 👤 Tópicos do repositório no GitHub (engrenagem ao lado de "About"): `dados-abertos`, `transparencia`, `licitacoes`, `pncp`, `mcp`, `brasil`, `controle-social`
+- [ ] 👤 Cadastrar o "publicador confiável" no PyPI (passo a passo no fim deste arquivo)
+- [ ] 👤 Ligar a proteção da `main` e fazer o merge do PR do Dependabot
+- [ ] Criar a tag `v0.1.0` e conferir a publicação
+
+**Pronto quando:** `uvx holofote demo` funciona numa máquina qualquer.
+
+## Etapa 2: divulgação
+
+**Objetivo:** chegar em quem usa: jornalistas, conselheiros, pesquisadores e devs.
+
+- [ ] Post no TabNews contando a história dos falsos positivos (rascunho revisado juntos)
+- [ ] Versão curta para LinkedIn; r/brdev e grupos de Python Brasil
+- [ ] PR na awesome-mcp-servers; cadastro em mcp.so, Glama e Smithery
+- [ ] Comunidades de transparência: Open Knowledge Brasil, Abraji, Escola de Dados,
+      Base dos Dados, Fiquem Sabendo, Transparência Brasil
+- [ ] Show HN, depois do README em inglês (issue #5)
+
+Regras: nada de nomes reais como "suspeitos" (usar números agregados ou o `holofote demo`);
+contar bastidores, não só listar funcionalidades. Detalhes em [backlog.md](backlog.md).
+
+**Pronto quando:** os posts saíram e as issues abertas têm alguém respondendo rápido.
+
+## Etapa 3: empresas punidas (CEIS/CNEP) → v0.2
+
+**Objetivo:** avisar quando um órgão contrata uma empresa impedida de contratar com o poder
+público. Diferente das outras regras, é irregularidade de fato, não só indício.
+
+- [ ] 👤 Chave gratuita da API do Portal da Transparência (pedida pelo formulário seguro)
+- [ ] Conector `fontes/transparencia.py` (CEIS e CNEP por CNPJ, com cache)
+- [ ] Regra `empresa_punida` (alta): sanção vigente na data de assinatura do contrato;
+      sanção encerrada antes do contrato não conta
+- [ ] Considerar o alcance da sanção (âmbito federal, estadual, municipal) e explicar no alerta
+- [ ] Ferramenta MCP `consultar_sancoes`
+- [ ] Testes com respostas gravadas da API e documentação da regra
+
+**Pronto quando:** a regra roda nos órgãos de teste sem falso positivo de sanção vencida.
+
+## Etapa 4: achar os órgãos pelo nome da cidade → v0.3
+
+**Objetivo:** tirar a exigência de saber CNPJ:
+`holofote radar --municipio "Uberlândia MG"`.
+
+- [ ] Investigar como listar os órgãos de um município no PNCP (a busca por nome ignora o
+      filtro; testar código IBGE e as unidades dos contratos)
+- [ ] Comando e ferramenta MCP `listar_orgaos(municipio)`: prefeitura, fundos e secretarias
+- [ ] `--municipio` no `radar` e `--municipios` no `rede` (vizinhos via IBGE, opcional)
+- [ ] Mensagem clara quando há mais de uma cidade com o mesmo nome
+
+**Pronto quando:** dá para analisar uma cidade sem procurar nenhum CNPJ.
+
+## Etapa 5: "vigie minha cidade" → v0.4
+
+**Objetivo:** monitoramento contínuo e gratuito, sem servidor.
+
+- [ ] `holofote radar --novos-desde relatorio-anterior.json`: só alertas novos
+- [ ] Modelo de GitHub Action que roda toda semana e abre uma issue com os alertas novos
+- [ ] Guia "monte o vigia da sua cidade em 5 minutos" (com prints)
+
+**Pronto quando:** um repositório de exemplo recebe uma issue automática por semana.
+
+## Depois
+
+- Validar a regra com IA (CNAE x objeto) em órgãos reais e calibrar o prompt
+- Comparar preços por **objeto semelhante** (embeddings), não só por categoria
+- Fonte: **Querido Diário** (diários oficiais) para aditivos e nomeações
+- Análise regional com a regra de IA e com sanções
+
+---
+
+## 👤 Como cadastrar o publicador confiável no PyPI
+
+Isso deixa o GitHub publicar o pacote sem nenhuma senha guardada no repositório.
+
+1. Entre (ou crie a conta) em pypi.org e ative a verificação em duas etapas.
+2. Vá em **Your account → Publishing → Add a new pending publisher → GitHub**.
+3. Preencha:
+   - PyPI project name: `holofote`
+   - Owner: `imneli`
+   - Repository name: `holofote`
+   - Workflow name: `release.yml`
+   - Environment name: `pypi`
+4. Salve. Na primeira tag `v*`, o workflow cria o projeto no PyPI e publica.

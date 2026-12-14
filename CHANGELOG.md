@@ -1,0 +1,38 @@
+# Changelog
+
+Todas as mudanças relevantes do Holofote. O formato segue o
+[Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o
+[Versionamento Semântico](https://semver.org/lang/pt-BR/).
+
+## [Não lançado]
+
+## [0.1.0] - 2026-12-14
+
+Primeira versão pública.
+
+### Radar de indícios
+- Cruza contratos do PNCP com o cadastro da Receita Federal (via BrasilAPI), incluindo sócios,
+  endereço, contatos, MEI e atividades (CNAE).
+- 11 regras explicadas: empresa recém-aberta, capital social baixo, MEI acima do limite, CNPJ
+  irregular, sócio recém-chegado, sócios em comum, contato em comum, possível fracionamento,
+  concentração em um fornecedor, valor atípico e rede em vários órgãos.
+- Regra opcional com IA (`--ia`): contrato fora do ramo da empresa (CNAE x objeto).
+- Ranking de risco por fornecedor: indícios de regras diferentes pesam mais.
+- Filtros contra falsos positivos: MEI, matriz e filial, contador compartilhado, telefone de
+  preenchimento da Receita, fracionamento só em dispensas confirmadas.
+- Avisa quais fornecedores não puderam ser verificados, em vez de omitir.
+
+### Análise regional
+- `holofote rede`: cruza de 2 a 15 órgãos atrás de grupos de empresas ligadas.
+- Matriz empresa x órgão de cada grupo, destacando onde empresas do mesmo grupo
+  foram contratadas pelo mesmo órgão.
+
+### Relatórios e uso
+- Relatório HTML em arquivo único: manchete, destaques, ranking, grafo de relações e alertas
+  com filtros; modo escuro, celular e impressão.
+- `holofote demo` (e `demo --rede`): prefeituras fictícias para experimentar sem internet.
+- Servidor MCP com 5 ferramentas para Claude e outros agentes.
+- Cache em disco das consultas à Receita.
+
+[Não lançado]: https://github.com/imneli/holofote/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/imneli/holofote/releases/tag/v0.1.0

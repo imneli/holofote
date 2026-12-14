@@ -1,16 +1,15 @@
 # Backlog
 
-Itens combinados que ainda não começaram. Para o que é técnico, veja também o roadmap
-em [arquitetura.md](arquitetura.md#roadmap).
+Detalhes da divulgação (Etapa 2 do [roadmap](roadmap.md)).
 
 ## Divulgação
 
 ### Antes de divulgar
-- [ ] Deixar o repositório público
-- [ ] GIF de demonstração no README (comando rodando + relatório HTML)
+- [x] Deixar o repositório público
+- [x] GIF de demonstração no README (comando rodando + relatório HTML)
 - [ ] Publicar no PyPI (`pip install holofote`)
-- [ ] Criar de 5 a 8 issues "good first issue" bem descritas
-- [ ] Seção curta em inglês no README
+- [x] Criar de 5 a 8 issues "good first issue" bem descritas
+- [ ] README em inglês (issue #5)
 - [ ] Tópicos no GitHub: `dados-abertos`, `transparencia`, `licitacoes`, `pncp`, `mcp`, `brasil`
 
 ### Canais
