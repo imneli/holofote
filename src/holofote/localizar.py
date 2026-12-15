@@ -8,10 +8,12 @@ O IBGE resolve o nome; o PNCP diz quais órgãos publicaram contratações no mu
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass, field
 from datetime import date, timedelta
 
 from holofote.fontes import IBGE, PNCP
-from holofote.modelos import Municipio, OrgaoPublico
+from holofote.http import ErroFonte
+from holofote.modelos import Municipio, OrgaoPublico, Vizinhanca
 from holofote.util import normalizar
 
 UFS = {
@@ -21,6 +23,10 @@ UFS = {
 
 # Só uma parte dos órgãos publica toda semana: olhamos pelo menos este período para trás.
 JANELA_MINIMA_DIAS = 90
+
+# Quantas cidades vizinhas entram, por padrão, numa análise regional. Cada cidade custa
+# dezenas de consultas ao PNCP (que limita com HTTP 429), então o padrão é modesto.
+MAXIMO_VIZINHAS_PADRAO = 5
 
 
 class ErroMunicipio(ValueError):
@@ -70,9 +76,101 @@ async def orgaos_da_cidade(
 ) -> tuple[Municipio, list[OrgaoPublico]]:
     """Município e órgãos que publicaram contratações nele (municipais primeiro)."""
     municipio = await resolver_municipio(texto, ibge)
+    return municipio, await orgaos_do_municipio(municipio, data_inicial, data_final, pncp=pncp)
+
+
+async def orgaos_do_municipio(
+    municipio: Municipio, data_inicial: date, data_final: date, *, pncp: PNCP | None = None
+) -> list[OrgaoPublico]:
+    """Órgãos que publicaram contratações no município, olhando no mínimo 90 dias."""
     ini, fim = janela_de_busca(data_inicial, data_final)
-    orgaos = await (pncp or PNCP()).orgaos_do_municipio(municipio.codigo_ibge, ini, fim)
-    return municipio, orgaos
+    return await (pncp or PNCP()).orgaos_do_municipio(municipio.codigo_ibge, ini, fim)
+
+
+async def vizinhanca(
+    municipio: Municipio, nivel: str = "imediata", *, ibge: IBGE | None = None
+) -> Vizinhanca:
+    """As outras cidades da região geográfica imediata (ou intermediária) do IBGE.
+
+    A região imediata é a área de influência de uma cidade-polo (onde se vai trabalhar,
+    estudar, comprar e se tratar): em geral 5 a 15 cidades. A intermediária junta várias
+    imediatas e costuma ter dezenas. Vizinhas vêm das mais populosas para as menos; se a
+    estimativa de população do IBGE não responder, ficam em ordem alfabética, sem população.
+    """
+    ibge = ibge or IBGE()
+    regiao = await ibge.regiao_do_municipio(municipio.codigo_ibge, nivel)
+    membros = await ibge.municipios_da_regiao(regiao)
+    try:
+        populacao = await ibge.populacao([m.codigo_ibge for m in membros])
+    except ErroFonte:
+        populacao = {}
+    vizinhas = [
+        m.model_copy(update={"populacao": populacao.get(m.codigo_ibge)})
+        for m in membros
+        if m.codigo_ibge != municipio.codigo_ibge
+    ]
+    vizinhas.sort(key=lambda m: (-(m.populacao or 0), normalizar(m.nome)))
+    proprio = municipio.model_copy(update={"populacao": populacao.get(municipio.codigo_ibge)})
+    return Vizinhanca(municipio=proprio, regiao=regiao, vizinhas=vizinhas)
+
+
+async def cidades_vizinhas(
+    texto: str, nivel: str = "imediata", *, ibge: IBGE | None = None
+) -> Vizinhanca:
+    """Nome da cidade (com ou sem UF) -> ela e as outras cidades da sua região do IBGE."""
+    ibge = ibge or IBGE()
+    return await vizinhanca(await resolver_municipio(texto, ibge), nivel, ibge=ibge)
+
+
+@dataclass
+class EscolhaDeVizinhas:
+    """Quais cidades vizinhas entram na análise regional e por que as outras ficaram de fora."""
+
+    regioes: list[Vizinhanca]
+    incluidas: list[tuple[Municipio, list[OrgaoPublico]]] = field(default_factory=list)
+    sem_orgao_no_pncp: list[Municipio] = field(default_factory=list)
+    fora_do_limite: list[Municipio] = field(default_factory=list)
+
+
+async def escolher_vizinhas(
+    municipios: list[Municipio],
+    nivel: str,
+    maximo: int,
+    data_inicial: date,
+    data_final: date,
+    *,
+    so_prefeitura: bool = True,
+    ibge: IBGE | None = None,
+    pncp: PNCP | None = None,
+) -> EscolhaDeVizinhas:
+    """Junta as vizinhas de cada cidade e fica com as `maximo` mais populosas que publicaram
+    no PNCP no período (com prefeitura identificável, se `so_prefeitura`).
+
+    Cidades sem nada no PNCP são puladas e a próxima da fila entra no lugar. As que sobram
+    depois de atingido o limite não são consultadas: o limite existe para poupar o PNCP.
+    """
+    ibge, pncp = ibge or IBGE(), pncp or PNCP()
+    ja_listadas = {m.codigo_ibge for m in municipios}
+    regioes = [await vizinhanca(m, nivel, ibge=ibge) for m in municipios]
+    fila: dict[str, Municipio] = {}
+    for viz in regioes:
+        for v in viz.vizinhas:
+            if v.codigo_ibge not in ja_listadas:
+                fila.setdefault(v.codigo_ibge, v)
+    ordem = sorted(fila.values(), key=lambda m: (-(m.populacao or 0), normalizar(m.nome)))
+
+    escolha = EscolhaDeVizinhas(regioes=regioes)
+    for i, m in enumerate(ordem):
+        if len(escolha.incluidas) >= maximo:
+            escolha.fora_do_limite = ordem[i:]
+            break
+        orgaos = await orgaos_do_municipio(m, data_inicial, data_final, pncp=pncp)
+        tem = prefeitura(orgaos, m.nome) if so_prefeitura else any(o.municipal for o in orgaos)
+        if tem:
+            escolha.incluidas.append((m, orgaos))
+        else:
+            escolha.sem_orgao_no_pncp.append(m)
+    return escolha
 
 
 _NOMES_DE_PREFEITURA = (
