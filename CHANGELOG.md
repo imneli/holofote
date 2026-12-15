@@ -12,6 +12,12 @@ Todas as mudanças relevantes do Holofote. O formato segue o
 - Workflow `vitrine.yml`: atualiza sozinho, toda segunda-feira, a vitrine pública do projeto.
   Analisa as cidades de `site/cidades.json` uma de cada vez e publica só os números; o
   relatório com nomes fica no cache do Actions.
+- Investigação sobre comparar preço unitário do mesmo item entre órgãos
+  ([docs/investigacao-precos.md](docs/investigacao-precos.md)). Conclusão: com os dados atuais
+  do PNCP não é viável (código de catálogo quase nunca preenchido, descrições e unidades que
+  não se comparam), então a regra não foi criada.
+- Conector `ItensPNCP` (`fontes/pncp_itens.py`): itens de uma compra e o preço unitário
+  homologado de cada um, base para futuras regras de preço com referência externa (CMED, ANP).
 
 ## [0.4.1] - 2026-12-15
 
