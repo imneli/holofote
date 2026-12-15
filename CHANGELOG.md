@@ -12,6 +12,11 @@ Todas as mudanças relevantes do Holofote. O formato segue o
 - Workflow `vitrine.yml`: atualiza sozinho, toda segunda-feira, a vitrine pública do projeto.
   Analisa as cidades de `site/cidades.json` uma de cada vez e publica só os números; o
   relatório com nomes fica no cache do Actions.
+- Vitrine: gráfico de evolução semana a semana em cada página de cidade, com os pontos para
+  conferir e os graves no mesmo eixo, dica por semana e a tabela com os números logo abaixo.
+  SVG gerado em Python, sem JavaScript; mostra as últimas 26 semanas e, na primeira análise,
+  avisa que a evolução aparece a partir da segunda semana.
+- Página de entrada da vitrine: cada cartão ganha um minigráfico das últimas 12 semanas.
 
 ## [0.4.1] - 2026-12-15
 
