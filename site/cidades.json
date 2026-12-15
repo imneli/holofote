@@ -1,0 +1,14 @@
+[
+  {
+    "slug": "sao-paulo",
+    "titulo": "São Paulo (SP)",
+    "cidade": "São Paulo SP",
+    "cidade_inteira": true
+  },
+  {
+    "slug": "uberlandia",
+    "titulo": "Uberlândia (MG)",
+    "cidade": "Uberlândia MG",
+    "cidade_inteira": false
+  }
+]

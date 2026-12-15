@@ -6,6 +6,13 @@ Todas as mudanças relevantes do Holofote. O formato segue o
 
 ## [Não lançado]
 
+### Adicionado
+
+- Comando `holofote indice`: monta a página de entrada da vitrine, com um cartão por cidade.
+- Workflow `vitrine.yml`: atualiza sozinho, toda segunda-feira, a vitrine pública do projeto.
+  Analisa as cidades de `site/cidades.json` uma de cada vez e publica só os números; o
+  relatório com nomes fica no cache do Actions.
+
 ## [0.4.1] - 2026-12-15
 
 Melhorias sugeridas pela comunidade para quem roda vigias no GitHub Actions, onde o PNCP

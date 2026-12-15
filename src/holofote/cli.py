@@ -235,6 +235,18 @@ def _parser() -> argparse.ArgumentParser:
     )
     vit.add_argument("--html", metavar="ARQUIVO", required=True, help="onde salvar a página")
 
+    ind = sub.add_parser(
+        "indice",
+        help="página de entrada da vitrine: um cartão por cidade (lê PASTA/<slug>/historico.jsonl)",
+    )
+    ind.add_argument("pasta", metavar="PASTA", help="pasta do site")
+    ind.add_argument(
+        "--cidades",
+        metavar="ARQUIVO.json",
+        required=True,
+        help='lista [{"slug": "sao-paulo", "titulo": "São Paulo (SP)"}, ...]',
+    )
+
     demo = sub.add_parser(
         "demo", help="roda o radar numa prefeitura fictícia, sem internet (para experimentar)"
     )
@@ -349,6 +361,19 @@ def main() -> None:
             resumo = resumir(carregar_relatorio(args.analise))
             historico = registrar(Path(args.historico), resumo) if args.historico else [resumo]
             _salvar(args.html, gerar_vitrine(args.titulo, historico))
+
+        elif args.comando == "indice":
+            from holofote.vitrine import carregar_historico, gerar_indice
+
+            pasta = Path(args.pasta)
+            cartoes = []
+            for c in json.loads(Path(args.cidades).read_text(encoding="utf-8")):
+                if historico := carregar_historico(pasta / c["slug"] / "historico.jsonl"):
+                    cartoes.append((c["titulo"], f"{c['slug']}/", historico[-1]))
+                else:
+                    print(f"⚠️  sem histórico para {c['slug']}; fica fora", file=sys.stderr)
+            _salvar(str(pasta / "index.html"), gerar_indice(cartoes))
+            (pasta / ".nojekyll").touch()
 
         elif args.comando == "orgaos":
             ate = args.ate or date.today()

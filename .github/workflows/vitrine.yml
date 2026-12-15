@@ -1,0 +1,134 @@
+# Atualiza a vitrine pública (https://imneli.github.io/holofote/) toda semana.
+# Só números vão para o site; o relatório com nomes fica no cache do Actions. Ver site/README.md.
+name: Vitrine pública
+
+on:
+  schedule:
+    - cron: "41 15 * * 1" # segunda-feira, 12h41 em Brasília (depois dos vigias da manhã)
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["site/cidades.json", ".github/workflows/vitrine.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vitrine
+  cancel-in-progress: false
+
+jobs:
+  cidades:
+    runs-on: ubuntu-latest
+    outputs:
+      lista: ${{ steps.ler.outputs.lista }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: ler
+        run: echo "lista=$(jq -c . site/cidades.json)" >> "$GITHUB_OUTPUT"
+
+  analisa:
+    needs: cidades
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false # uma cidade com problema não derruba as outras
+      max-parallel: 1 # uma de cada vez: o PNCP limita com HTTP 429
+      matrix:
+        cidade: ${{ fromJSON(needs.cidades.outputs.lista) }}
+    env:
+      SLUG: ${{ matrix.cidade.slug }}
+      TITULO: ${{ matrix.cidade.titulo }}
+      CIDADE: ${{ matrix.cidade.cidade }}
+      INTEIRA: ${{ matrix.cidade.cidade_inteira }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Histórico publicado até agora
+        uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          path: pages
+
+      - uses: astral-sh/setup-uv@v7
+
+      # Consultas à Receita, base incremental de contratos e a análise da semana anterior.
+      - uses: actions/cache/restore@v4
+        with:
+          path: ~/.cache/holofote
+          key: vitrine-${{ matrix.cidade.slug }}-${{ github.run_id }}
+          restore-keys: vitrine-${{ matrix.cidade.slug }}-
+
+      - name: Analisa a cidade
+        run: |
+          anterior=~/.cache/holofote/vitrine/$SLUG.json
+          comparar=()
+          if [ -f "$anterior" ]; then comparar=(--novos-desde "$anterior"); fi
+          if [ "$INTEIRA" = "true" ]; then
+            analise=(rede --municipios "$CIDADE" --cidade-inteira)
+          else
+            analise=(radar --municipio "$CIDADE")
+          fi
+          uv run holofote "${analise[@]}" \
+            --de "$(date -d '-90 days' +%F)" --ate "$(date +%F)" \
+            "${comparar[@]}" --json > "$RUNNER_TEMP/analise.json"
+          mkdir -p "$(dirname "$anterior")"
+          cp "$RUNNER_TEMP/analise.json" "$anterior"
+
+      - name: Guarda o cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.cache/holofote
+          key: vitrine-${{ matrix.cidade.slug }}-${{ github.run_id }}
+
+      - name: Gera a página da cidade (só números)
+        run: |
+          mkdir -p "saida/$SLUG"
+          if [ -f "pages/$SLUG/historico.jsonl" ]; then
+            cp "pages/$SLUG/historico.jsonl" "saida/$SLUG/"
+          fi
+          uv run holofote vitrine "$RUNNER_TEMP/analise.json" --titulo "$TITULO" \
+            --historico "saida/$SLUG/historico.jsonl" --html "saida/$SLUG/index.html"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vitrine-${{ matrix.cidade.slug }}
+          path: saida/
+          retention-days: 7
+
+  publica:
+    needs: [cidades, analisa]
+    # publica mesmo se uma cidade falhar: as outras são atualizadas e a que falhou fica como estava
+    if: always() && needs.cidades.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: codigo
+
+      - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          path: pages
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: vitrine-*
+          merge-multiple: true
+          path: novas
+
+      - uses: astral-sh/setup-uv@v7
+
+      - name: Monta e publica o site
+        run: |
+          if [ -d novas ]; then cp -r novas/. pages/; fi
+          uv run --project codigo holofote indice pages --cidades codigo/site/cidades.json
+          cd pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Vitrine de $(date +%d/%m/%Y)" || { echo "Nada mudou."; exit 0; }
+          git push

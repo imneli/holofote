@@ -80,3 +80,32 @@ def test_cli_cria_pasta_da_saida(tmp_path):
     destino = tmp_path / "vitrine" / "index.html"
     _salvar(str(destino), "<html></html>")
     assert destino.read_text(encoding="utf-8") == "<html></html>"
+
+
+def test_cli_indice_monta_a_entrada_com_as_cidades_que_tem_historico(tmp_path, capsys, monkeypatch):
+    import json
+
+    from holofote.cli import main
+    from holofote.demo import relatorio_demo
+    from holofote.vitrine import registrar, resumir
+
+    registrar(tmp_path / "cidade-a" / "historico.jsonl", resumir(relatorio_demo()))
+    cidades = tmp_path / "cidades.json"
+    cidades.write_text(
+        json.dumps(
+            [
+                {"slug": "cidade-a", "titulo": "Cidade A (XX)"},
+                {"slug": "sem-dados", "titulo": "Sem Dados (YY)"},
+            ]
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(
+        "sys.argv", ["holofote", "indice", str(tmp_path), "--cidades", str(cidades)]
+    )
+    main()
+    pagina = (tmp_path / "index.html").read_text(encoding="utf-8")
+    assert "Cidade A (XX)" in pagina and 'href="cidade-a/"' in pagina
+    assert "Sem Dados" not in pagina
+    assert (tmp_path / ".nojekyll").exists()
+    assert "sem histórico para sem-dados" in capsys.readouterr().err
