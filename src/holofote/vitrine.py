@@ -107,7 +107,7 @@ def _kpis_html(kpis: list[tuple[str, str, bool]]) -> str:
 def _barras_por_regra(r: ResumoPublico) -> str:
     if not r.por_regra:
         return '<p class="expl">Nenhum indício nesta semana.</p>'
-    maior = max(r.por_regra.values())
+    maior = max(r.por_regra.values()) or 1  # contagens zeradas não quebram a página
     linhas = []
     for regra, qtd in r.por_regra.items():
         largura = max(2.0, 100 * qtd / maior)
