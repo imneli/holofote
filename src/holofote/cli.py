@@ -50,6 +50,11 @@ def imprimir(rel: Relatorio) -> None:
         print(f"   empresas punidas (CEIS/CNEP, CGU): lista de {rel.lista_sancoes:%d/%m/%Y}\n")
     else:
         print("   ⚠️  lista de empresas punidas (CEIS/CNEP) não consultada\n")
+    if rel.termos_nao_verificados:
+        print(
+            f"⚠️  Não foi possível consultar os termos aditivos de "
+            f"{len(rel.termos_nao_verificados)} contrato(s); rode de novo para completar.\n"
+        )
     if rel.cnpjs_nao_verificados:
         print(
             f"⚠️  Não foi possível consultar {len(rel.cnpjs_nao_verificados)} CNPJ(s); "
@@ -181,7 +186,10 @@ def _parser() -> argparse.ArgumentParser:
         help='analisa a prefeitura da cidade, sem precisar do CNPJ (ex.: "Uberlândia MG")',
     )
     r.add_argument(
-        "--regras", nargs="*", choices=sorted([*REGRAS, "empresa_punida"]), help="padrão: todas"
+        "--regras",
+        nargs="*",
+        choices=sorted([*REGRAS, "empresa_punida", "aditivo_acima_do_limite"]),
+        help="padrão: todas",
     )
     r.add_argument(
         "--ia",

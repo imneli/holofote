@@ -18,15 +18,18 @@ from holofote.modelos import (
     ResumoIA,
     RiscoFornecedor,
     Sancao,
+    TermoContrato,
 )
+from holofote.radar.aditivos import aditivo_acima_do_limite, candidatos_aditivos
 from holofote.radar.grafo import montar_grafo
 from holofote.radar.regras import REGRAS, candidatos_fracionamento
 from holofote.radar.sancoes import empresa_punida
 from holofote.util import so_digitos
 
 _ORDEM = {"alta": 0, "media": 1, "baixa": 2}
-REGRAS_COM_FONTE_PROPRIA = {"empresa_punida"}
-"""Regras que precisam de dados além de contratos + cadastro (aqui, o CEIS/CNEP da CGU)."""
+REGRAS_COM_FONTE_PROPRIA = {"empresa_punida", "aditivo_acima_do_limite"}
+"""Regras que precisam de dados além de contratos + cadastro (o CEIS/CNEP da CGU e os termos
+aditivos do PNCP)."""
 PESOS = {"alta": 5, "media": 3, "baixa": 1}
 # Indícios de naturezas diferentes se reforçam: cada regra distinta além da primeira soma isto.
 BONUS_REGRA_DISTINTA = 3
@@ -95,6 +98,9 @@ class Coleta:
     sancoes: dict[str, list[Sancao]] = field(default_factory=dict)
     lista_sancoes: date | None = None
     """Data da lista CEIS/CNEP consultada; None = não foi possível consultar."""
+    termos: dict[str, list[TermoContrato]] = field(default_factory=dict)
+    """Termos (aditivos, apostilamentos) dos contratos consultados, por id do contrato."""
+    termos_nao_verificados: list[str] = field(default_factory=list)
 
     @property
     def fornecedores_pj(self) -> list[str]:
@@ -115,6 +121,7 @@ async def coletar(
     sancoes: CadastroSancoes | None = None,
     limite_contratos: int = 2000,
     verificar_fracionamento: bool = True,
+    verificar_aditivos: bool = True,
     recarregar: bool = False,
     avisar: Callable[[str], None] = lambda _msg: None,
 ) -> Coleta:
@@ -148,7 +155,14 @@ async def coletar(
             lista = sancoes.data_lista
         except ErroFonte as e:
             avisar(f"⚠️  Lista de empresas punidas indisponível ({e}); seguindo sem ela.")
-    return Coleta(cnpj_orgao, contratos, empresas, falhas, punidas, lista)
+    termos: dict[str, list[TermoContrato]] = {}
+    sem_termos: list[str] = []
+    if verificar_aditivos and (candidatos := candidatos_aditivos(contratos)):
+        avisar(f"Conferindo os termos aditivos de {len(candidatos)} contratos...")
+        termos, sem_termos = await pncp.termos_dos_contratos(candidatos)
+        if sem_termos:
+            avisar(f"⚠️  Termos de {len(sem_termos)} contrato(s) indisponíveis; seguindo sem eles.")
+    return Coleta(cnpj_orgao, contratos, empresas, falhas, punidas, lista, termos, sem_termos)
 
 
 def montar_relatorio(
@@ -163,7 +177,9 @@ def montar_relatorio(
     alertas = aplicar_regras(coleta.contratos, coleta.empresas, regras)
     if not regras or "empresa_punida" in regras:
         alertas += empresa_punida(coleta.contratos, coleta.sancoes)
-        alertas.sort(key=lambda a: _ORDEM[a.severidade])
+    if not regras or "aditivo_acima_do_limite" in regras:
+        alertas += aditivo_acima_do_limite(coleta.contratos, coleta.termos)
+    alertas.sort(key=lambda a: _ORDEM[a.severidade])
     if alertas_extra:
         ordem = {"alta": 0, "media": 1, "baixa": 2}
         alertas = sorted([*alertas, *alertas_extra], key=lambda a: ordem[a.severidade])
@@ -183,6 +199,8 @@ def montar_relatorio(
         ia=ia,
         cnpjs_nao_verificados=coleta.falhas,
         lista_sancoes=coleta.lista_sancoes,
+        termos_verificados=len(coleta.termos),
+        termos_nao_verificados=coleta.termos_nao_verificados,
     )
 
 
@@ -213,6 +231,7 @@ async def analisar_orgao(
         sancoes=sancoes if sancoes is not None else CadastroSancoes(),
         limite_contratos=limite_contratos,
         verificar_fracionamento=not regras or "fracionamento" in regras,
+        verificar_aditivos=not regras or "aditivo_acima_do_limite" in regras,
         avisar=progresso or (lambda _msg: None),
     )
     alertas_ia: list[Alerta] = []

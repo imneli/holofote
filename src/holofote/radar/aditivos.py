@@ -1,0 +1,321 @@
+"""Regra `aditivo_acima_do_limite`: contrato que cresceu além do que a lei permite.
+
+A Lei 14.133/2021 (art. 125) limita os acréscimos feitos por termo aditivo a 25% do valor
+inicial atualizado do contrato, ou 50% quando o objeto é reforma de edifício ou de
+equipamento. Passar disso é um indício objetivo: o certo seria uma nova licitação.
+
+A armadilha é que o valor de um contrato também cresce, de forma legítima, por:
+
+- **prorrogação de vigência**: um serviço contínuo renovado por mais 12 meses dobra o valor
+  global, e isso não é acréscimo;
+- **reajuste, repactuação ou reequilíbrio**: correção de preços, que também não conta e,
+  ao contrário, atualiza a base de cálculo.
+
+Por isso a regra não compara valor global com valor inicial (o PNCP, aliás, não atualiza o
+valor global do contrato quando sai um termo). Ela lê os termos do contrato e só soma os
+**termos aditivos** que o órgão qualificou como acréscimo/supressão, com valor positivo, e que
+não falam também de prazo ou de preço. Termos mistos (ex.: "prorrogação e acréscimo") ficam
+de fora da soma, porque não dá para separar quanto é de cada coisa: preferimos deixar de
+apontar a acusar sem base. O alerta lista o que foi somado e o que foi ignorado.
+"""
+
+from __future__ import annotations
+
+import re
+from collections import defaultdict
+from datetime import date, timedelta
+
+from holofote.modelos import Alerta, Contrato, Severidade, TermoContrato
+from holofote.util import formatar_reais, normalizar
+
+REGRA = "aditivo_acima_do_limite"
+LIMITE_PADRAO = 25.0
+LIMITE_REFORMA = 50.0
+TOLERANCIA_PP = 0.5
+"""Pontos percentuais de folga acima do limite: arredondamento não vira alerta."""
+VALOR_MINIMO = 10_000.0
+"""Contratos menores que isso não têm os termos consultados (poupa requisições ao PNCP)."""
+MAXIMO_CONTRATOS = 300
+"""No máximo tantos contratos (os de maior valor) têm os termos consultados por análise."""
+REAJUSTE_MAXIMO = 0.3
+"""Reajuste acima de 30% do valor inicial num termo só é quase sempre erro de preenchimento
+(ex.: o valor global no lugar do valor do reajuste): não entra na base de cálculo."""
+
+_PRORROGACAO = re.compile(r"prorrog|renova|para o (ano|exercicio) de \d{4}|\bart(igo|\.)? ?107\b")
+"""O art. 107 da Lei 14.133/2021 é o da prorrogação de serviços e fornecimentos contínuos."""
+_CREDENCIAMENTO = re.compile(r"credenciament")
+_PRECO = re.compile(r"reajust|repactu|reequilibr|realinhament|revisao (de|dos) preco|inpc|ipca|igp")
+_ACRESCIMO = re.compile(
+    r"acresc|inclu|aument|quantitativ|\bmetas?\b|novos? (postos|itens|servicos)"
+)
+_RETIFICACAO = re.compile(r"retifica|erro material|corrig\w* (o )?valor|correcao (do|de) valor")
+_PERCENTUAL = re.compile(r"(\d{1,3}(?:,\d+)?)\s*%")
+_REFORMA = re.compile(r"\breforma(s|r|do|da|dos|das)?\b")
+_REFORMA_NAO = re.compile(r"reforma (agraria|tributaria|administrativa|previdenciaria)")
+PRAZO_DE_RENOVACAO = 300
+"""Termo que soma 300 dias ou mais de prazo é tratado como renovação, mesmo sem a marca de
+vigência: na prática (ex.: prefeituras pequenas), renovações anuais aparecem só como
+"acréscimo" de ~100% do valor. Prazos curtos são comuns em aditivos de acréscimo de verdade
+(o campo costuma trazer a vigência do próprio termo), então não contam."""
+ACRESCIMO_MARCADO_COMO_REAJUSTE = (
+    "termo aditivo de acréscimo, marcado também como reajuste, mas o texto só fala de acréscimo"
+)
+"""Há órgãos que marcam "reajuste" em todo aditivo. Quando o texto descreve só aumento de
+quantidade (e não fala de preço, índice ou repactuação), o valor entra na soma, mas o alerta
+cai um nível e diz por quê."""
+_ORDEM = [Severidade.BAIXA, Severidade.MEDIA, Severidade.ALTA]
+
+
+def candidatos_aditivos(contratos: list[Contrato]) -> set[str]:
+    """Contratos cujos termos vale consultar no PNCP.
+
+    O valor global que a consulta de contratos devolve não muda com os aditivos, então não
+    dá para filtrar por ele. Ficam de fora empenhos (não recebem termo aditivo na prática),
+    contratos pequenos e, acima de `MAXIMO_CONTRATOS`, os de menor valor.
+    """
+    possiveis = [
+        c
+        for c in contratos
+        if normalizar(c.tipo or "") != "empenho"
+        and (c.valor_inicial or c.valor_global) >= VALOR_MINIMO
+        and c.id.count("-") >= 2
+        and "/" in c.id
+    ]
+    possiveis.sort(key=lambda c: -(c.valor_inicial or c.valor_global))
+    return {c.id for c in possiveis[:MAXIMO_CONTRATOS]}
+
+
+def limite_do_objeto(objeto: str) -> tuple[float, str]:
+    """Limite de acréscimo (em %) para o objeto do contrato, e por quê.
+
+    Na dúvida, a regra fica com o limite maior: um objeto que fala em reforma recebe 50%.
+    """
+    texto = normalizar(objeto)
+    if _REFORMA.search(texto) and not _REFORMA_NAO.search(texto):
+        return LIMITE_REFORMA, "o objeto fala em reforma (edifício ou equipamento), limite de 50%"
+    return LIMITE_PADRAO, "limite geral de 25% para obras, serviços e compras"
+
+
+def _prorroga(t: TermoContrato, fim_contrato: date | None = None) -> bool:
+    """O termo estende o prazo do contrato? Pela marca de vigência, pelo prazo somado, pelo
+    texto ou por terminar bem depois do fim original do contrato."""
+    estende = bool(
+        t.vigencia_fim and fim_contrato and t.vigencia_fim > fim_contrato + timedelta(days=30)
+    )
+    return (
+        t.vigencia
+        or estende
+        or (t.prazo_aditado_dias or 0) >= PRAZO_DE_RENOVACAO
+        or bool(_PRORROGACAO.search(normalizar(t.objeto)))
+    )
+
+
+def _fala_de_preco(t: TermoContrato) -> bool:
+    return bool(_PRECO.search(normalizar(t.objeto)))
+
+
+def _mexe_no_preco(t: TermoContrato) -> bool:
+    return t.reajuste or _fala_de_preco(t)
+
+
+def _parece_valor_global(t: TermoContrato, inicial: float) -> bool:
+    """O órgão pôs o valor total do contrato no campo do valor acrescido?"""
+    v, g = t.valor_acrescido or 0.0, t.valor_global or 0.0
+    return g > 0 and abs(v - g) <= 0.01 * g and v >= 0.9 * inicial
+
+
+def _valor_retificado(t: TermoContrato, inicial: float) -> float | None:
+    """Novo valor do contrato, quando o termo corrige o valor informado na assinatura.
+
+    Ex. real: contrato de 5 anos publicado com o valor de um ano, corrigido depois por
+    apostilamento ("retificação de erro material para constar o valor quinquenal").
+    """
+    valor = max(t.valor_acrescido or 0.0, t.valor_global or 0.0)
+    if valor > inicial and _RETIFICACAO.search(normalizar(t.objeto)):
+        return valor
+    return None
+
+
+def percentual_declarado(t: TermoContrato) -> float | None:
+    """Percentual de acréscimo escrito no próprio termo ("acréscimo de 20%"), se houver."""
+    if m := _PERCENTUAL.search(t.objeto):
+        return float(m.group(1).replace(",", "."))
+    return None
+
+
+def classificar(
+    t: TermoContrato, inicial: float, fim_contrato: date | None = None
+) -> tuple[str, str]:
+    """('acrescimo' | 'reajuste' | 'retificacao' | 'ignorado', motivo) de um termo."""
+    valor = t.valor_acrescido or 0.0
+    aditivo = "aditivo" in normalizar(t.tipo)
+    if _valor_retificado(t, inicial):
+        return "retificacao", "corrige o valor do contrato, que passa a ser a base de cálculo"
+    if t.acrescimo_supressao and aditivo and valor > 0:
+        if _prorroga(t, fim_contrato):
+            return "ignorado", "acréscimo junto com prorrogação de prazo: não dá para separar"
+        if _fala_de_preco(t) or (t.reajuste and not _ACRESCIMO.search(normalizar(t.objeto))):
+            return "ignorado", "acréscimo junto com reajuste de preço: não dá para separar"
+        if _parece_valor_global(t, inicial):
+            return "ignorado", "o valor acrescido informado parece ser o valor total do contrato"
+        if t.reajuste:
+            return "acrescimo", ACRESCIMO_MARCADO_COMO_REAJUSTE
+        return "acrescimo", "termo aditivo de acréscimo"
+    if _mexe_no_preco(t) and not t.acrescimo_supressao and valor > 0:
+        if valor > REAJUSTE_MAXIMO * inicial or _parece_valor_global(t, inicial):
+            return "ignorado", "reajuste com valor fora do esperado"
+        return "reajuste", "reajuste de preço (atualiza a base de cálculo)"
+    if _prorroga(t, fim_contrato):
+        return "ignorado", "prorrogação de prazo (não conta para o limite)"
+    if t.acrescimo_supressao and valor < 0:
+        return "ignorado", "supressão (não compensa acréscimos)"
+    if t.acrescimo_supressao and valor > 0:
+        return "ignorado", f"acréscimo em {t.tipo or 'termo sem tipo'}, não em termo aditivo"
+    return "ignorado", "sem acréscimo de valor"
+
+
+def _termo(t: TermoContrato, motivo: str) -> dict:
+    return {
+        "sequencial": t.sequencial,
+        "numero": t.numero,
+        "tipo": t.tipo,
+        "data": t.data_assinatura.isoformat() if t.data_assinatura else None,
+        "valor_acrescido": t.valor_acrescido,
+        "objeto": t.objeto[:300],
+        "motivo": motivo,
+    }
+
+
+def _cai_um_nivel(sev: Severidade) -> Severidade:
+    return _ORDEM[max(0, _ORDEM.index(sev) - 1)]
+
+
+def aditivo_acima_do_limite(
+    contratos: list[Contrato], termos: dict[str, list[TermoContrato]]
+) -> list[Alerta]:
+    """Contratos cujos termos aditivos de acréscimo somam mais que o limite da Lei 14.133/2021
+    (art. 125): 25% do valor inicial atualizado, ou 50% em reforma de edifício ou equipamento.
+
+    Só entram na soma termos aditivos qualificados como acréscimo; prorrogações de prazo e
+    reajustes de preço ficam de fora (reajustes atualizam a base de cálculo). Em contrato
+    prorrogado, cada período de vigência é contado à parte (vale o pior). Acima do limite,
+    gravidade média; acima do dobro do limite, alta.
+    """
+    alertas = []
+    for c in contratos:
+        ts = sorted(
+            termos.get(c.id) or [], key=lambda t: (t.data_assinatura or date.max, t.sequencial)
+        )
+        assinado = inicial = c.valor_inicial or c.valor_global
+        if not ts or inicial <= 0:
+            continue
+        for t in ts:
+            inicial = max(inicial, _valor_retificado(t, inicial) or 0.0)
+        considerados, ignorados = [], []
+        reajustes = 0.0
+        periodo = 0
+        # período de vigência -> termos de acréscimo somados nele
+        acrescimos: dict[int, list[tuple[TermoContrato, str]]] = defaultdict(list)
+        for t in ts:
+            tipo, motivo = classificar(t, inicial, c.vigencia_fim)
+            if tipo == "acrescimo":
+                acrescimos[periodo].append((t, motivo))
+            elif tipo == "reajuste":
+                reajustes += t.valor_acrescido or 0.0
+            if _prorroga(t, c.vigencia_fim):
+                periodo += 1
+            if tipo == "ignorado" and not (
+                t.valor_acrescido or t.vigencia or t.reajuste or t.acrescimo_supressao
+            ):
+                continue  # apostilamento de dotação, troca de fiscal...: nada a mostrar
+            (ignorados if tipo == "ignorado" else considerados).append(_termo(t, motivo))
+        if not acrescimos:
+            continue
+        prorrogacoes = periodo
+        base = inicial + reajustes
+        pior = max(acrescimos, key=lambda p: sum(t.valor_acrescido or 0 for t, _ in acrescimos[p]))
+        somados = acrescimos[pior]
+        soma = sum(t.valor_acrescido or 0.0 for t, _ in somados)
+        percentual = 100 * soma / base
+        limite, motivo_limite = limite_do_objeto(c.objeto)
+        if percentual <= limite + TOLERANCIA_PP:
+            continue
+        declarados = [percentual_declarado(t) for t, _ in somados]
+        if all(p is not None for p in declarados) and sum(declarados) <= limite + TOLERANCIA_PP:
+            # Cada termo diz o próprio percentual e a soma cabe no limite: o órgão calculou
+            # sobre uma base que não aparece no PNCP. Sem base para apontar.
+            continue
+        sev = Severidade.ALTA if percentual > 2 * limite else Severidade.MEDIA
+        marcados_como_reajuste = sum(m == ACRESCIMO_MARCADO_COMO_REAJUSTE for _, m in somados)
+        if marcados_como_reajuste:
+            sev = _cai_um_nivel(sev)
+        credenciamento = bool(_CREDENCIAMENTO.search(normalizar(c.objeto)))
+        if credenciamento:
+            sev = _cai_um_nivel(sev)
+        pct = f"{percentual:.1f}%".replace(".", ",")
+        atualizacoes = [
+            f"valor corrigido por termo para {formatar_reais(inicial)}"
+            if inicial != assinado
+            else "",
+            f"{formatar_reais(reajustes)} de reajustes" if reajustes else "",
+        ]
+        atualizacoes = [a for a in atualizacoes if a]
+        descricao = (
+            f"O contrato com {c.fornecedor_nome} foi assinado por "
+            f"{formatar_reais(assinado)} e recebeu {len(somados)} termo(s) aditivo(s) de "
+            f"acréscimo que somam {formatar_reais(soma)}"
+            + (" no mesmo período de vigência" if prorrogacoes else "")
+            + f": {pct} do valor inicial atualizado ({formatar_reais(base)}"
+            + (f", já com {' e '.join(atualizacoes)}" if atualizacoes else "")
+            + f"). A Lei 14.133/2021 (art. 125) permite até {limite:.0f}%: {motivo_limite}. "
+            "Prorrogações de prazo e reajustes de preço não entram na conta"
+            + (f" ({len(ignorados)} termo(s) deixado(s) de fora)" if ignorados else "")
+            + "."
+        )
+        if prorrogacoes:
+            descricao += (
+                f" O contrato foi prorrogado {prorrogacoes} vez(es); acréscimos de períodos "
+                "diferentes não foram somados entre si."
+            )
+        if marcados_como_reajuste:
+            descricao += (
+                f" {marcados_como_reajuste} dos aditivos somados foi(ram) marcado(s) no PNCP "
+                "também como reajuste, embora o texto fale só de acréscimo; se parte do valor "
+                "for reajuste, a conta muda, por isso a gravidade foi reduzida."
+            )
+        if credenciamento:
+            descricao += (
+                " É um credenciamento, em que o valor do contrato costuma ser uma estimativa "
+                "da demanda; por isso a gravidade foi reduzida."
+            )
+        descricao += f" Confira os termos no PNCP: {c.url or c.id}."
+        alertas.append(
+            Alerta(
+                regra=REGRA,
+                severidade=sev,
+                titulo=f"Aditivos somam {percentual:.0f}% do contrato (limite de {limite:.0f}%)",
+                descricao=descricao,
+                contratos=[c.id],
+                fornecedores=[c.fornecedor_documento],
+                evidencias={
+                    "valor_assinatura": assinado,
+                    "valor_inicial": inicial,
+                    "reajustes": round(reajustes, 2),
+                    "valor_inicial_atualizado": round(base, 2),
+                    "acrescimos": round(soma, 2),
+                    "acrescimos_todos_os_periodos": round(
+                        sum(t.valor_acrescido or 0.0 for v in acrescimos.values() for t, _ in v),
+                        2,
+                    ),
+                    "percentual": round(percentual, 2),
+                    "limite_percentual": limite,
+                    "motivo_limite": motivo_limite,
+                    "prorrogacoes": prorrogacoes,
+                    "percentuais_declarados": declarados,
+                    "termos_considerados": considerados,
+                    "termos_ignorados": ignorados,
+                    "url": c.url,
+                },
+            )
+        )
+    return alertas
