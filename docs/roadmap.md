@@ -70,7 +70,8 @@ público. Diferente das outras regras, é irregularidade de fato, não só indí
 - [x] Comando `holofote orgaos "Cidade UF"` e ferramenta MCP `listar_orgaos_do_municipio`
 - [x] `--municipio` no `radar` e `--municipios` / `--cidade-inteira` no `rede`
 - [x] Mensagem clara quando há mais de uma cidade com o mesmo nome
-- [ ] Sugerir os municípios vizinhos automaticamente (malha do IBGE)
+- [x] Sugerir os municípios vizinhos automaticamente (região geográfica imediata do IBGE;
+      frente D da v0.5)
 
 **Pronto quando:** dá para analisar uma cidade sem procurar nenhum CNPJ.
 
@@ -100,7 +101,7 @@ antes de entrar na `main`.
 | A. Aditivos acima do limite | `feat/aditivos` | Regra `aditivo_acima_do_limite`: acréscimos que passam de 25% do valor original (50% em reforma), lidos dos termos aditivos do PNCP. Prorrogação de prazo e reajuste não contam. | Regra com testes, documentada e conferida em Uberlândia sem falso positivo de prorrogação |
 | B. Evolução na vitrine | `feat/vitrine-evolucao` | Gráfico semana a semana na página de cada cidade e um mini-gráfico nos cartões da entrada | Funciona com 1 semana ou com muitas, no claro e no escuro, sem nomes |
 | C. Preço entre cidades | `feat/preco-entre-cidades` | Investigação dos itens das compras no PNCP (preço unitário e código do catálogo) e, se der, regra que compara o preço do mesmo item entre órgãos | Relatório da investigação e, se viável, regra com testes |
-| D. Cidades vizinhas | `feat/vizinhos` | `holofote rede --municipios "Uberlândia MG" --vizinhos`: inclui as cidades da mesma região (IBGE), na CLI e no MCP | Uberlândia acha a sua região sozinha |
+| D. Cidades vizinhas ✅ | `feat/vizinhos` | `holofote rede --municipios "Uberlândia MG" --vizinhos`: inclui as cidades da mesma região (IBGE), na CLI e no MCP | Uberlândia acha a sua região sozinha |
 | E. Mais cidades na vitrine | `main` | Novas entradas em `site/cidades.json` | 👤 Escolher as cidades |
 
 ---

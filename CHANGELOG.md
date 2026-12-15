@@ -8,6 +8,13 @@ Todas as mudanças relevantes do Holofote. O formato segue o
 
 ### Adicionado
 
+- **Cidades vizinhas automáticas.** `holofote rede --municipios "Uberlândia MG" --vizinhos`
+  inclui as prefeituras da mesma região geográfica imediata do IBGE (ou, com
+  `--vizinhos intermediaria`, da intermediária), das mais populosas para as menos, até
+  `--max-vizinhos N` (padrão 5). Vizinhas sem prefeitura no PNCP no período são puladas, e
+  o Holofote avisa quais cidades entraram e quais ficaram de fora. O comando
+  `holofote vizinhos "Cidade UF"` só lista a região. No MCP: `listar_cidades_vizinhas` e
+  `analisar_cidade_e_vizinhas`.
 - Comando `holofote indice`: monta a página de entrada da vitrine, com um cartão por cidade.
 - Workflow `vitrine.yml`: atualiza sozinho, toda segunda-feira, a vitrine pública do projeto.
   Analisa as cidades de `site/cidades.json` uma de cada vez e publica só os números; o
