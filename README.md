@@ -190,6 +190,7 @@ Aí é só perguntar: *"Analise os contratos da prefeitura de Exemplo no último
 | `fracionamento` | Dispensas fatiadas para ficar abaixo do limite legal (Lei 14.133, art. 75) |
 | `mei_acima_do_limite` | MEI recebendo mais que o faturamento anual permitido |
 | `empresa_punida` | Contrato com empresa que cumpria punição que impede contratar com o governo (CEIS/CNEP, da CGU), considerando o alcance da punição |
+| `aditivo_acima_do_limite` | Contrato que cresceu por termos aditivos além do limite legal de 25% (50% em reformas), sem contar prorrogações e reajustes (Lei 14.133, art. 125) |
 | `situacao_irregular` | Contrato assinado com CNPJ já baixado ou inapto |
 | `empresa_recente` | Empresa aberta pouco antes de ser contratada |
 | `capital_incompativel` | Contratos muito maiores que o capital social |

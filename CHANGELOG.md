@@ -8,6 +8,15 @@ Todas as mudanças relevantes do Holofote. O formato segue o
 
 ### Adicionado
 
+- Regra `aditivo_acima_do_limite`: contratos cujos termos aditivos de acréscimo passam de
+  25% do valor inicial atualizado (50% em reforma de edifício ou equipamento), como limita a
+  Lei 14.133/2021 (art. 125). Lê os termos de cada contrato na API de integração do PNCP e
+  deixa de fora prorrogações, renovações e reajustes, que também aumentam o valor de forma
+  legítima. Só consulta contratos que não são empenho, de pelo menos R$ 10 mil (até 300 por
+  análise). O relatório avisa quando os termos de algum contrato não puderam ser consultados.
+- Contratos guardam o valor inicial e o tipo do instrumento (contrato, empenho...). A base
+  local de contratos muda de versão e é baixada de novo na primeira análise.
+
 - Comando `holofote indice`: monta a página de entrada da vitrine, com um cartão por cidade.
 - Workflow `vitrine.yml`: atualiza sozinho, toda segunda-feira, a vitrine pública do projeto.
   Analisa as cidades de `site/cidades.json` uma de cada vez e publica só os números; o
