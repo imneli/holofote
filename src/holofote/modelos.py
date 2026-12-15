@@ -109,6 +109,27 @@ class Municipio(BaseModel):
     nome: str
     uf: str
     regiao: str | None = None
+    populacao: int | None = Field(
+        default=None, description="População estimada pelo IBGE (só quando consultada)"
+    )
+
+
+class RegiaoGeografica(BaseModel):
+    """Região geográfica do IBGE (divisão de 2017) que agrupa cidades vizinhas."""
+
+    codigo: str
+    nome: str
+    nivel: str = Field(description="imediata ou intermediaria")
+
+
+class Vizinhanca(BaseModel):
+    """Uma cidade e as outras cidades da mesma região geográfica do IBGE."""
+
+    municipio: Municipio
+    regiao: RegiaoGeografica
+    vizinhas: list[Municipio] = Field(
+        description="Outras cidades da região, das mais populosas para as menos"
+    )
 
 
 class OrgaoPublico(BaseModel):
