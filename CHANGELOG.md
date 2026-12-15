@@ -6,6 +6,30 @@ Todas as mudanças relevantes do Holofote. O formato segue o
 
 ## [Não lançado]
 
+## [0.4.1] - 2026-12-15
+
+Melhorias sugeridas pela comunidade para quem roda vigias no GitHub Actions, onde o PNCP
+costuma responder HTTP 429.
+
+### Adicionado
+
+- **Base local de contratos por órgão, atualizada de forma incremental.** A primeira análise
+  baixa tudo; as seguintes pedem ao PNCP só o que foi publicado depois da última carga e o
+  que foi atualizado depois da maior `dataAtualizacaoGlobal` já vista (retificações de
+  contratos antigos). A cada 30 dias a base é refeita do zero, para pegar exclusões.
+- O modelo do vigia espera de 0 a 10 minutos ao acaso nas rodadas agendadas, para vários
+  vigias da mesma segunda-feira não baterem no PNCP ao mesmo tempo.
+
+### Mudado
+
+- O espaçamento após um 429 agora tem *jitter* também quando o PNCP manda `Retry-After`
+  (nunca espera menos do que o pedido).
+- O tamanho máximo de página de cada endpoint do PNCP virou uma constante
+  (`TAMANHO_MAXIMO_PAGINA`): pedir mais que o permitido dava HTTP 400.
+- O cliente confere se cada contrato devolvido é mesmo do órgão e do período pedidos (e, na
+  busca por cidade, do código IBGE e do período) e descarta, com aviso no log, o que não
+  bate. Alguns filtros do PNCP são ignorados em silêncio.
+
 ## [0.4.0] - 2026-12-14
 
 ### Adicionado

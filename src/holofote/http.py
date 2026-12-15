@@ -111,7 +111,9 @@ class ClienteHTTP:
                     espera = _retry_after(resp)
                     if espera is None:
                         espera = min(self._espera_base * 4 * 2**limitadas, 60.0)
-                        espera *= 1 + random.random() / 5  # espalha as retomadas
+                    # Jitter mesmo com Retry-After: vários vigias barrados juntos (mesma
+                    # segunda-feira, mesmo IP de runner) não voltam todos no mesmo segundo.
+                    espera *= 1 + random.random() / 4
                     limitadas += 1
                     self._pausa_ate = max(self._pausa_ate, time.monotonic() + espera)
                     await asyncio.sleep(espera)

@@ -7,8 +7,9 @@ Não exige chave. Desde a Lei 14.133/2021, órgãos de todas as esferas publicam
 from __future__ import annotations
 
 import asyncio
+import logging
 from collections.abc import AsyncIterator
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any
 
 from holofote.http import ClienteHTTP
@@ -19,12 +20,37 @@ BASE_URL = "https://pncp.gov.br/api/consulta"
 # Consultas com intervalos longos costumam estourar o timeout do PNCP.
 JANELA_MAXIMA_DIAS = 31
 
+TAMANHO_MAXIMO_PAGINA = {
+    "/v1/contratos": 500,
+    "/v1/contratos/atualizacao": 500,
+    "/v1/contratacoes/publicacao": 50,
+}
+"""Cada endpoint tem o seu limite; acima dele o PNCP responde 400 ("Tamanho de página
+inválido"). Conferido na API em 12/2026."""
+
+log = logging.getLogger("holofote.pncp")
+
+
+def limite_pagina(endpoint: str, pedido: int | None = None) -> int:
+    """O tamanho pedido, sem passar do limite do endpoint (o máximo, se nada for pedido)."""
+    maximo = TAMANHO_MAXIMO_PAGINA[endpoint]
+    return maximo if pedido is None else max(1, min(pedido, maximo))
+
 
 def _data(valor: str | None) -> date | None:
     if not valor:
         return None
     try:
         return date.fromisoformat(valor[:10])
+    except ValueError:
+        return None
+
+
+def _momento(valor: str | None) -> datetime | None:
+    if not valor:
+        return None
+    try:
+        return datetime.fromisoformat(valor[:19])
     except ValueError:
         return None
 
@@ -55,6 +81,8 @@ def contrato_de_pncp(bruto: dict[str, Any]) -> Contrato:
         categoria=(bruto.get("categoriaProcesso") or {}).get("nome"),
         valor_global=float(valor),
         data_assinatura=_data(bruto.get("dataAssinatura")),
+        data_publicacao=_data(bruto.get("dataPublicacaoPncp")),
+        atualizado_em=_momento(bruto.get("dataAtualizacaoGlobal") or bruto.get("dataAtualizacao")),
         compra_id=bruto.get("numeroControlePncpCompra"),
         url=url,
     )
@@ -90,7 +118,40 @@ def _partes_compra(compra_id: str) -> tuple[str, int, int] | None:
 
 # Modalidades de contratação do PNCP. A busca por município exige uma por consulta.
 MODALIDADES = range(1, 14)
-TAMANHO_PAGINA_CONTRATACOES = 50  # o endpoint recusa páginas maiores
+
+
+def conferir(
+    contratos: list[Contrato],
+    ini: date,
+    fim: date,
+    *,
+    cnpj_orgao: str | None,
+    pela_atualizacao: bool,
+) -> list[Contrato]:
+    """Descarta (com log) o que a API devolveu fora do órgão ou do período pedidos.
+
+    Alguns filtros do PNCP são ignorados em silêncio; se um dia isso acontecer aqui, os dados
+    de outro órgão ou de outro período não entram na análise.
+    """
+    cnpj = so_digitos(cnpj_orgao) if cnpj_orgao else None
+    certos, fora = [], 0
+    for c in contratos:
+        quando = c.atualizado_em.date() if pela_atualizacao and c.atualizado_em else None
+        if not pela_atualizacao:
+            quando = c.data_publicacao
+        if (cnpj and c.orgao_cnpj != cnpj) or (quando and not ini <= quando <= fim):
+            fora += 1
+            continue
+        certos.append(c)
+    if fora:
+        log.warning(
+            "PNCP devolveu %d contrato(s) fora do filtro (órgão %s, %s a %s); descartados",
+            fora,
+            cnpj or "qualquer",
+            ini,
+            fim,
+        )
+    return certos
 
 
 class PNCP:
@@ -104,22 +165,32 @@ class PNCP:
         *,
         cnpj_orgao: str | None = None,
         pagina: int = 1,
-        tamanho_pagina: int = 500,
+        tamanho_pagina: int | None = None,
+        pela_atualizacao: bool = False,
     ) -> tuple[list[Contrato], int]:
-        """Uma página de contratos publicados no período. Retorna (contratos, total_paginas)."""
+        """Uma página de contratos publicados no período (ou, com `pela_atualizacao`,
+        atualizados no período: inclui retificações de contratos antigos).
+        Retorna (contratos, total_paginas)."""
+        endpoint = "/v1/contratos/atualizacao" if pela_atualizacao else "/v1/contratos"
         dados = await self.http.get_json(
-            "/v1/contratos",
+            endpoint,
             {
                 "dataInicial": data_inicial.strftime("%Y%m%d"),
                 "dataFinal": data_final.strftime("%Y%m%d"),
                 "cnpjOrgao": so_digitos(cnpj_orgao) if cnpj_orgao else None,
                 "pagina": pagina,
-                "tamanhoPagina": tamanho_pagina,
+                "tamanhoPagina": limite_pagina(endpoint, tamanho_pagina),
             },
         )
         if not dados:
             return [], 0
-        contratos = [contrato_de_pncp(c) for c in dados.get("data") or []]
+        contratos = conferir(
+            [contrato_de_pncp(c) for c in dados.get("data") or []],
+            data_inicial,
+            data_final,
+            cnpj_orgao=cnpj_orgao,
+            pela_atualizacao=pela_atualizacao,
+        )
         return contratos, int(dados.get("totalPaginas") or 0)
 
     async def modalidade_da_compra(self, compra_id: str) -> tuple[int, str] | None:
@@ -161,6 +232,7 @@ class PNCP:
         *,
         cnpj_orgao: str | None = None,
         limite: int | None = None,
+        pela_atualizacao: bool = False,
     ) -> AsyncIterator[Contrato]:
         """Itera por todos os contratos do período, cuidando de janelas e paginação."""
         vistos = 0
@@ -168,7 +240,11 @@ class PNCP:
             pagina, total = 1, 1
             while pagina <= total:
                 contratos, total = await self.pagina_contratos(
-                    ini, fim, cnpj_orgao=cnpj_orgao, pagina=pagina
+                    ini,
+                    fim,
+                    cnpj_orgao=cnpj_orgao,
+                    pagina=pagina,
+                    pela_atualizacao=pela_atualizacao,
                 )
                 for c in contratos:
                     yield c
@@ -193,7 +269,7 @@ class PNCP:
                 "codigoModalidadeContratacao": modalidade,
                 "codigoMunicipioIbge": codigo_ibge,
                 "pagina": pagina,
-                "tamanhoPagina": TAMANHO_PAGINA_CONTRATACOES,
+                "tamanhoPagina": limite_pagina("/v1/contratacoes/publicacao"),
             },
         )
         if not dados:
@@ -226,12 +302,19 @@ class PNCP:
             )
         )
         orgaos: dict[str, OrgaoPublico] = {}
+        fora = 0
         for registro in (r for lote in lotes for r in lote):
             org = registro.get("orgaoEntidade") or {}
             unidade = registro.get("unidadeOrgao") or {}
             cnpj = so_digitos(org.get("cnpj") or "")
-            if not cnpj or str(unidade.get("codigoIbge") or "") != str(codigo_ibge):
-                continue  # se a API ignorar o filtro um dia, não misturamos cidades
+            publicada = _data(registro.get("dataPublicacaoPncp"))
+            if (
+                not cnpj
+                or str(unidade.get("codigoIbge") or "") != str(codigo_ibge)
+                or (publicada and not data_inicial <= publicada <= data_final)
+            ):
+                fora += 1  # se a API ignorar um filtro um dia, não misturamos cidades
+                continue
             if cnpj not in orgaos:
                 orgaos[cnpj] = OrgaoPublico(
                     cnpj=cnpj,
@@ -242,4 +325,10 @@ class PNCP:
                     codigo_ibge=str(unidade.get("codigoIbge") or ""),
                 )
             orgaos[cnpj].contratacoes += 1
+        if fora:
+            log.warning(
+                "PNCP devolveu %d contratação(ões) fora do município %s ou do período; descartadas",
+                fora,
+                codigo_ibge,
+            )
         return sorted(orgaos.values(), key=lambda o: (not o.municipal, -o.contratacoes, o.nome))

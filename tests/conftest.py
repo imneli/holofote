@@ -46,3 +46,9 @@ def empresa():
         return Empresa(**(base | kw))
 
     return fabricar
+
+
+@pytest.fixture(autouse=True)
+def _cache_isolado(tmp_path, monkeypatch):
+    """Nenhum teste lê ou escreve no cache real do usuário."""
+    monkeypatch.setenv("HOLOFOTE_CACHE", str(tmp_path / "cache"))

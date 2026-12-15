@@ -39,12 +39,19 @@ jobs:
 
       - uses: astral-sh/setup-uv@v7
 
-      # Guarda as consultas à Receita entre uma semana e outra: as próximas rodadas ficam rápidas.
+      # Guarda entre uma semana e outra as consultas à Receita e a base de contratos de cada
+      # órgão: as próximas rodadas só pedem ao PNCP o que mudou e ficam bem mais rápidas.
       - uses: actions/cache/restore@v4
         with:
           path: ~/.cache/holofote
           key: holofote-${{ github.run_id }}
           restore-keys: holofote-
+
+      # Vários vigias agendados para a mesma segunda-feira, saindo dos mesmos IPs do GitHub,
+      # levam HTTP 429 do PNCP juntos. Esperar alguns minutos ao acaso espalha as rodadas.
+      - name: Espera um pouco (só nas rodadas agendadas)
+        if: github.event_name == 'schedule'
+        run: sleep $((RANDOM % 600))
 
       - name: Roda o radar e compara com a semana anterior
         run: |

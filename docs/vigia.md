@@ -35,7 +35,8 @@ Clique em **Commit changes**.
 
 **4. Espere a primeira análise**
 - Ela começa sozinha assim que você salva o arquivo (acompanhe em **Actions**). Para rodar de novo quando quiser: **Actions → Vigia do Holofote → Run workflow**.
-- A primeira análise leva alguns minutos, porque consulta o cadastro de cada empresa na Receita. As próximas aproveitam o cache e são bem mais rápidas.
+- A primeira análise leva alguns minutos, porque baixa todos os contratos e consulta o cadastro de cada empresa na Receita. As próximas aproveitam o cache: pedem ao PNCP só o que mudou desde a semana anterior e são bem mais rápidas.
+- Nas rodadas agendadas, o vigia espera alguns minutos ao acaso antes de começar. Assim vários vigias da mesma segunda-feira não chegam ao PNCP ao mesmo tempo.
 - No fim aparece uma issue **"Primeira análise de …"** com todos os indícios encontrados até agora.
 
 Pronto. A partir daí ele roda sozinho toda segunda-feira e só abre issue quando aparece algo novo. Para receber por e-mail, deixe o repositório como **Watch → All Activity** (o GitHub já faz isso por padrão para o dono).

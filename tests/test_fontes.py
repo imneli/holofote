@@ -164,7 +164,8 @@ async def test_http_respeita_retry_after(monkeypatch):
         httpx.Response(200, json=[]),
     ]
     assert await ClienteHTTP("https://x.test").get_json("/a") == []
-    assert esperas == [7.0]
+    # nunca menos que o pedido; um pouco mais (jitter) para vários vigias não voltarem juntos
+    assert len(esperas) == 1 and 7.0 <= esperas[0] <= 7.0 * 1.25
 
 
 @respx.mock
@@ -214,3 +215,48 @@ async def test_cache_em_disco_sobrevive_entre_execucoes(tmp_path):
     # um cliente novo (nova execução) lê do disco sem chamar a API
     assert await ClienteHTTP("https://x.test", cache_disco=tmp_path).get_json("/a") == {"ok": 1}
     assert rota.call_count == 1
+
+
+# --- validação no cliente e limites por endpoint (feedback do 429/filtros) ---
+
+
+def test_limite_de_pagina_por_endpoint():
+    from holofote.fontes.pncp import TAMANHO_MAXIMO_PAGINA, limite_pagina
+
+    assert limite_pagina("/v1/contratos") == TAMANHO_MAXIMO_PAGINA["/v1/contratos"] == 500
+    assert limite_pagina("/v1/contratacoes/publicacao", 500) == 50  # pedido acima do máximo
+    assert limite_pagina("/v1/contratos", 20) == 20
+
+
+def test_conferir_descarta_outro_orgao_e_fora_do_periodo(caplog):
+    from holofote.fontes.pncp import conferir
+
+    item = PNCP_ITEM | {"dataPublicacaoPncp": "2024-10-15T10:00:00"}
+    certo = contrato_de_pncp(item)
+    outro_orgao = contrato_de_pncp(
+        item | {"orgaoEntidade": item["orgaoEntidade"] | {"cnpj": "11222333000181"}}
+    )
+    fora = contrato_de_pncp(item | {"dataPublicacaoPncp": "2023-01-10T10:00:00"})
+    ini, fim = date(2024, 10, 1), date(2024, 10, 31)
+    with caplog.at_level("WARNING", logger="holofote.pncp"):
+        r = conferir(
+            [certo, outro_orgao, fora],
+            ini,
+            fim,
+            cnpj_orgao=certo.orgao_cnpj,
+            pela_atualizacao=False,
+        )
+    assert r == [certo]
+    assert "2 contrato(s) fora do filtro" in caplog.text
+
+
+@respx.mock
+async def test_pela_atualizacao_usa_o_endpoint_de_atualizacao():
+    rota = respx.get("https://pncp.gov.br/api/consulta/v1/contratos/atualizacao").respond(
+        200, json={"data": [], "totalPaginas": 1}
+    )
+    _, total = await PNCP().pagina_contratos(
+        date(2024, 10, 1), date(2024, 10, 31), pela_atualizacao=True
+    )
+    assert total == 1 and rota.called
+    assert rota.calls[0].request.url.params["tamanhoPagina"] == "500"

@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from datetime import date
 
 from holofote.fontes import PNCP, CadastroSancoes, ConsultaCNPJ
+from holofote.fontes.base_contratos import contratos_do_orgao
 from holofote.http import ErroFonte
 from holofote.modelos import (
     Alerta,
@@ -114,18 +115,21 @@ async def coletar(
     sancoes: CadastroSancoes | None = None,
     limite_contratos: int = 2000,
     verificar_fracionamento: bool = True,
+    recarregar: bool = False,
     avisar: Callable[[str], None] = lambda _msg: None,
 ) -> Coleta:
     """Baixa contratos e cadastro dos fornecedores e enriquece o que for necessário."""
     cnpj_orgao = so_digitos(cnpj_orgao)
     avisar("Baixando contratos do PNCP...")
-    contratos: list[Contrato] = []
-    async for c in pncp.contratos(
-        data_inicial, data_final, cnpj_orgao=cnpj_orgao, limite=limite_contratos
-    ):
-        contratos.append(c)
-        if len(contratos) % 500 == 0:
-            avisar(f"  {len(contratos)} contratos...")
+    contratos = await contratos_do_orgao(
+        pncp,
+        cnpj_orgao,
+        data_inicial,
+        data_final,
+        limite=limite_contratos,
+        recarregar=recarregar,
+        avisar=avisar,
+    )
     fornecedores_pj = {c.fornecedor_documento for c in contratos if c.fornecedor_e_empresa}
     avisar(
         f"{len(contratos)} contratos. Consultando o cadastro de "

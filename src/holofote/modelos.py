@@ -6,7 +6,7 @@ convertem tudo para estes modelos, que são o que o servidor MCP e o radar usam.
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime
 from enum import StrEnum
 
 from pydantic import BaseModel, Field
@@ -34,6 +34,10 @@ class Contrato(BaseModel):
     categoria: str | None = None
     valor_global: float = 0.0
     data_assinatura: date | None = None
+    data_publicacao: date | None = Field(default=None, description="Publicação no PNCP")
+    atualizado_em: datetime | None = Field(
+        default=None, description="Última atualização no PNCP (dataAtualizacaoGlobal)"
+    )
     compra_id: str | None = Field(
         default=None, description="Licitação/dispensa de origem (numeroControlePncpCompra)"
     )
