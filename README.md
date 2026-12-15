@@ -118,6 +118,18 @@ uv run holofote rede --municipios "Uberlândia MG" "Araguari MG" "Monte Carmelo 
 
 Com `--cidade-inteira`, entram todos os órgãos municipais de cada cidade, não só a prefeitura. Também dá para passar CNPJs direto: `holofote rede <CNPJ_1> <CNPJ_2> ...`.
 
+Sem saber quais são as cidades vizinhas, use `--vizinhos`: entram as cidades da mesma **região geográfica imediata** do IBGE (a área de influência da cidade, onde se vai trabalhar, estudar, comprar e se tratar; em geral 5 a 15 cidades), das mais populosas para as menos:
+
+```bash
+uv run holofote rede --municipios "Uberlândia MG" --vizinhos --max-vizinhos 3 --de 2024-01-01 --ate 2024-03-31 --html regiao.html
+```
+
+Cada cidade a mais custa dezenas de consultas ao PNCP, então entram no máximo 5 vizinhas (mude com `--max-vizinhos N`; a análise aceita até 15 órgãos). Vizinhas sem prefeitura no PNCP no período são puladas e a próxima entra no lugar; o Holofote diz quais cidades entraram e quais ficaram de fora e por quê. Para uma região maior, use `--vizinhos intermediaria` (dezenas de cidades). Para só ver a região, sem consultar o PNCP:
+
+```bash
+uv run holofote vizinhos "Uberlândia MG"
+```
+
 Rodar de novo é rápido, porque as consultas ficam em cache em `~/.cache/holofote`.
 
 ## Vigie sua cidade toda semana
@@ -174,10 +186,12 @@ Aí é só perguntar: *"Analise os contratos da prefeitura de Exemplo no último
 |---|---|
 | `analisar_orgao_publico` | Roda o radar completo e devolve alertas + ranking |
 | `analisar_rede_de_orgaos` | Cruza 2 a 15 órgãos atrás de grupos de empresas ligadas |
+| `analisar_cidade_e_vizinhas` | O mesmo, a partir do nome da cidade: a prefeitura dela e as das vizinhas |
 | `buscar_contratos` | Lista contratos do PNCP por período e órgão |
 | `consultar_empresa` | Cadastro de um CNPJ: abertura, capital, situação, sócios |
 | `consultar_sancoes` | Punições de um CNPJ/CPF no CEIS e no CNEP (CGU) |
 | `listar_orgaos_do_municipio` | Nome da cidade → prefeitura e demais órgãos, com CNPJ |
+| `listar_cidades_vizinhas` | Nome da cidade → cidades da mesma região do IBGE, com população |
 | `buscar_municipio` | Nome do município → código IBGE |
 
 ## Regras do radar

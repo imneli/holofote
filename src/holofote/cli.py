@@ -7,6 +7,8 @@ holofote rede CNPJ_1 CNPJ_2 CNPJ_3 --de 2024-01-01 --ate 2024-06-30 --html regia
 holofote orgaos "Uberlândia MG"
 holofote radar --municipio "Uberlândia MG" --de 2024-01-01 --ate 2024-06-30
 holofote rede --municipios "Uberlândia MG" "Araguari MG" --de 2024-01-01 --ate 2024-06-30
+holofote rede --municipios "Uberlândia MG" --vizinhos --de 2024-01-01 --ate 2024-06-30
+holofote vizinhos "Uberlândia MG"
 """
 
 from __future__ import annotations
@@ -20,15 +22,20 @@ from datetime import date, timedelta
 from pathlib import Path
 
 from holofote import __version__
+from holofote.fontes import IBGE, PNCP
+from holofote.fontes.ibge import NIVEIS_REGIAO
 from holofote.http import ErroFonte
 from holofote.localizar import (
+    MAXIMO_VIZINHAS_PADRAO,
     ErroMunicipio,
+    cidades_vizinhas,
+    escolher_vizinhas,
     fatia_da_prefeitura,
     maiores_orgaos_municipais,
     orgaos_da_cidade,
     prefeitura,
 )
-from holofote.modelos import Relatorio, RelatorioRegional
+from holofote.modelos import Municipio, OrgaoPublico, Relatorio, RelatorioRegional, Vizinhanca
 from holofote.radar import REGRAS, analisar_orgao
 from holofote.radar.novidades import carregar_relatorio, marcar_novos
 from holofote.radar.regional import MAXIMO_ORGAOS, analisar_regiao
@@ -209,6 +216,24 @@ def _parser() -> argparse.ArgumentParser:
         help="com --municipios: inclui todos os órgãos municipais (câmara, autarquias...), "
         "não só a prefeitura",
     )
+    rede.add_argument(
+        "--vizinhos",
+        nargs="?",
+        const="imediata",
+        choices=list(NIVEIS_REGIAO),
+        metavar="NIVEL",
+        help="com --municipios: inclui as cidades da mesma região geográfica do IBGE, das "
+        "mais populosas para as menos. NIVEL: imediata (padrão, a área de influência da "
+        "cidade, em geral 5 a 15 cidades) ou intermediaria (dezenas de cidades)",
+    )
+    rede.add_argument(
+        "--max-vizinhos",
+        type=int,
+        default=MAXIMO_VIZINHAS_PADRAO,
+        metavar="N",
+        help=f"com --vizinhos: no máximo N cidades vizinhas (padrão: {MAXIMO_VIZINHAS_PADRAO}). "
+        "Cada cidade a mais são dezenas de consultas ao PNCP",
+    )
     _datas(rede)
     _saidas(rede)
 
@@ -221,6 +246,19 @@ def _parser() -> argparse.ArgumentParser:
     )
     _datas(orgaos, obrigatorias=False)
     orgaos.add_argument("--json", action="store_true", help="saída em JSON")
+
+    viz = sub.add_parser(
+        "vizinhos",
+        help='lista as cidades da mesma região do IBGE (ex.: "Uberlândia MG"), para o rede',
+    )
+    viz.add_argument("cidade")
+    viz.add_argument(
+        "--nivel",
+        choices=list(NIVEIS_REGIAO),
+        default="imediata",
+        help="imediata (padrão: a área de influência da cidade) ou intermediaria (maior)",
+    )
+    viz.add_argument("--json", action="store_true", help="saída em JSON")
 
     vit = sub.add_parser(
         "vitrine",
@@ -279,13 +317,111 @@ def imprimir_orgaos(municipio, orgaos, todos: bool) -> None:
         print(f"\n⭐ Prefeitura. Para analisar: holofote radar {principal.cnpj} --de ... --ate ...")
 
 
+def _habitantes(m: Municipio) -> str:
+    return f"{m.populacao:,} hab.".replace(",", ".") if m.populacao else "população n/d"
+
+
+def _nomes(cidades: list[Municipio], limite: int = 10) -> str:
+    nomes = ", ".join(f"{m.nome} ({m.uf})" for m in cidades[:limite])
+    return nomes + (f" e mais {len(cidades) - limite}" if len(cidades) > limite else "")
+
+
+_NOME_NIVEL = {"imediata": "imediata", "intermediaria": "intermediária"}
+
+
+def imprimir_vizinhos(viz: Vizinhanca) -> None:
+    m = viz.municipio
+    total = len(viz.vizinhas) + 1
+    print(
+        f"\n🗺️  Região geográfica {_NOME_NIVEL[viz.regiao.nivel]} de {viz.regiao.nome} "
+        f"(IBGE {viz.regiao.codigo}): {total} {'cidade' if total == 1 else 'cidades'}"
+    )
+    print(f"   ⭐ {m.nome} ({m.uf}), {_habitantes(m)}")
+    for v in viz.vizinhas:
+        print(f"   {v.nome} ({v.uf}), {_habitantes(v)}")
+    if not viz.vizinhas:
+        print("   Nenhuma outra cidade nesta região.")
+        return
+    nivel = "" if viz.regiao.nivel == "imediata" else f" {viz.regiao.nivel}"
+    print(
+        f'\nPara cruzar com as vizinhas: holofote rede --municipios "{m.nome} {m.uf}" '
+        f"--vizinhos{nivel} --de ... --ate ..."
+    )
+
+
+async def _vizinhas_da_rede(
+    cidades: list[tuple[Municipio, list[OrgaoPublico]]],
+    nivel: str,
+    maximo: int,
+    de: date,
+    ate: date,
+    so_prefeitura: bool,
+    ibge: IBGE,
+    pncp: PNCP,
+) -> list[tuple[Municipio, list[OrgaoPublico]]]:
+    """Escolhe as vizinhas e conta ao usuário quais entraram e quais ficaram de fora."""
+    escolha = await escolher_vizinhas(
+        [m for m, _ in cidades],
+        nivel,
+        maximo,
+        de,
+        ate,
+        so_prefeitura=so_prefeitura,
+        ibge=ibge,
+        pncp=pncp,
+    )
+    for viz in escolha.regioes:
+        _progresso(
+            f"🗺️  {viz.municipio.nome} ({viz.municipio.uf}): região "
+            f"{_NOME_NIVEL[nivel]} de {viz.regiao.nome}, com {len(viz.vizinhas)} "
+            f"{'cidade vizinha' if len(viz.vizinhas) == 1 else 'cidades vizinhas'}"
+        )
+    if escolha.incluidas:
+        _progresso(f"   ✅ entram: {_nomes([m for m, _ in escolha.incluidas], limite=99)}")
+    if escolha.sem_orgao_no_pncp:
+        o_que = "prefeitura" if so_prefeitura else "órgão municipal"
+        _progresso(f"   ⏭️  sem {o_que} no PNCP no período: {_nomes(escolha.sem_orgao_no_pncp)}")
+    if escolha.fora_do_limite:
+        _progresso(
+            f"   ✂️  de fora pelo limite de {maximo} (--max-vizinhos), das menos populosas: "
+            f"{_nomes(escolha.fora_do_limite)}"
+        )
+    if not escolha.incluidas and len(cidades) == 1:
+        m = cidades[0][0]
+        dica = " ou --vizinhos intermediaria" if nivel == "imediata" else ""
+        raise ErroMunicipio(
+            f"Nenhuma cidade vizinha de {m.nome} ({m.uf}) pôde entrar na análise. "
+            f"Informe outras cidades em --municipios{dica}."
+        )
+    return escolha.incluidas
+
+
 async def _cnpjs_das_cidades(
-    cidades: list[str], de: date, ate: date, cidade_inteira: bool
+    cidades: list[str],
+    de: date,
+    ate: date,
+    cidade_inteira: bool,
+    vizinhos: str | None = None,
+    max_vizinhos: int = MAXIMO_VIZINHAS_PADRAO,
+    vagas: int = MAXIMO_ORGAOS,
 ) -> list[str]:
+    ibge, pncp = IBGE(), PNCP()
+    resolvidas = [await orgaos_da_cidade(c, de, ate, ibge=ibge, pncp=pncp) for c in cidades]
+    if vizinhos:
+        maximo = min(max_vizinhos, vagas - len(cidades))
+        if maximo < max_vizinhos:
+            _progresso(
+                f"A análise regional aceita até {MAXIMO_ORGAOS} órgãos: no máximo {maximo} "
+                "cidades vizinhas cabem."
+            )
+        if maximo >= 1:
+            resolvidas += await _vizinhas_da_rede(
+                resolvidas, vizinhos, maximo, de, ate, not cidade_inteira, ibge, pncp
+            )
     cnpjs: list[str] = []
-    por_cidade = max(1, MAXIMO_ORGAOS // len(cidades))
-    for cidade in cidades:
-        municipio, orgaos = await orgaos_da_cidade(cidade, de, ate)
+    por_cidade = max(1, MAXIMO_ORGAOS // len(resolvidas))
+    for municipio, orgaos in resolvidas:
+        cidade = f"{municipio.nome} {municipio.uf}"
         local = f"{municipio.nome} ({municipio.uf})"
         if not any(o.municipal for o in orgaos):
             raise ErroMunicipio(
@@ -369,7 +505,7 @@ def main() -> None:
             cartoes = []
             for c in json.loads(Path(args.cidades).read_text(encoding="utf-8")):
                 if historico := carregar_historico(pasta / c["slug"] / "historico.jsonl"):
-                    cartoes.append((c["titulo"], f"{c['slug']}/", historico[-1]))
+                    cartoes.append((c["titulo"], f"{c['slug']}/", historico))
                 else:
                     print(f"⚠️  sem histórico para {c['slug']}; fica fora", file=sys.stderr)
             _salvar(str(pasta / "index.html"), gerar_indice(cartoes))
@@ -384,11 +520,30 @@ def main() -> None:
             else:
                 imprimir_orgaos(municipio, orgaos, args.todos)
 
+        elif args.comando == "vizinhos":
+            viz = asyncio.run(cidades_vizinhas(args.cidade, args.nivel))
+            if args.json:
+                print(viz.model_dump_json(indent=2))
+            else:
+                imprimir_vizinhos(viz)
+
         elif args.comando == "rede":
+            if args.vizinhos and not args.municipios:
+                p.error('--vizinhos precisa de --municipios "Cidade UF"')
+            if args.max_vizinhos < 1:
+                p.error("--max-vizinhos precisa ser pelo menos 1")
             cnpjs = list(args.cnpjs_orgaos)
             if args.municipios:
                 cnpjs += asyncio.run(
-                    _cnpjs_das_cidades(args.municipios, args.de, args.ate, args.cidade_inteira)
+                    _cnpjs_das_cidades(
+                        args.municipios,
+                        args.de,
+                        args.ate,
+                        args.cidade_inteira,
+                        vizinhos=args.vizinhos,
+                        max_vizinhos=args.max_vizinhos,
+                        vagas=MAXIMO_ORGAOS - len(cnpjs),
+                    )
                 )
             reg = asyncio.run(analisar_regiao(cnpjs, args.de, args.ate, progresso=_progresso))
             _resultado(args, reg=reg)
