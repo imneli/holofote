@@ -27,6 +27,8 @@ async def test_servidor_expoe_ferramentas():
         "listar_orgaos_do_municipio",
         "analisar_orgao_publico",
         "analisar_rede_de_orgaos",
+        "listar_cidades_vizinhas",
+        "analisar_cidade_e_vizinhas",
     }
 
 

@@ -224,6 +224,8 @@ menos 8 contratos na categoria.
 
 **Falsos positivos conhecidos:** categorias amplas misturam itens baratos e caros. Uma
 evolução natural é comparar por objeto semelhante (ver roadmap).
+Comparar o preço unitário do mesmo item entre órgãos foi investigado e, por ora, não é
+viável com os dados do PNCP: veja [investigacao-precos.md](investigacao-precos.md).
 
 ## `concentracao_fornecedor` (média)
 Um fornecedor com 50% ou mais do valor contratado no período (com pelo menos 10 contratos).

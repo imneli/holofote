@@ -7,16 +7,31 @@ from __future__ import annotations
 
 import logging
 from datetime import date, timedelta
-from typing import Annotated
+from typing import Annotated, Literal
 
 from mcp.server.mcpserver import MCPServer
 from pydantic import Field
 
 from holofote.fontes import IBGE, PNCP, CadastroSancoes, ConsultaCNPJ
-from holofote.localizar import JANELA_MINIMA_DIAS, orgaos_da_cidade, prefeitura
-from holofote.modelos import Empresa, Municipio, Relatorio, RelatorioRegional, Sancao
+from holofote.localizar import (
+    JANELA_MINIMA_DIAS,
+    MAXIMO_VIZINHAS_PADRAO,
+    ErroMunicipio,
+    cidades_vizinhas,
+    escolher_vizinhas,
+    orgaos_da_cidade,
+    prefeitura,
+)
+from holofote.modelos import (
+    Empresa,
+    Municipio,
+    Relatorio,
+    RelatorioRegional,
+    Sancao,
+    Vizinhanca,
+)
 from holofote.radar import REGRAS, analisar_orgao
-from holofote.radar.regional import analisar_regiao
+from holofote.radar.regional import MAXIMO_ORGAOS, analisar_regiao
 from holofote.util import so_digitos
 
 mcp = MCPServer(
@@ -38,6 +53,14 @@ _ibge = IBGE()
 _sancoes = CadastroSancoes()
 
 Data = Annotated[date, Field(description="Data no formato AAAA-MM-DD")]
+Nivel = Annotated[
+    Literal["imediata", "intermediaria"],
+    Field(
+        description="Região geográfica do IBGE: imediata (padrão; a área de influência da "
+        "cidade, em geral 5 a 15 cidades) ou intermediaria (junta várias imediatas, dezenas "
+        "de cidades)"
+    ),
+]
 
 
 @mcp.tool()
@@ -123,6 +146,85 @@ async def listar_orgaos_do_municipio(
 
 
 @mcp.tool()
+async def listar_cidades_vizinhas(
+    cidade: Annotated[str, Field(description='Nome da cidade com UF, ex.: "Uberlândia MG"')],
+    nivel: Nivel = "imediata",
+) -> Vizinhanca:
+    """Lista as cidades da mesma região geográfica do IBGE que a cidade informada, das mais
+    populosas para as menos, com a população estimada. Não consulta o PNCP: é rápida.
+
+    Use para responder "quais são as cidades vizinhas/da região de X" ou para escolher
+    cidades para analisar_cidade_e_vizinhas. Uma região pode ter só a própria cidade
+    (ex.: Brasília); aí `vizinhas` vem vazia.
+    """
+    return await cidades_vizinhas(cidade, nivel, ibge=_ibge)
+
+
+@mcp.tool()
+async def analisar_cidade_e_vizinhas(
+    cidade: Annotated[str, Field(description='Nome da cidade com UF, ex.: "Uberlândia MG"')],
+    data_inicial: Data,
+    data_final: Data,
+    nivel: Nivel = "imediata",
+    max_vizinhas: Annotated[
+        int,
+        Field(
+            ge=1,
+            le=MAXIMO_ORGAOS - 1,
+            description="Quantas cidades vizinhas entram, das mais populosas para as menos. "
+            "Cada uma custa dezenas de consultas ao PNCP; mantenha baixo (3 a 5).",
+        ),
+    ] = MAXIMO_VIZINHAS_PADRAO,
+) -> dict:
+    """Análise regional automática: cruza a prefeitura da cidade com as prefeituras das
+    cidades vizinhas (mesma região do IBGE) atrás de grupos de empresas ligadas que atuam
+    em várias delas. É o mesmo que analisar_rede_de_orgaos, sem precisar achar os CNPJs.
+
+    Vizinhas sem prefeitura no PNCP no período são puladas e a próxima mais populosa entra.
+    A resposta diz quais cidades entraram (`cidades_analisadas`) e quais ficaram de fora e
+    por quê; conte isso ao usuário. Pode levar vários minutos.
+    """
+    municipio, orgaos = await orgaos_da_cidade(
+        cidade, data_inicial, data_final, ibge=_ibge, pncp=_pncp
+    )
+    principal = prefeitura(orgaos, municipio.nome)
+    if principal is None:
+        raise ErroMunicipio(
+            f"Não achei a prefeitura de {municipio.nome} ({municipio.uf}) entre os órgãos do "
+            "PNCP nesse período. Veja os órgãos com listar_orgaos_do_municipio."
+        )
+    escolha = await escolher_vizinhas(
+        [municipio], nivel, max_vizinhas, data_inicial, data_final, ibge=_ibge, pncp=_pncp
+    )
+    if not escolha.incluidas:
+        raise ErroMunicipio(
+            f"Nenhuma cidade vizinha de {municipio.nome} ({municipio.uf}) publicou no PNCP com "
+            "prefeitura identificável nesse período. Tente nivel='intermediaria' ou "
+            "analisar_rede_de_orgaos com outros órgãos."
+        )
+    analisadas = [(municipio, principal)] + [
+        (m, prefeitura(orgs, m.nome)) for m, orgs in escolha.incluidas
+    ]
+    relatorio = await analisar_regiao(
+        [o.cnpj for _, o in analisadas],
+        data_inicial,
+        data_final,
+        pncp=_pncp,
+        cnpj=_cnpj,
+        sancoes=_sancoes,
+    )
+    return {
+        "regiao": escolha.regioes[0].regiao.model_dump(),
+        "cidades_analisadas": [
+            {"municipio": m.model_dump(), "prefeitura": o.model_dump()} for m, o in analisadas
+        ],
+        "vizinhas_sem_prefeitura_no_pncp": [m.model_dump() for m in escolha.sem_orgao_no_pncp],
+        "vizinhas_fora_do_limite": [m.model_dump() for m in escolha.fora_do_limite],
+        "relatorio": relatorio.model_dump(mode="json"),
+    }
+
+
+@mcp.tool()
 async def analisar_orgao_publico(
     cnpj_orgao: Annotated[str, Field(description="CNPJ do órgão (prefeitura, secretaria...)")],
     data_inicial: Data,
@@ -165,7 +267,8 @@ async def analisar_rede_de_orgaos(
 ) -> RelatorioRegional:
     """Cruza os fornecedores de vários órgãos atrás de grupos de empresas ligadas (mesmos
     sócios, endereço ou contatos) que atuam em vários deles, além de somar os indícios
-    de cada fornecedor na região. Pode levar vários minutos.
+    de cada fornecedor na região. Pode levar vários minutos. Para uma cidade e suas
+    vizinhas sem procurar CNPJs, use analisar_cidade_e_vizinhas.
     """
     return await analisar_regiao(
         cnpjs_orgaos, data_inicial, data_final, pncp=_pncp, cnpj=_cnpj, sancoes=_sancoes

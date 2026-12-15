@@ -10,5 +10,23 @@
     "titulo": "Uberlândia (MG)",
     "cidade": "Uberlândia MG",
     "cidade_inteira": false
+  },
+  {
+    "slug": "belo-horizonte",
+    "titulo": "Belo Horizonte (MG)",
+    "cidade": "Belo Horizonte MG",
+    "cidade_inteira": true
+  },
+  {
+    "slug": "rio-de-janeiro",
+    "titulo": "Rio de Janeiro (RJ)",
+    "cidade": "Rio de Janeiro RJ",
+    "cidade_inteira": true
+  },
+  {
+    "slug": "curitiba",
+    "titulo": "Curitiba (PR)",
+    "cidade": "Curitiba PR",
+    "cidade_inteira": true
   }
 ]

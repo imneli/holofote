@@ -8,6 +8,13 @@ Todas as mudanças relevantes do Holofote. O formato segue o
 
 ### Adicionado
 
+- **Cidades vizinhas automáticas.** `holofote rede --municipios "Uberlândia MG" --vizinhos`
+  inclui as prefeituras da mesma região geográfica imediata do IBGE (ou, com
+  `--vizinhos intermediaria`, da intermediária), das mais populosas para as menos, até
+  `--max-vizinhos N` (padrão 5). Vizinhas sem prefeitura no PNCP no período são puladas, e
+  o Holofote avisa quais cidades entraram e quais ficaram de fora. O comando
+  `holofote vizinhos "Cidade UF"` só lista a região. No MCP: `listar_cidades_vizinhas` e
+  `analisar_cidade_e_vizinhas`.
 - Regra `aditivo_acima_do_limite`: contratos cujos termos aditivos de acréscimo passam de
   25% do valor inicial atualizado (50% em reforma de edifício ou equipamento), como limita a
   Lei 14.133/2021 (art. 125). Lê os termos de cada contrato na API de integração do PNCP e
@@ -22,6 +29,17 @@ Todas as mudanças relevantes do Holofote. O formato segue o
 - Workflow `vitrine.yml`: atualiza sozinho, toda segunda-feira, a vitrine pública do projeto.
   Analisa as cidades de `site/cidades.json` uma de cada vez e publica só os números; o
   relatório com nomes fica no cache do Actions.
+- Vitrine: gráfico de evolução semana a semana em cada página de cidade, com os pontos para
+  conferir e os graves no mesmo eixo, dica por semana e a tabela com os números logo abaixo.
+  SVG gerado em Python, sem JavaScript; mostra as últimas 26 semanas e, na primeira análise,
+  avisa que a evolução aparece a partir da segunda semana.
+- Página de entrada da vitrine: cada cartão ganha um minigráfico das últimas 12 semanas.
+- Investigação sobre comparar preço unitário do mesmo item entre órgãos
+  ([docs/investigacao-precos.md](docs/investigacao-precos.md)). Conclusão: com os dados atuais
+  do PNCP não é viável (código de catálogo quase nunca preenchido, descrições e unidades que
+  não se comparam), então a regra não foi criada.
+- Conector `ItensPNCP` (`fontes/pncp_itens.py`): itens de uma compra e o preço unitário
+  homologado de cada um, base para futuras regras de preço com referência externa (CMED, ANP).
 
 ## [0.4.1] - 2026-12-15
 
