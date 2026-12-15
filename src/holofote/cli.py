@@ -369,7 +369,7 @@ def main() -> None:
             cartoes = []
             for c in json.loads(Path(args.cidades).read_text(encoding="utf-8")):
                 if historico := carregar_historico(pasta / c["slug"] / "historico.jsonl"):
-                    cartoes.append((c["titulo"], f"{c['slug']}/", historico[-1]))
+                    cartoes.append((c["titulo"], f"{c['slug']}/", historico))
                 else:
                     print(f"⚠️  sem histórico para {c['slug']}; fica fora", file=sys.stderr)
             _salvar(str(pasta / "index.html"), gerar_indice(cartoes))

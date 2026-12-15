@@ -281,6 +281,32 @@ def _semanas(historico: list[ResumoPublico]) -> str:
     )
 
 
+def _minilinha(historico: list[ResumoPublico], semanas: int = 12) -> str:
+    """Minigráfico dos pontos para conferir nas últimas semanas, para o cartão da entrada."""
+    ultimas = historico[-semanas:]
+    if len(ultimas) < 2:
+        return ""
+    larg, alt, m = 104, 36, 5
+    topo = max(s.indicios for s in ultimas) or 1
+    passo = (larg - 2 * m) / (len(ultimas) - 1)
+    pts = [
+        (m + i * passo, alt - m - (alt - 2 * m) * s.indicios / topo) for i, s in enumerate(ultimas)
+    ]
+    xf, yf = pts[-1]
+    descricao = (
+        f"Pontos para conferir nas últimas {len(ultimas)} semanas: "
+        f"de {_n(ultimas[0].indicios)} para {_n(ultimas[-1].indicios)}"
+    )
+    return (
+        f'<div class="tendencia"><svg class="mini" viewBox="0 0 {larg} {alt}" width="{larg}" '
+        f'height="{alt}" role="img" '
+        f'aria-label="{escape(descricao)}"><title>{escape(descricao)}</title>'
+        f'<polyline points="{" ".join(f"{a:.1f},{b:.1f}" for a, b in pts)}"/>'
+        f'<circle cx="{xf:.1f}" cy="{yf:.1f}" r="4"/></svg>'
+        f"<span>últimas {len(ultimas)} semanas</span></div>"
+    )
+
+
 _CSS_VITRINE = """
 :root{--serie:#1f5fa8;--grave:#c62828}
 @media (prefers-color-scheme:dark){:root{--serie:#5a9be0;--grave:#f0605a}}
@@ -329,6 +355,11 @@ display:flex;align-items:center;font-size:15px}.numeros .tabela{margin-top:8px}
 th.num{text-align:right}
 .vazio{background:var(--cartao);border:1px solid var(--borda);border-radius:14px;padding:18px 20px}
 .vazio b{display:block;font-size:17px}.vazio p{margin:4px 0 0;color:var(--suave);max-width:70ch}
+.tendencia{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--suave)}
+.mini{flex:none;overflow:visible}
+.mini polyline{fill:none;stroke:var(--suave);stroke-width:2;stroke-linejoin:round;
+stroke-linecap:round;opacity:.7}
+.mini circle{fill:var(--serie);stroke:var(--cartao);stroke-width:2}
 .legenda{display:flex;gap:18px;font-size:14px;color:var(--suave);margin:0 0 10px}
 .legenda i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;
 vertical-align:-1px}
@@ -418,24 +449,30 @@ def carregar_historico(caminho: Path) -> list[ResumoPublico]:
     ]
 
 
-def gerar_indice(vigias: list[tuple[str, str, ResumoPublico]]) -> str:
-    """Página de entrada com um cartão por vigia: (título, link da vitrine, resumo)."""
-    total_contratos = sum(r.contratos for _, _, r in vigias)
-    total_valor = sum(r.valor_total for _, _, r in vigias)
-    total_indicios = sum(r.indicios for _, _, r in vigias)
+def gerar_indice(vigias: list[tuple[str, str, ResumoPublico | list[ResumoPublico]]]) -> str:
+    """Página de entrada com um cartão por vigia: (título, link da vitrine, resumo ou histórico).
+
+    Com o histórico inteiro, o cartão ganha um minigráfico das últimas semanas.
+    """
+    cidades = [(titulo, link, h if isinstance(h, list) else [h]) for titulo, link, h in vigias if h]
+    ultimos = [h[-1] for _, _, h in cidades]
+    total_contratos = sum(r.contratos for r in ultimos)
+    total_valor = sum(r.valor_total for r in ultimos)
+    total_indicios = sum(r.indicios for r in ultimos)
     cartoes = "".join(
         f'<a class="destaque vigia" href="{escape(link)}">'
-        f'<span class="pos">Vigia semanal · até {r.data:%d/%m/%Y}</span>'
+        f'<span class="pos">Vigia semanal · até {h[-1].data:%d/%m/%Y}</span>'
         f"<h3>{escape(titulo)}</h3>"
-        f'<div class="pts"><b>{_n(r.indicios)}</b><span>pontos para conferir</span></div>'
-        f'<span class="valor">{_n(r.contratos)} contratos · {escape(_reais_curto(r.valor_total))}'
-        f" · {_n(r.por_severidade.get('alta', 0))} graves</span>"
+        f'<div class="pts"><b>{_n(h[-1].indicios)}</b><span>pontos para conferir</span></div>'
+        f"{_minilinha(h)}"
+        f'<span class="valor">{_n(h[-1].contratos)} contratos · '
+        f"{escape(_reais_curto(h[-1].valor_total))} · {_n(_graves(h[-1]))} graves</span>"
         f'<span class="ver">Ver a vitrine →</span></a>'
-        for titulo, link, r in vigias
+        for titulo, link, h in cidades
     )
     kpis_html = _kpis_html(
         [
-            (_n(len(vigias)), "cidades vigiadas toda semana", False),
+            (_n(len(cidades)), "cidades vigiadas toda semana", False),
             (_n(total_contratos), "contratos analisados", False),
             (_reais_curto(total_valor), "em contratos públicos", False),
             (_n(total_indicios), "pontos para conferir", True),

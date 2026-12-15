@@ -174,3 +174,13 @@ def test_evolucao_escapa_o_titulo_e_so_mostra_numeros():
     trecho = html[inicio:fim]
     assert "valor_atipico" not in trecho and "empresa_punida" not in trecho
     assert "R$" not in trecho and "321" not in trecho  # nem valor, nem total de fornecedores
+
+
+def test_indice_com_historico_ganha_minilinha():
+    from holofote.vitrine import gerar_indice
+
+    hist = [_semana(i, 10 + i, 1) for i in range(15)]
+    html = gerar_indice([("A <b>", "a/", hist), ("B", "b/", hist[:1]), ("C", "c/", hist[-1])])
+    assert html.count('class="mini"') == 1 and "últimas 12 semanas" in html
+    assert "A &lt;b&gt;" in html and "de 13 para 24" in html
+    assert "<b>58</b>" in html  # soma da última semana das três cidades
