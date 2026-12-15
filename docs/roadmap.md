@@ -90,6 +90,21 @@ público. Diferente das outras regras, é irregularidade de fato, não só indí
 
 **Pronto quando:** um repositório de exemplo recebe uma issue automática por semana.
 
+## Etapa 6: v0.5, mais indícios e uma vitrine mais viva (em andamento)
+
+Desenvolvida em paralelo: cada frente numa branch própria, revisada e testada com dados reais
+antes de entrar na `main`.
+
+| Frente | Branch | O que entrega | Pronto quando |
+|---|---|---|---|
+| A. Aditivos acima do limite | `feat/aditivos` | Regra `aditivo_acima_do_limite`: acréscimos que passam de 25% do valor original (50% em reforma), lidos dos termos aditivos do PNCP. Prorrogação de prazo e reajuste não contam. | Regra com testes, documentada e conferida em Uberlândia sem falso positivo de prorrogação |
+| B. Evolução na vitrine | `feat/vitrine-evolucao` | Gráfico semana a semana na página de cada cidade e um mini-gráfico nos cartões da entrada | Funciona com 1 semana ou com muitas, no claro e no escuro, sem nomes |
+| C. Preço entre cidades | `feat/preco-entre-cidades` | Investigação dos itens das compras no PNCP (preço unitário e código do catálogo) e, se der, regra que compara o preço do mesmo item entre órgãos | Relatório da investigação e, se viável, regra com testes |
+| D. Cidades vizinhas | `feat/vizinhos` | `holofote rede --municipios "Uberlândia MG" --vizinhos`: inclui as cidades da mesma região (IBGE), na CLI e no MCP | Uberlândia acha a sua região sozinha |
+| E. Mais cidades na vitrine | `main` | Novas entradas em `site/cidades.json` | 👤 Escolher as cidades |
+
+---
+
 ## Depois
 
 - Validar a regra com IA (CNAE x objeto) em órgãos reais e calibrar o prompt
