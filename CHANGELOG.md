@@ -24,6 +24,12 @@ Todas as mudanças relevantes do Holofote. O formato segue o
   SVG gerado em Python, sem JavaScript; mostra as últimas 26 semanas e, na primeira análise,
   avisa que a evolução aparece a partir da segunda semana.
 - Página de entrada da vitrine: cada cartão ganha um minigráfico das últimas 12 semanas.
+- Investigação sobre comparar preço unitário do mesmo item entre órgãos
+  ([docs/investigacao-precos.md](docs/investigacao-precos.md)). Conclusão: com os dados atuais
+  do PNCP não é viável (código de catálogo quase nunca preenchido, descrições e unidades que
+  não se comparam), então a regra não foi criada.
+- Conector `ItensPNCP` (`fontes/pncp_itens.py`): itens de uma compra e o preço unitário
+  homologado de cada um, base para futuras regras de preço com referência externa (CMED, ANP).
 
 ## [0.4.1] - 2026-12-15
 
