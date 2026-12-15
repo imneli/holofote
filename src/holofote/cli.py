@@ -30,6 +30,7 @@ from holofote.localizar import (
 )
 from holofote.modelos import Relatorio, RelatorioRegional
 from holofote.radar import REGRAS, analisar_orgao
+from holofote.radar.aditivos import aviso_termos
 from holofote.radar.novidades import carregar_relatorio, marcar_novos
 from holofote.radar.regional import MAXIMO_ORGAOS, analisar_regiao
 from holofote.radar.regras import nome_regra
@@ -50,11 +51,8 @@ def imprimir(rel: Relatorio) -> None:
         print(f"   empresas punidas (CEIS/CNEP, CGU): lista de {rel.lista_sancoes:%d/%m/%Y}\n")
     else:
         print("   ⚠️  lista de empresas punidas (CEIS/CNEP) não consultada\n")
-    if rel.termos_nao_verificados:
-        print(
-            f"⚠️  Não foi possível consultar os termos aditivos de "
-            f"{len(rel.termos_nao_verificados)} contrato(s); rode de novo para completar.\n"
-        )
+    if aviso := aviso_termos(len(rel.termos_nao_verificados), rel.termos_fora_do_limite):
+        print(f"⚠️  {aviso}\n")
     if rel.cnpjs_nao_verificados:
         print(
             f"⚠️  Não foi possível consultar {len(rel.cnpjs_nao_verificados)} CNPJ(s); "
@@ -90,6 +88,8 @@ def imprimir_regional(rel: RelatorioRegional) -> None:
             f"\n⚠️  Não foi possível consultar {len(rel.cnpjs_nao_verificados)} CNPJ(s); "
             "rode de novo para completar a análise."
         )
+    if aviso := aviso_termos(len(rel.termos_nao_verificados), rel.termos_fora_do_limite):
+        print(f"\n⚠️  {aviso}")
     em_varios = [r for r in rel.ranking if len(r.orgaos) >= 2]
     if em_varios:
         print("\n🏆 Fornecedores com indícios em mais de um órgão")

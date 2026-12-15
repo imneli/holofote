@@ -20,7 +20,7 @@ from holofote.modelos import (
     Sancao,
     TermoContrato,
 )
-from holofote.radar.aditivos import aditivo_acima_do_limite, candidatos_aditivos
+from holofote.radar.aditivos import MAXIMO_CONTRATOS, aditivo_acima_do_limite, elegiveis_aditivos
 from holofote.radar.grafo import montar_grafo
 from holofote.radar.regras import REGRAS, candidatos_fracionamento
 from holofote.radar.sancoes import empresa_punida
@@ -101,6 +101,8 @@ class Coleta:
     termos: dict[str, list[TermoContrato]] = field(default_factory=dict)
     """Termos (aditivos, apostilamentos) dos contratos consultados, por id do contrato."""
     termos_nao_verificados: list[str] = field(default_factory=list)
+    termos_fora_do_limite: int = 0
+    """Contratos elegíveis que ficaram sem os termos conferidos pelo limite de consultas."""
 
     @property
     def fornecedores_pj(self) -> list[str]:
@@ -155,14 +157,39 @@ async def coletar(
             lista = sancoes.data_lista
         except ErroFonte as e:
             avisar(f"⚠️  Lista de empresas punidas indisponível ({e}); seguindo sem ela.")
-    termos: dict[str, list[TermoContrato]] = {}
-    sem_termos: list[str] = []
-    if verificar_aditivos and (candidatos := candidatos_aditivos(contratos)):
-        avisar(f"Conferindo os termos aditivos de {len(candidatos)} contratos...")
-        termos, sem_termos = await pncp.termos_dos_contratos(candidatos)
-        if sem_termos:
-            avisar(f"⚠️  Termos de {len(sem_termos)} contrato(s) indisponíveis; seguindo sem eles.")
-    return Coleta(cnpj_orgao, contratos, empresas, falhas, punidas, lista, termos, sem_termos)
+    coleta = Coleta(cnpj_orgao, contratos, empresas, falhas, punidas, lista)
+    if verificar_aditivos:
+        await conferir_termos(pncp, [coleta], MAXIMO_CONTRATOS, avisar)
+    return coleta
+
+
+async def conferir_termos(
+    pncp: PNCP,
+    coletas: list[Coleta],
+    orcamento: int,
+    avisar: Callable[[str], None] = lambda _msg: None,
+) -> None:
+    """Busca os termos aditivos dos contratos de maior valor, até `orcamento` contratos no
+    total (somando todos os órgãos), e guarda em cada coleta o que achou e o que faltou."""
+    elegiveis = sorted(
+        ((c, col) for col in coletas for c in elegiveis_aditivos(col.contratos)),
+        key=lambda par: (-(par[0].valor_inicial or par[0].valor_global), par[0].id),
+    )
+    escolhidos = elegiveis[:orcamento]
+    if not escolhidos:
+        return
+    avisar(f"Conferindo os termos aditivos de {len(escolhidos)} contratos...")
+    termos, sem_termos = await pncp.termos_dos_contratos({c.id for c, _ in escolhidos})
+    if sem_termos:
+        avisar(f"⚠️  Termos de {len(sem_termos)} contrato(s) indisponíveis; seguindo sem eles.")
+    if fora := len(elegiveis) - len(escolhidos):
+        avisar(f"⚠️  {fora} contrato(s) de menor valor ficaram sem os termos conferidos (limite).")
+    falhou = set(sem_termos)
+    for col in coletas:
+        ids = {c.id for c in col.contratos}
+        col.termos = {k: v for k, v in termos.items() if k in ids}
+        col.termos_nao_verificados = sorted(ids & falhou)
+        col.termos_fora_do_limite = sum(1 for _, dona in elegiveis[orcamento:] if dona is col)
 
 
 def montar_relatorio(
@@ -201,6 +228,7 @@ def montar_relatorio(
         lista_sancoes=coleta.lista_sancoes,
         termos_verificados=len(coleta.termos),
         termos_nao_verificados=coleta.termos_nao_verificados,
+        termos_fora_do_limite=coleta.termos_fora_do_limite,
     )
 
 

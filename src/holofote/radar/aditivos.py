@@ -37,6 +37,10 @@ VALOR_MINIMO = 10_000.0
 """Contratos menores que isso não têm os termos consultados (poupa requisições ao PNCP)."""
 MAXIMO_CONTRATOS = 300
 """No máximo tantos contratos (os de maior valor) têm os termos consultados por análise."""
+ORCAMENTO_REDE = 400
+"""Na análise regional (e no vigia/vitrine, que usam a cidade inteira), o limite vale para
+todos os órgãos juntos: entram os contratos de maior valor da região, seja de qual órgão for.
+Uma capital com 15 órgãos faria milhares de consultas, e o PNCP responde com HTTP 429."""
 REAJUSTE_MAXIMO = 0.3
 """Reajuste acima de 30% do valor inicial num termo só é quase sempre erro de preenchimento
 (ex.: o valor global no lugar do valor do reajuste): não entra na base de cálculo."""
@@ -45,12 +49,14 @@ _PRORROGACAO = re.compile(r"prorrog|renova|para o (ano|exercicio) de \d{4}|\bart
 """O art. 107 da Lei 14.133/2021 é o da prorrogação de serviços e fornecimentos contínuos."""
 _CREDENCIAMENTO = re.compile(r"credenciament")
 _PRECO = re.compile(r"reajust|repactu|reequilibr|realinhament|revisao (de|dos) preco|inpc|ipca|igp")
+_SUPRESSAO = re.compile(r"supress|decresc|reduc")
 _ACRESCIMO = re.compile(
     r"acresc|inclu|aument|quantitativ|\bmetas?\b|novos? (postos|itens|servicos)"
 )
 _RETIFICACAO = re.compile(r"retifica|erro material|corrig\w* (o )?valor|correcao (do|de) valor")
 _PERCENTUAL = re.compile(r"(\d{1,3}(?:,\d+)?)\s*%")
-_REFORMA = re.compile(r"\breforma(s|r|do|da|dos|das)?\b")
+_REFORMA = re.compile(r"\breforma(s|r|do|da|dos|das)?\b|\brestaur(o|os|acao|ar)\b")
+"""Restauro de prédio (ex.: um teatro tombado) é reforma de edifício para o art. 125."""
 _REFORMA_NAO = re.compile(r"reforma (agraria|tributaria|administrativa|previdenciaria)")
 PRAZO_DE_RENOVACAO = 300
 """Termo que soma 300 dias ou mais de prazo é tratado como renovação, mesmo sem a marca de
@@ -66,12 +72,12 @@ cai um nível e diz por quê."""
 _ORDEM = [Severidade.BAIXA, Severidade.MEDIA, Severidade.ALTA]
 
 
-def candidatos_aditivos(contratos: list[Contrato]) -> set[str]:
-    """Contratos cujos termos vale consultar no PNCP.
+def elegiveis_aditivos(contratos: list[Contrato]) -> list[Contrato]:
+    """Contratos cujos termos vale consultar no PNCP, do maior para o menor valor.
 
     O valor global que a consulta de contratos devolve não muda com os aditivos, então não
-    dá para filtrar por ele. Ficam de fora empenhos (não recebem termo aditivo na prática),
-    contratos pequenos e, acima de `MAXIMO_CONTRATOS`, os de menor valor.
+    dá para filtrar por ele. Ficam de fora empenhos (não recebem termo aditivo na prática) e
+    contratos pequenos.
     """
     possiveis = [
         c
@@ -81,8 +87,31 @@ def candidatos_aditivos(contratos: list[Contrato]) -> set[str]:
         and c.id.count("-") >= 2
         and "/" in c.id
     ]
-    possiveis.sort(key=lambda c: -(c.valor_inicial or c.valor_global))
-    return {c.id for c in possiveis[:MAXIMO_CONTRATOS]}
+    return sorted(possiveis, key=lambda c: (-(c.valor_inicial or c.valor_global), c.id))
+
+
+def candidatos_aditivos(contratos: list[Contrato], maximo: int = MAXIMO_CONTRATOS) -> set[str]:
+    """Os `maximo` contratos elegíveis de maior valor."""
+    return {c.id for c in elegiveis_aditivos(contratos)[:maximo]}
+
+
+def aviso_termos(nao_verificados: int, fora_do_limite: int) -> str | None:
+    """Texto para o aviso de lacunas: contratos cujos termos aditivos não foram conferidos."""
+    partes = []
+    if nao_verificados:
+        partes.append(
+            f"os termos aditivos de {nao_verificados} contrato(s) não puderam ser consultados "
+            "no PNCP (rode de novo para completar)"
+        )
+    if fora_do_limite:
+        partes.append(
+            f"{fora_do_limite} contrato(s) de menor valor ficaram sem os termos conferidos, "
+            "pelo limite de consultas ao PNCP por análise"
+        )
+    if not partes:
+        return None
+    texto = "; ".join(partes)
+    return texto[0].upper() + texto[1:] + ": a regra de aditivos não foi aplicada a eles."
 
 
 def limite_do_objeto(objeto: str) -> tuple[float, str]:
@@ -92,13 +121,17 @@ def limite_do_objeto(objeto: str) -> tuple[float, str]:
     """
     texto = normalizar(objeto)
     if _REFORMA.search(texto) and not _REFORMA_NAO.search(texto):
-        return LIMITE_REFORMA, "o objeto fala em reforma (edifício ou equipamento), limite de 50%"
+        return LIMITE_REFORMA, (
+            "o objeto fala em reforma ou restauro (edifício ou equipamento), limite de 50%"
+        )
     return LIMITE_PADRAO, "limite geral de 25% para obras, serviços e compras"
 
 
 def _prorroga(t: TermoContrato, fim_contrato: date | None = None) -> bool:
     """O termo estende o prazo do contrato? Pela marca de vigência, pelo prazo somado, pelo
     texto ou por terminar bem depois do fim original do contrato."""
+    if "rescis" in normalizar(t.tipo):
+        return False  # rescisão vem marcada como "vigência" porque encurta o prazo
     estende = bool(
         t.vigencia_fim and fim_contrato and t.vigencia_fim > fim_contrato + timedelta(days=30)
     )
@@ -108,6 +141,22 @@ def _prorroga(t: TermoContrato, fim_contrato: date | None = None) -> bool:
         or (t.prazo_aditado_dias or 0) >= PRAZO_DE_RENOVACAO
         or bool(_PRORROGACAO.search(normalizar(t.objeto)))
     )
+
+
+def _novo_periodo(t: TermoContrato, fim_atual: date | None) -> bool:
+    """A prorrogação abre um novo período de vigência (renovação de ~1 ano)?
+
+    Prorrogação curta, comum em obra atrasada ("mais 2 meses"), não abre período novo: os
+    acréscimos de antes e de depois continuam somando. Sem datas nem prazo para saber,
+    conta como período novo, que é a leitura que aponta menos.
+    """
+    if not _prorroga(t, fim_atual):
+        return False
+    if (t.prazo_aditado_dias or 0) >= PRAZO_DE_RENOVACAO:
+        return True
+    if t.vigencia_fim and fim_atual:
+        return (t.vigencia_fim - fim_atual).days >= PRAZO_DE_RENOVACAO
+    return True
 
 
 def _fala_de_preco(t: TermoContrato) -> bool:
@@ -149,6 +198,8 @@ def classificar(
     """('acrescimo' | 'reajuste' | 'retificacao' | 'ignorado', motivo) de um termo."""
     valor = t.valor_acrescido or 0.0
     aditivo = "aditivo" in normalizar(t.tipo)
+    if "rescis" in normalizar(t.tipo):
+        return "ignorado", "rescisão"
     if _valor_retificado(t, inicial):
         return "retificacao", "corrige o valor do contrato, que passa a ser a base de cálculo"
     if t.acrescimo_supressao and aditivo and valor > 0:
@@ -198,7 +249,7 @@ def aditivo_acima_do_limite(
 
     Só entram na soma termos aditivos qualificados como acréscimo; prorrogações de prazo e
     reajustes de preço ficam de fora (reajustes atualizam a base de cálculo). Em contrato
-    prorrogado, cada período de vigência é contado à parte (vale o pior). Acima do limite,
+    renovado, cada período de vigência é contado à parte (vale o pior). Acima do limite,
     gravidade média; acima do dobro do limite, alta.
     """
     alertas = []
@@ -214,16 +265,19 @@ def aditivo_acima_do_limite(
         considerados, ignorados = [], []
         reajustes = 0.0
         periodo = 0
+        fim_atual = c.vigencia_fim
         # período de vigência -> termos de acréscimo somados nele
         acrescimos: dict[int, list[tuple[TermoContrato, str]]] = defaultdict(list)
         for t in ts:
-            tipo, motivo = classificar(t, inicial, c.vigencia_fim)
+            tipo, motivo = classificar(t, inicial, fim_atual)
             if tipo == "acrescimo":
                 acrescimos[periodo].append((t, motivo))
             elif tipo == "reajuste":
                 reajustes += t.valor_acrescido or 0.0
-            if _prorroga(t, c.vigencia_fim):
+            if _novo_periodo(t, fim_atual):
                 periodo += 1
+            if t.vigencia_fim and fim_atual and _prorroga(t, fim_atual):
+                fim_atual = max(fim_atual, t.vigencia_fim)
             if tipo == "ignorado" and not (
                 t.valor_acrescido or t.vigencia or t.reajuste or t.acrescimo_supressao
             ):
@@ -231,7 +285,7 @@ def aditivo_acima_do_limite(
             (ignorados if tipo == "ignorado" else considerados).append(_termo(t, motivo))
         if not acrescimos:
             continue
-        prorrogacoes = periodo
+        prorrogacoes = periodo  # renovações que abriram um período novo
         base = inicial + reajustes
         pior = max(acrescimos, key=lambda p: sum(t.valor_acrescido or 0 for t, _ in acrescimos[p]))
         somados = acrescimos[pior]
@@ -274,7 +328,7 @@ def aditivo_acima_do_limite(
         )
         if prorrogacoes:
             descricao += (
-                f" O contrato foi prorrogado {prorrogacoes} vez(es); acréscimos de períodos "
+                f" O contrato foi renovado {prorrogacoes} vez(es); acréscimos de períodos "
                 "diferentes não foram somados entre si."
             )
         if marcados_como_reajuste:
@@ -282,6 +336,12 @@ def aditivo_acima_do_limite(
                 f" {marcados_como_reajuste} dos aditivos somados foi(ram) marcado(s) no PNCP "
                 "também como reajuste, embora o texto fale só de acréscimo; se parte do valor "
                 "for reajuste, a conta muda, por isso a gravidade foi reduzida."
+            )
+        if com_supressao := sum(1 for t, _ in somados if _SUPRESSAO.search(normalizar(t.objeto))):
+            descricao += (
+                f" {com_supressao} dos aditivos também suprimiu itens: a conta usa só o valor "
+                "acrescido, porque acréscimos e supressões não se compensam (entendimento do "
+                "TCU), mas o saldo líquido do contrato cresceu menos; confira."
             )
         if credenciamento:
             descricao += (

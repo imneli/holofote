@@ -296,6 +296,11 @@ class Relatorio(BaseModel):
         description="Contratos cujos termos não puderam ser consultados: a regra de aditivos "
         "não foi aplicada a eles",
     )
+    termos_fora_do_limite: int = Field(
+        default=0,
+        description="Contratos que ficaram sem os termos conferidos pelo limite de consultas "
+        "ao PNCP (os de menor valor)",
+    )
     aviso: str = (
         "Alertas são indícios estatísticos e cadastrais, não provas de irregularidade. "
         "Sempre confira os documentos originais antes de tirar conclusões."
@@ -349,6 +354,12 @@ class RelatorioRegional(BaseModel):
     grafo: Grafo = Field(default_factory=lambda: Grafo())
     relatorios: list[Relatorio] = Field(description="Relatório individual de cada órgão")
     cnpjs_nao_verificados: list[str] = Field(default_factory=list)
+    termos_nao_verificados: list[str] = Field(
+        default_factory=list, description="Contratos cujos termos não puderam ser consultados"
+    )
+    termos_fora_do_limite: int = Field(
+        default=0, description="Contratos sem os termos conferidos pelo limite de consultas"
+    )
     novos: list[Alerta] | None = Field(
         default=None,
         description="Com --novos-desde: alertas que não estavam na análise anterior",

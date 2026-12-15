@@ -219,6 +219,14 @@ def test_limite_do_objeto():
     assert limite_do_objeto("Serviços de reformas em equipamentos")[0] == 50.0
     assert limite_do_objeto("Consultoria sobre a reforma tributária")[0] == 25.0
     assert limite_do_objeto("Aquisição de uniformes")[0] == 25.0
+    assert limite_do_objeto("Obras remanescentes de restauro do teatro municipal")[0] == 50.0
+
+
+def test_acrescimo_e_supressao_no_mesmo_termo_avisa(grande):
+    c = grande()
+    t = termo(objeto="Acréscimo e decréscimo de quantitativos", valor_acrescido=30_000.0)
+    [a] = aditivo_acima_do_limite([c], {c.id: [t]})
+    assert "não se compensam" in a.descricao
 
 
 def test_supressao_nao_compensa_nem_soma(grande):
@@ -262,7 +270,61 @@ def test_contrato_prorrogado_conta_cada_periodo_a_parte(grande):
     assert a.evidencias["prorrogacoes"] == 1
     assert a.evidencias["acrescimos"] == 30_000.0
     assert a.evidencias["acrescimos_todos_os_periodos"] == 50_000.0
-    assert "prorrogado 1 vez" in a.descricao
+    assert "renovado 1 vez" in a.descricao
+
+
+def test_prorrogacao_curta_de_obra_nao_zera_a_conta(grande):
+    """Obra atrasada prorrogada por 2 meses: acréscimos de antes e depois somam."""
+    c = grande(objeto="Construção de quadra", vigencia_fim=date(2025, 6, 30))
+    ts = [
+        termo(1, valor_acrescido=15_000.0, data_assinatura=date(2025, 3, 1)),
+        termo(
+            2,
+            objeto="Prorrogação do prazo de execução por 2 meses",
+            acrescimo_supressao=False,
+            vigencia=True,
+            vigencia_fim=date(2025, 8, 31),
+            data_assinatura=date(2025, 6, 20),
+        ),
+        termo(3, valor_acrescido=15_000.0, data_assinatura=date(2025, 7, 15)),
+    ]
+    [a] = aditivo_acima_do_limite([c], {c.id: ts})
+    assert a.evidencias["acrescimos"] == 30_000.0 and a.evidencias["prorrogacoes"] == 0
+
+
+def test_acrescimo_depois_da_renovacao_usa_o_novo_fim(grande):
+    """Depois de renovado, o aditivo de acréscimo traz a vigência nova: não é prorrogação."""
+    c = grande(vigencia_fim=date(2025, 6, 30))
+    ts = [
+        termo(
+            1,
+            objeto="Prorrogação por 12 meses",
+            acrescimo_supressao=False,
+            vigencia=True,
+            vigencia_fim=date(2026, 6, 30),
+            data_assinatura=date(2025, 6, 1),
+        ),
+        termo(
+            2,
+            valor_acrescido=30_000.0,
+            vigencia_fim=date(2026, 6, 30),
+            data_assinatura=date(2025, 9, 1),
+        ),
+    ]
+    [a] = aditivo_acima_do_limite([c], {c.id: ts})
+    assert a.evidencias["prorrogacoes"] == 1
+
+
+def test_rescisao_nao_e_prorrogacao(grande):
+    c = grande(vigencia_fim=date(2025, 6, 30))
+    ts = [
+        termo(1, valor_acrescido=15_000.0, data_assinatura=date(2025, 3, 1)),
+        termo(2, tipo="Termo de Rescisão", objeto="Rescisão unilateral", vigencia=True,
+              acrescimo_supressao=False, data_assinatura=date(2025, 4, 1)),
+        termo(3, valor_acrescido=15_000.0, data_assinatura=date(2025, 5, 1)),
+    ]  # fmt: skip
+    [a] = aditivo_acima_do_limite([c], {c.id: ts})
+    assert a.evidencias["prorrogacoes"] == 0
 
 
 def test_renovacao_pelo_art_107_ou_pela_vigencia_do_termo(grande):
@@ -389,3 +451,67 @@ async def test_falha_ao_buscar_termos_vai_para_a_lista_de_falhas():
     )
     assert list(termos) == [f"{ORGAO}-2-000007/2024"]
     assert falhas == [f"{ORGAO}-2-000008/2024"]
+
+
+# ------------------------------------------------------------------ limite de consultas
+
+
+class _PNCPFalso:
+    """Responde termos sem rede e conta quantos contratos foram consultados."""
+
+    def __init__(self, falham: set[str] = frozenset()):
+        self.pedidos: set[str] = set()
+        self.falham = falham
+
+    async def termos_dos_contratos(self, ids, concorrencia=3):
+        self.pedidos |= set(ids)
+        ok = {i: [termo(valor_acrescido=1.0)] for i in ids if i not in self.falham}
+        return ok, sorted(set(ids) & self.falham)
+
+
+async def test_orcamento_regional_fica_com_os_maiores_contratos_da_regiao(contrato):
+    from holofote.radar.analise import Coleta, conferir_termos
+
+    def coleta(orgao: str, valores: list[float]) -> Coleta:
+        cs = [
+            contrato(
+                id=f"{orgao}-2-{i:06d}/2024", orgao_cnpj=orgao, valor_inicial=v, valor_global=v
+            )
+            for i, v in enumerate(valores, start=1)
+        ]
+        return Coleta(cnpj_orgao=orgao, contratos=cs, empresas={}, falhas=[])
+
+    grande = coleta("00000000000191", [900_000.0, 800_000.0, 700_000.0, 5_000.0])
+    pequeno = coleta("00000000000272", [750_000.0, 20_000.0])
+    falso = _PNCPFalso(falham={"00000000000272-2-000001/2024"})
+    await conferir_termos(falso, [grande, pequeno], orcamento=3)
+    assert len(falso.pedidos) == 3
+    assert set(grande.termos) == {"00000000000191-2-000001/2024", "00000000000191-2-000002/2024"}
+    assert pequeno.termos == {} and pequeno.termos_nao_verificados == [
+        "00000000000272-2-000001/2024"
+    ]
+    # ficaram de fora: o de 700 mil (grande) e o de 20 mil (pequeno); o de 5 mil nem é elegível
+    assert (grande.termos_fora_do_limite, pequeno.termos_fora_do_limite) == (1, 1)
+
+
+def test_aviso_de_lacunas_dos_termos():
+    from holofote.radar.aditivos import aviso_termos
+
+    assert aviso_termos(0, 0) is None
+    texto = aviso_termos(2, 40)
+    assert "2 contrato(s) não puderam" in texto and "40 contrato(s) de menor valor" in texto
+    assert texto[0].isupper()
+
+
+def test_relatorios_mostram_o_aviso_de_limite():
+    from holofote.demo import coleta_demo
+    from holofote.radar.analise import montar_relatorio
+    from holofote.relatorio_html import gerar_html
+    from holofote.relatorio_md import gerar_markdown
+
+    coleta = coleta_demo()
+    coleta.termos_fora_do_limite = 7
+    rel = montar_relatorio(coleta, date(2024, 3, 1), date(2024, 6, 30))
+    assert rel.termos_fora_do_limite == 7
+    assert "7 contrato(s) de menor valor" in gerar_html(rel)
+    assert "7 contrato(s) de menor valor" in gerar_markdown(rel)

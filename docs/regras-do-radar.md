@@ -110,7 +110,13 @@ regra lê os termos de cada contrato na API de integração
 (acréscimo/supressão, vigência, reajuste, fornecedor), o valor acrescido, o valor global
 depois do termo e os dias de prazo. Para poupar requisições (o PNCP limita com HTTP 429),
 só são consultados contratos que não são empenho, de pelo menos R$ 10 mil, até os 300 de
-maior valor por análise; as respostas ficam em cache por um dia.
+maior valor por análise; as respostas ficam em cache por um dia. Na prática, 90 dias de uma
+prefeitura de cidade grande deram ~750 contratos e 74 consultas de termos. Na análise
+regional (`holofote rede`, usada pelo vigia e pela vitrine com `--cidade-inteira`), o limite
+é de **400 contratos para a região toda**, escolhidos pelo maior valor, seja de qual órgão
+for: uma capital com 15 órgãos faria milhares de consultas. O relatório diz, no aviso de
+lacunas, quantos contratos ficaram sem os termos conferidos por causa do limite e quantos
+falharam.
 
 **A armadilha: o valor de um contrato também cresce de forma legítima.** Um serviço contínuo
 renovado por mais 12 meses dobra de valor, e reajustes corrigem preços; nada disso é
@@ -129,6 +135,10 @@ acréscimo. A regra só soma termos que são, ao mesmo tempo:
 - **sem falar de preço** no texto (reajuste, repactuação, reequilíbrio, índices como INPC);
 - com um valor que **não parece ser o total do contrato** posto no campo errado.
 
+Quando o mesmo aditivo acrescenta e suprime itens, a conta usa só o valor acrescido
+(acréscimos e supressões não se compensam, no entendimento do TCU), e o alerta avisa que o
+saldo líquido cresceu menos.
+
 Termos mistos ("prorrogação e acréscimo") ficam de fora porque não dá para separar quanto é
 de cada coisa: a regra prefere deixar de apontar a acusar sem base. Eles aparecem nas
 evidências, com o motivo.
@@ -139,10 +149,13 @@ ignorado). Se um termo **retifica o valor** do contrato (ex. real: contrato de 5
 publicado com o valor de 1 ano e corrigido depois por apostila), o valor corrigido vira a
 base.
 
-**Contrato prorrogado.** Cada período de vigência é contado à parte: acréscimos feitos
+**Contrato renovado.** Cada período de vigência é contado à parte: acréscimos feitos
 antes e depois de uma renovação não se somam (há entendimento de que o limite vale para o
 valor de cada período; ficamos com a leitura que aponta menos). Vale o período com a maior
-soma, e o total de todos os períodos vai nas evidências.
+soma, e o total de todos os períodos vai nas evidências. Só abre período novo a prorrogação
+de ~1 ano (300 dias ou mais, ou sem datas para saber); a prorrogação curta de uma obra
+atrasada ("mais 2 meses") não zera a conta. Termos de rescisão, que o PNCP marca como
+"vigência", não contam como prorrogação.
 
 **Gravidade.**
 
@@ -156,19 +169,25 @@ soma, e o total de todos os períodos vai nas evidências.
 - **Sem alerta** se todos os aditivos somados dizem o próprio percentual ("acréscimo de 20%")
   e a soma deles cabe no limite: o órgão calculou sobre uma base que não aparece no PNCP.
 
-**Limite de 50%.** Vale quando o objeto do contrato fala em reforma ("reforma da escola",
-"reformas em equipamentos"), mas não em "reforma tributária/administrativa/agrária". Na
+**Limite de 50%.** Vale quando o objeto do contrato fala em reforma ou restauro ("reforma
+da escola", "reformas em equipamentos", "restauro do teatro"), mas não em "reforma
+tributária/administrativa/agrária". Na
 dúvida, a regra fica com o limite maior.
 
-**Testando em dados reais.** Em duas prefeituras (uma de cidade grande e uma de cidade
-pequena, ~9 mil contratos e ~800 termos), todos os acréscimos de verdade ficaram até 25% e a
-regra não gerou alerta. Numa amostra de um dia de contratos do país inteiro (~2.500
-contratos, ~400 termos), gerou 4 alertas, todos conferidos à mão: aditivos de "inclusão de
-profissionais" e "ampliação de atendimentos" de 56% a 67% em três credenciamentos de saúde
-e um acréscimo de 78% numa compra, todos no primeiro ano de vigência. No caminho, os
-cuidados acima eliminaram falsos positivos reais: um contrato de 5 anos publicado com o
-valor de 1 ano, uma renovação "na forma do art. 107" marcada só como acréscimo, acréscimos de
-anos diferentes de um contrato renovado duas vezes e dezenas de renovações anuais.
+**Testando em dados reais.** Na prefeitura de uma cidade grande, 12 meses de contratos
+(~3.600, dos quais ~330 elegíveis, ~180 termos) não geraram alerta: todos os acréscimos de
+verdade ficaram até 25%, e o único que passou (27% numa obra de restauro de um teatro) está
+dentro dos 50% de reforma. Nos 90 dias mais recentes (a janela do vigia), foram ~750
+contratos e 74 consultas de termos, quase todos ainda sem aditivo. Numa prefeitura pequena
+(~7.700 contratos em 4 anos) e num recorte mais antigo da cidade grande, também nenhum
+alerta. Numa amostra de um dia de contratos do país inteiro (~2.500 contratos, ~400 termos),
+4 alertas, todos conferidos à mão: aditivos de "inclusão de profissionais" e "ampliação de
+atendimentos" de 56% a 67% em três credenciamentos de saúde e um acréscimo de 78% numa
+compra, todos no primeiro ano de vigência. No caminho, os cuidados acima eliminaram falsos
+positivos reais: um contrato de 5 anos publicado com o valor de 1 ano, uma renovação "na
+forma do art. 107" marcada só como acréscimo, acréscimos de anos diferentes de um contrato
+renovado duas vezes, o restauro de um prédio tratado como se tivesse limite de 25% e
+dezenas de renovações anuais.
 
 **Falsos positivos conhecidos:** órgão que publica o valor errado na assinatura e não
 retifica; acréscimos qualitativos (mudança de projeto), que a lei trata de outro jeito.
