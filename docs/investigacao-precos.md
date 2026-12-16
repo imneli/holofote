@@ -233,7 +233,10 @@ conferidas): 5 alertas, todos conferidos à mão contra a planilha da CMED e o i
 | SACUBITRIL VALSARTANA 200 MG | R$ 6,50 | R$ 5,80 | 12% |
 | RAMIPRIL NAPRIX 10MG | R$ 2,71 | R$ 2,43 | 12% |
 
-Em todos, a unidade de compra é "COMPRIMIDO", o preço não bate com o de nenhuma caixa e o
+Patrocínio (`18468033000126`, julho de 2025 a novembro de 2026; 2.000 contratos, 6 compras de
+remédio conferidas): nenhum alerta.
+
+Nos 5 de Monte Carmelo, a unidade de compra é "COMPRIMIDO", o preço não bate com o de nenhuma caixa e o
 teto usado já é o da marca e caixa mais caras por comprimido. Fora do radar, a amostra achou
 também rivaroxabana 20 mg ("NOME COMERCIAL: XARELTO") a R$ 13,00 e R$ 14,46 por comprimido,
 contra teto de R$ 11,28, e hidralazina 25 mg a R$ 0,48 contra R$ 0,42.
