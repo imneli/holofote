@@ -7,8 +7,10 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date
 
-from holofote.fontes import PNCP, CadastroSancoes, ConsultaCNPJ
+from holofote.fontes import PNCP, CadastroSancoes, ConsultaCNPJ, ItensPNCP, PrecosANP
+from holofote.fontes.anp import TabelaANP
 from holofote.fontes.base_contratos import contratos_do_orgao
+from holofote.fontes.pncp_itens import ItemCompra
 from holofote.http import ErroFonte
 from holofote.modelos import (
     Alerta,
@@ -19,14 +21,21 @@ from holofote.modelos import (
     RiscoFornecedor,
     Sancao,
 )
+from holofote.radar.combustivel import (
+    anos_da_janela,
+    combustivel_acima_da_anp,
+    compras_de_combustivel,
+    itens_de_combustivel,
+)
 from holofote.radar.grafo import montar_grafo
 from holofote.radar.regras import REGRAS, candidatos_fracionamento
 from holofote.radar.sancoes import empresa_punida
 from holofote.util import so_digitos
 
 _ORDEM = {"alta": 0, "media": 1, "baixa": 2}
-REGRAS_COM_FONTE_PROPRIA = {"empresa_punida"}
-"""Regras que precisam de dados além de contratos + cadastro (aqui, o CEIS/CNEP da CGU)."""
+REGRAS_COM_FONTE_PROPRIA = {"empresa_punida", "combustivel_acima_da_anp"}
+"""Regras que precisam de dados além de contratos + cadastro (o CEIS/CNEP da CGU; os itens
+das compras no PNCP e os preços de combustível da ANP)."""
 PESOS = {"alta": 5, "media": 3, "baixa": 1}
 # Indícios de naturezas diferentes se reforçam: cada regra distinta além da primeira soma isto.
 BONUS_REGRA_DISTINTA = 3
@@ -95,6 +104,10 @@ class Coleta:
     sancoes: dict[str, list[Sancao]] = field(default_factory=dict)
     lista_sancoes: date | None = None
     """Data da lista CEIS/CNEP consultada; None = não foi possível consultar."""
+    itens_combustivel: list[ItemCompra] = field(default_factory=list)
+    """Itens de combustível das compras do órgão, com o preço homologado."""
+    precos_anp: TabelaANP | None = None
+    """Preços de bomba da ANP; None = a regra de combustível não rodou."""
 
     @property
     def fornecedores_pj(self) -> list[str]:
@@ -113,6 +126,8 @@ async def coletar(
     pncp: PNCP,
     cnpj: ConsultaCNPJ,
     sancoes: CadastroSancoes | None = None,
+    itens: ItensPNCP | None = None,
+    anp: PrecosANP | None = None,
     limite_contratos: int = 2000,
     verificar_fracionamento: bool = True,
     recarregar: bool = False,
@@ -148,7 +163,34 @@ async def coletar(
             lista = sancoes.data_lista
         except ErroFonte as e:
             avisar(f"⚠️  Lista de empresas punidas indisponível ({e}); seguindo sem ela.")
-    return Coleta(cnpj_orgao, contratos, empresas, falhas, punidas, lista)
+    coleta = Coleta(cnpj_orgao, contratos, empresas, falhas, punidas, lista)
+    if itens is not None and anp is not None:
+        await _coletar_combustivel(coleta, itens, anp, avisar)
+    return coleta
+
+
+async def _coletar_combustivel(
+    coleta: Coleta, itens: ItensPNCP, anp: PrecosANP, avisar: Callable[[str], None]
+) -> None:
+    """Itens de combustível (com preço homologado) e os preços da ANP da época.
+
+    Poucas requisições: só as compras cujo contrato fala de combustível (uma chamada por
+    compra) e só os itens de combustível em litro (uma chamada por item)."""
+    compras = compras_de_combustivel(coleta.contratos)
+    if not compras:
+        return
+    avisar(f"Conferindo o preço do litro em {len(compras)} compras de combustível...")
+    achados, falhas = await itens_de_combustivel(itens, compras)
+    if falhas:
+        avisar(f"⚠️  {falhas} compra(s) de combustível sem itens no PNCP agora; ficaram de fora.")
+    if not achados:
+        return
+    try:
+        coleta.precos_anp = await anp.carregar(anos_da_janela(achados, coleta.contratos))
+    except ErroFonte as e:
+        avisar(f"⚠️  Preços da ANP indisponíveis ({e}); seguindo sem a regra de combustível.")
+        return
+    coleta.itens_combustivel = achados
 
 
 def montar_relatorio(
@@ -163,7 +205,11 @@ def montar_relatorio(
     alertas = aplicar_regras(coleta.contratos, coleta.empresas, regras)
     if not regras or "empresa_punida" in regras:
         alertas += empresa_punida(coleta.contratos, coleta.sancoes)
-        alertas.sort(key=lambda a: _ORDEM[a.severidade])
+    if (not regras or "combustivel_acima_da_anp" in regras) and coleta.precos_anp:
+        alertas += combustivel_acima_da_anp(
+            coleta.contratos, coleta.itens_combustivel, coleta.precos_anp
+        )
+    alertas.sort(key=lambda a: _ORDEM[a.severidade])
     if alertas_extra:
         ordem = {"alta": 0, "media": 1, "baixa": 2}
         alertas = sorted([*alertas, *alertas_extra], key=lambda a: ordem[a.severidade])
@@ -194,6 +240,8 @@ async def analisar_orgao(
     pncp: PNCP | None = None,
     cnpj: ConsultaCNPJ | None = None,
     sancoes: CadastroSancoes | None = None,
+    itens: ItensPNCP | None = None,
+    anp: PrecosANP | None = None,
     limite_contratos: int = 2000,
     regras: list[str] | None = None,
     progresso: Callable[[str], None] | None = None,
@@ -204,6 +252,7 @@ async def analisar_orgao(
     Com `usar_ia=True`, roda também a regra opcional CNAE x objeto (radar/ia.py), que
     chama a API da Anthropic e tem custo.
     """
+    combustivel = not regras or "combustivel_acima_da_anp" in regras
     coleta = await coletar(
         cnpj_orgao,
         data_inicial,
@@ -211,6 +260,8 @@ async def analisar_orgao(
         pncp=pncp or PNCP(),
         cnpj=cnpj or ConsultaCNPJ(),
         sancoes=sancoes if sancoes is not None else CadastroSancoes(),
+        itens=(itens or ItensPNCP()) if combustivel else None,
+        anp=(anp or PrecosANP()) if combustivel else None,
         limite_contratos=limite_contratos,
         verificar_fracionamento=not regras or "fracionamento" in regras,
         avisar=progresso or (lambda _msg: None),

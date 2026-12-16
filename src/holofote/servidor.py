@@ -277,9 +277,14 @@ async def analisar_rede_de_orgaos(
 @mcp.resource("holofote://regras")
 def listar_regras() -> str:
     """Explicação de cada regra do radar."""
+    from holofote.radar.combustivel import combustivel_acima_da_anp
     from holofote.radar.sancoes import empresa_punida
 
-    regras = {**REGRAS, "empresa_punida": empresa_punida}
+    regras = {
+        **REGRAS,
+        "empresa_punida": empresa_punida,
+        "combustivel_acima_da_anp": combustivel_acima_da_anp,
+    }
     return "\n\n".join(f"## {nome}\n{(fn.__doc__ or '').strip()}" for nome, fn in regras.items())
 
 

@@ -41,6 +41,7 @@ NOMES: dict[str, str] = {
     "valor_atipico": "Valor atípico",
     "rede_entre_orgaos": "Rede em vários órgãos",
     "empresa_punida": "Empresa punida (CEIS/CNEP)",  # em radar/sancoes.py, usa dados da CGU
+    "combustivel_acima_da_anp": "Combustível acima da ANP",  # em radar/combustivel.py
     "cnae_incompativel": "Fora do ramo (IA)",  # regra opcional, em radar/ia.py
 }
 """Nome legível de cada regra, para relatórios e para quem não programa."""

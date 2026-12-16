@@ -25,6 +25,7 @@ from holofote.util import formatar_reais
 
 O_QUE_PROCURA = {
     "empresa_punida": "Contrato com empresa que cumpria punição que impede contratar",
+    "combustivel_acima_da_anp": "Litro de combustível bem acima do preço de bomba da ANP",
     "rede_entre_orgaos": "Grupo de empresas ligadas entre si fornecendo para vários órgãos",
     "socios_em_comum": '"Concorrentes" que são, na verdade, dos mesmos donos',
     "contato_em_comum": "Fornecedores com o mesmo endereço, telefone ou e-mail",

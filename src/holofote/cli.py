@@ -188,7 +188,10 @@ def _parser() -> argparse.ArgumentParser:
         help='analisa a prefeitura da cidade, sem precisar do CNPJ (ex.: "Uberlândia MG")',
     )
     r.add_argument(
-        "--regras", nargs="*", choices=sorted([*REGRAS, "empresa_punida"]), help="padrão: todas"
+        "--regras",
+        nargs="*",
+        choices=sorted([*REGRAS, "empresa_punida", "combustivel_acima_da_anp"]),
+        help="padrão: todas",
     )
     r.add_argument(
         "--ia",
