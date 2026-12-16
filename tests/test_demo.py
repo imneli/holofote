@@ -9,6 +9,7 @@ def test_nenhum_cnpj_do_demo_pode_ser_real():
     coleta = coleta_demo()
     cnpjs = {coleta.cnpj_orgao} | set(coleta.empresas)
     cnpjs |= {c.fornecedor_documento for c in coleta.contratos}
+    cnpjs |= {e.fornecedor_documento for e in coleta.diario.extratos}
     assert cnpjs
     assert not any(cnpj_valido(c) for c in cnpjs)
 
@@ -28,7 +29,10 @@ def test_demo_dispara_varias_regras_e_tem_cadastro_completo():
         "combustivel_acima_da_anp",
         "aditivo_acima_do_limite",
         "remedio_acima_do_teto_cmed",
+        "contrato_fora_do_pncp",
     } <= regras
+    (fora,) = [a for a in rel.alertas if a.regra == "contrato_fora_do_pncp"]
+    assert "31/2024" in fora.titulo  # o contrato que também está no PNCP não dispara
     assert rel.cnpjs_nao_verificados == []
     assert not rel.grafo.vazio
 

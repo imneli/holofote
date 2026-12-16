@@ -44,6 +44,7 @@ NOMES: dict[str, str] = {
     "combustivel_acima_da_anp": "Combustível acima da ANP",  # em radar/combustivel.py
     "aditivo_acima_do_limite": "Aditivos acima do limite",  # em radar/aditivos.py, termos do PNCP
     "remedio_acima_do_teto_cmed": "Remédio acima do teto CMED",  # radar/remedios.py, Anvisa
+    "contrato_fora_do_pncp": "Contrato fora do PNCP",  # radar/diario_oficial.py, Querido Diário
     "cnae_incompativel": "Fora do ramo (IA)",  # regra opcional, em radar/ia.py
 }
 """Nome legível de cada regra, para relatórios e para quem não programa."""

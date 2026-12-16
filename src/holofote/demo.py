@@ -14,6 +14,7 @@ from itertools import count
 
 from holofote.fontes.anp import PrecoANP, TabelaANP
 from holofote.fontes.cmed import ApresentacaoCMED, TabelaCMED
+from holofote.fontes.extratos import ExtratoContrato
 from holofote.fontes.pncp_itens import ItemCompra, ResultadoItem
 from holofote.modelos import (
     Contrato,
@@ -24,7 +25,7 @@ from holofote.modelos import (
     Socio,
     TermoContrato,
 )
-from holofote.radar.analise import Coleta, montar_relatorio
+from holofote.radar.analise import Coleta, DiarioOficial, montar_relatorio
 from holofote.radar.regional import montar_regional
 from holofote.radar.remedios import IndiceCMED
 
@@ -391,6 +392,47 @@ def _combustivel() -> tuple[list[ItemCompra], TabelaANP]:
     return itens, TabelaANP(precos)
 
 
+def _diario(contratos: list[Contrato]) -> DiarioOficial:
+    """Dois extratos no diário oficial: um contrato que também está no PNCP e um que não está."""
+    publicado = contratos[0]
+    sumido = _cnpj(40)
+    extratos = [
+        ExtratoContrato(
+            diario_data=publicado.data_assinatura + timedelta(days=3),
+            diario_url="https://exemplo.invalid/vila-serena/diario-oficial.pdf",
+            numero="12/2024",
+            contratante="MUNICÍPIO DE VILA SERENA",
+            fornecedor_documento=publicado.fornecedor_documento,
+            valor=publicado.valor_global,
+            data_assinatura=publicado.data_assinatura,
+            leis=["14.133"],
+            trecho="EXTRATO DO CONTRATO Nº 12/2024 (FICTÍCIO)",
+        ),
+        ExtratoContrato(
+            diario_data=date(2024, 5, 8),
+            diario_url="https://exemplo.invalid/vila-serena/diario-oficial.pdf",
+            numero="31/2024",
+            contratante="MUNICÍPIO DE VILA SERENA - SECRETARIA MUNICIPAL DE OBRAS",
+            fornecedor_documento=sumido,
+            valor=184_500.0,
+            data_assinatura=date(2024, 5, 6),
+            leis=["14.133"],
+            trecho=(
+                "EXTRATO DO CONTRATO Nº 31/2024 CONTRATANTE: MUNICÍPIO DE VILA SERENA - "
+                "SECRETARIA MUNICIPAL DE OBRAS. CONTRATADA: CONSTRUTORA HORIZONTE FICTÍCIA "
+                "LTDA, CNPJ: 00.000.040/0001-00. OBJETO: RECAPEAMENTO DE VIAS (FICTÍCIO). "
+                "VALOR TOTAL: R$ 184.500,00. FUNDAMENTO: LEI Nº 14.133/2021. DATA DE "
+                "ASSINATURA: 06/05/2024."
+            ),
+        ),
+    ]
+    no_pncp = {publicado.fornecedor_documento: [publicado], sumido: []}
+    return DiarioOficial(
+        cidade="Vila Serena (ZZ)", codigo_ibge="9999999", diarios=60, extratos=extratos,
+        no_pncp=no_pncp,
+    )  # fmt: skip
+
+
 def coleta_demo() -> Coleta:
     empresas = _empresas()
     contratos = _contratos(empresas)
@@ -406,6 +448,7 @@ def coleta_demo() -> Coleta:
         termos=_termos(contratos),
         itens_combustivel=_combustivel()[0],
         precos_anp=_combustivel()[1],
+        diario=_diario(contratos),
     )
 
 

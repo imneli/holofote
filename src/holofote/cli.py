@@ -62,6 +62,8 @@ def imprimir(rel: Relatorio) -> None:
         print("   ⚠️  lista de empresas punidas (CEIS/CNEP) não consultada")
     if rel.lista_cmed:
         print(f"   preços de remédios: {rel.lista_cmed}")
+    if rel.diario_oficial:
+        print(f"   {rel.diario_oficial}")
     print()
     if aviso := aviso_termos(len(rel.termos_nao_verificados), rel.termos_fora_do_limite):
         print(f"⚠️  {aviso}\n")
@@ -86,6 +88,8 @@ def imprimir(rel: Relatorio) -> None:
     for a in alertas:
         print(f"{_ICONE[a.severidade]} [{nome_regra(a.regra)}] {a.titulo}")
         print(f"   {a.descricao}")
+        if diario := a.evidencias.get("diario"):
+            print(f"   diário oficial: {diario}")
         print(f"   contratos: {', '.join(a.contratos[:5])}{' …' if len(a.contratos) > 5 else ''}\n")
     print(f"⚠️  {rel.aviso}")
 
@@ -207,6 +211,7 @@ def _parser() -> argparse.ArgumentParser:
                 "aditivo_acima_do_limite",
                 "remedio_acima_do_teto_cmed",
                 "combustivel_acima_da_anp",
+                "contrato_fora_do_pncp",
             ]
         ),
         help="padrão: todas",

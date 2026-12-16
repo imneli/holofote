@@ -327,6 +327,11 @@ class Relatorio(BaseModel):
         description="Lista de preços de remédios da CMED usada (mês e coluna de ICMS); None = "
         "regra de remédios não rodou",
     )
+    diario_oficial: str | None = Field(
+        default=None,
+        description="O que foi lido do diário oficial da cidade (Querido Diário) e procurado "
+        "no PNCP, ou por que não deu; None = regra contrato_fora_do_pncp não rodou",
+    )
     aviso: str = (
         "Alertas são indícios estatísticos e cadastrais, não provas de irregularidade. "
         "Sempre confira os documentos originais antes de tirar conclusões."

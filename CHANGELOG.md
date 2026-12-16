@@ -17,6 +17,17 @@ Todas as mudanças relevantes do Holofote. O formato segue o
   [docs/regras-do-radar.md](docs/regras-do-radar.md); investigação dos dados da ANP e
   validação (155 preços reais comparados, nenhum alerta) em
   [docs/investigacao-precos.md](docs/investigacao-precos.md).
+- **Regra `contrato_fora_do_pncp`.** Lê os extratos de contrato do diário oficial da cidade
+  do órgão, pelo [Querido Diário](https://queridodiario.ok.org.br), e procura cada um no
+  PNCP em qualquer órgão da cidade. Alerta quando não há contrato do mesmo fornecedor com o
+  mesmo valor, nem outro dele perto da data. Conservadora: só extratos com CNPJ válido e valor,
+  só contratos da Lei 14.133 com o prazo de divulgação vencido, e fora das cidades com até 20
+  mil habitantes até 01/04/2027 (art. 176). O alerta traz o link do diário e o extrato, e não
+  pesa no ranking do fornecedor. Novos conectores `fontes/querido_diario.py`,
+  `fontes/extratos.py` e `fontes/pncp_busca.py`; caso fictício no `holofote demo`.
+- Investigação sobre usar o diário oficial para achar contratos fora do PNCP
+  ([docs/investigacao-querido-diario.md](docs/investigacao-querido-diario.md)).
+
 - **Regra `remedio_acima_do_teto_cmed`.** Compara o preço homologado de remédios (comprimidos
   e cápsulas) com o preço máximo da tabela da CMED (Anvisa), baixada todo mês da página de
   preços. O teto por comprimido é o maior Preço Fábrica, na maior alíquota de ICMS, entre todas
