@@ -55,7 +55,11 @@ class ClienteHTTP:
         espera_base: float = 0.5,
         cache_disco: Path | None = None,
         client: httpx.AsyncClient | None = None,
+        repetir_tambem: frozenset[int] = frozenset(),
     ) -> None:
+        # Códigos que, NESTA fonte, costumam ser passageiros (ex.: o IBGE às vezes responde
+        # 403 para os IPs compartilhados do GitHub Actions e libera logo depois).
+        self._retentaveis = _RETENTAVEIS | repetir_tambem
         self._client = client or httpx.AsyncClient(
             base_url=base_url,
             timeout=timeout,
@@ -99,7 +103,7 @@ class ClienteHTTP:
                     dados = None
                     self._cache[chave] = (time.monotonic(), dados)
                     return dados
-                if resp.status_code not in _RETENTAVEIS:
+                if resp.status_code not in self._retentaveis:
                     if resp.is_error:
                         raise ErroFonte(f"{resp.request.url} -> HTTP {resp.status_code}")
                     dados = resp.json()

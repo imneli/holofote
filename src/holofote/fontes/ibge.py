@@ -36,7 +36,14 @@ def municipio_de_ibge(bruto: dict[str, Any]) -> Municipio:
 
 class IBGE:
     def __init__(self, http: ClienteHTTP | None = None) -> None:
-        self.http = http or ClienteHTTP(BASE_URL, cache_ttl=7 * 24 * 3600)
+        self.http = http or ClienteHTTP(
+            BASE_URL,
+            cache_ttl=7 * 24 * 3600,
+            # o IBGE às vezes barra os runners do GitHub com 403 por alguns segundos
+            repetir_tambem=frozenset({403}),
+            tentativas=5,
+            espera_base=2.0,
+        )
 
     async def municipios(self, uf: str | None = None) -> list[Municipio]:
         caminho = f"/estados/{uf.upper()}/municipios" if uf else "/municipios"
