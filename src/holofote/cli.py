@@ -9,6 +9,7 @@ holofote radar --municipio "Uberlândia MG" --de 2024-01-01 --ate 2024-06-30
 holofote rede --municipios "Uberlândia MG" "Araguari MG" --de 2024-01-01 --ate 2024-06-30
 holofote rede --municipios "Uberlândia MG" --vizinhos --de 2024-01-01 --ate 2024-06-30
 holofote vizinhos "Uberlândia MG"
+holofote avisar analise.json --telegram --link https://github.com/voce/vigia/issues/7
 """
 
 from __future__ import annotations
@@ -22,6 +23,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 from holofote import __version__
+from holofote.avisos import ErroAviso
 from holofote.fontes import IBGE, PNCP
 from holofote.fontes.ibge import NIVEIS_REGIAO
 from holofote.http import ErroFonte
@@ -285,6 +287,45 @@ def _parser() -> argparse.ArgumentParser:
         help='lista [{"slug": "sao-paulo", "titulo": "São Paulo (SP)"}, ...]',
     )
 
+    av = sub.add_parser(
+        "avisar",
+        help="manda os indícios novos de uma análise para o Telegram, um webhook ou e-mail",
+        description="Manda um resumo curto dos indícios novos (análise feita com --novos-desde) "
+        "ou de todos (sem comparação). Sem indício novo, nada é enviado. Tokens, URLs de "
+        "webhook e senhas vêm só de variáveis de ambiente: veja docs/vigia.md.",
+    )
+    av.add_argument("analise", metavar="ANALISE.json", help="análise salva com --json")
+    av.add_argument(
+        "--telegram",
+        action="store_true",
+        help="envia pelo bot do Telegram (HOLOFOTE_TELEGRAM_TOKEN e HOLOFOTE_TELEGRAM_CHAT)",
+    )
+    av.add_argument(
+        "--webhook",
+        action="store_true",
+        help="faz um POST JSON em HOLOFOTE_WEBHOOK_URL (Discord, Slack ou sistema próprio)",
+    )
+    av.add_argument(
+        "--formato",
+        choices=["json", "discord", "slack"],
+        default="json",
+        help="com --webhook: formato do corpo (padrão: json)",
+    )
+    av.add_argument(
+        "--email",
+        action="store_true",
+        help="envia por SMTP com TLS (HOLOFOTE_SMTP_HOST, HOLOFOTE_SMTP_USUARIO, "
+        "HOLOFOTE_SMTP_SENHA, HOLOFOTE_EMAIL_PARA)",
+    )
+    av.add_argument("--link", metavar="URL", help="link do relatório completo (issue, execução)")
+    av.add_argument("--titulo", metavar="NOME", help='nome do lugar, ex.: "Uberlândia (MG)"')
+    av.add_argument(
+        "--sempre",
+        action="store_true",
+        help='avisa mesmo sem indício novo ("nada de novo"), para saber que o vigia rodou',
+    )
+    av.add_argument("--previa", action="store_true", help="só mostra a mensagem, sem enviar nada")
+
     demo = sub.add_parser(
         "demo", help="roda o radar numa prefeitura fictícia, sem internet (para experimentar)"
     )
@@ -474,6 +515,50 @@ def _resultado(args, rel: Relatorio | None = None, reg: RelatorioRegional | None
         _salvar(args.markdown, gerar_markdown(modelo))
 
 
+def _avisar(p: argparse.ArgumentParser, args) -> None:
+    from holofote import avisos
+
+    canais = [c for c in ("telegram", "webhook", "email") if getattr(args, c)]
+    if not canais and not args.previa:
+        p.error("escolha onde avisar: --telegram, --webhook e/ou --email (ou --previa)")
+    aviso = avisos.montar_aviso(carregar_relatorio(args.analise), link=args.link, local=args.titulo)
+    if not aviso.indicios and not args.sempre:
+        _progresso("Nenhum indício novo: nenhum aviso enviado (use --sempre para avisar assim).")
+        return
+    if args.previa:
+        print(avisos.texto_aviso(aviso))
+        return
+
+    async def telegram() -> None:
+        await avisos.enviar_telegram(
+            avisos.texto_aviso(aviso),
+            token=avisos.segredo(avisos.ENV_TELEGRAM_TOKEN),
+            chat=avisos.segredo(avisos.ENV_TELEGRAM_CHAT),
+        )
+
+    async def webhook() -> None:
+        await avisos.enviar_webhook(
+            avisos.payload_webhook(aviso, args.formato),
+            url=avisos.segredo(avisos.ENV_WEBHOOK_URL),
+        )
+
+    async def email() -> None:
+        texto = avisos.texto_aviso(aviso, limite=avisos.LIMITE_EMAIL, max_destaques=20)
+        await asyncio.to_thread(avisos.enviar_email, aviso.titulo, texto)
+
+    # Um canal com problema não impede os outros; no fim, os erros saem todos juntos.
+    envios = {"telegram": telegram, "webhook": webhook, "email": email}
+    erros = []
+    for canal in canais:
+        try:
+            asyncio.run(envios[canal]())
+            _progresso(f"📨 Aviso enviado ({canal}).")
+        except ErroAviso as e:
+            erros.append(str(e))
+    if erros:
+        raise ErroAviso("\n".join(erros))
+
+
 def main() -> None:
     p = _parser()
     args = p.parse_args()
@@ -497,6 +582,9 @@ def main() -> None:
             resumo = resumir(carregar_relatorio(args.analise))
             historico = registrar(Path(args.historico), resumo) if args.historico else [resumo]
             _salvar(args.html, gerar_vitrine(args.titulo, historico))
+
+        elif args.comando == "avisar":
+            _avisar(p, args)
 
         elif args.comando == "indice":
             from holofote.vitrine import carregar_historico, gerar_indice
@@ -568,6 +656,8 @@ def main() -> None:
             _resultado(args, rel=rel)
     except ValueError as e:  # inclui ErroMunicipio: mensagens feitas para o usuário
         p.exit(2, f"holofote: erro: {e}\n")
+    except ErroAviso as e:
+        p.exit(4, f"holofote: erro ao avisar: {e}\n")
     except ErroFonte as e:
         p.exit(
             3,

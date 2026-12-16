@@ -8,6 +8,17 @@ Todas as mudanças relevantes do Holofote. O formato segue o
 
 ### Adicionado
 
+- **Avisos fora do GitHub.** `holofote avisar ANALISE.json --telegram` (ou `--webhook`,
+  `--email`) manda um resumo curto dos indícios novos de uma análise feita com
+  `--novos-desde` (ou de todos, sem comparação): local, período, contagem por gravidade, os
+  mais graves, o lembrete de que indício não é prova e o `--link` do relatório. Sem indício
+  novo nada é enviado, a não ser com `--sempre`; `--previa` só mostra a mensagem. Telegram
+  em texto puro (até 4.096 caracteres, com "…e mais N indícios"); webhook nos formatos
+  `json`, `discord` e `slack`; e-mail por SMTP com TLS obrigatório. Token, URL do webhook e
+  senha vêm só de variáveis de ambiente (`HOLOFOTE_TELEGRAM_TOKEN`,
+  `HOLOFOTE_TELEGRAM_CHAT`, `HOLOFOTE_WEBHOOK_URL`, `HOLOFOTE_SMTP_*`), nunca de argumentos.
+- Modelo do vigia: passo opcional que envia os avisos quando os secrets existem, com o link
+  da issue aberta; `AVISO_SEMANAL: "sim"` manda também um "nada de novo".
 - **Cidades vizinhas automáticas.** `holofote rede --municipios "Uberlândia MG" --vizinhos`
   inclui as prefeituras da mesma região geográfica imediata do IBGE (ou, com
   `--vizinhos intermediaria`, da intermediária), das mais populosas para as menos, até

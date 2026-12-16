@@ -144,6 +144,13 @@ Por baixo, ele usa duas opções que você também pode usar à mão: `--novos-d
 uv run holofote radar --municipio "Uberlândia MG" --de 2024-01-08 --ate 2024-04-07 --novos-desde semana-passada.json --markdown novos.md
 ```
 
+Para quem não usa o GitHub, o vigia também pode **avisar no Telegram**, num webhook do Discord ou do Slack, ou por e-mail, com um resumo curto dos indícios novos e o link do relatório. Tokens e URLs ficam em secrets do repositório, nunca no código ([passo a passo](https://github.com/imneli/holofote/blob/main/docs/vigia.md#receber-avisos-no-telegram)). À mão:
+
+```bash
+# HOLOFOTE_TELEGRAM_TOKEN e HOLOFOTE_TELEGRAM_CHAT definidas no ambiente; analise.json salva com --novos-desde ... --json
+uv run holofote avisar analise.json --telegram --link https://github.com/voce/vigia/issues/7
+```
+
 ## Exportar alertas para planilha
 
 Os comandos `radar`, `rede` e `demo` aceitam `--csv ARQUIVO`. Para experimentar sem internet:
