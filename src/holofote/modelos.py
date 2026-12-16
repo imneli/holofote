@@ -32,8 +32,17 @@ class Contrato(BaseModel):
     tipo_pessoa: str | None = Field(default=None, description="PJ, PF ou PE (estrangeiro)")
     objeto: str
     categoria: str | None = None
+    tipo: str | None = Field(
+        default=None, description="Tipo do instrumento no PNCP (Contrato, Empenho...)"
+    )
     valor_global: float = 0.0
+    valor_inicial: float | None = Field(
+        default=None, description="Valor na assinatura (valorInicial), antes de termos aditivos"
+    )
     data_assinatura: date | None = None
+    vigencia_fim: date | None = Field(
+        default=None, description="Fim da vigência original (dataVigenciaFim)"
+    )
     data_publicacao: date | None = Field(default=None, description="Publicação no PNCP")
     atualizado_em: datetime | None = Field(
         default=None, description="Última atualização no PNCP (dataAtualizacaoGlobal)"
@@ -148,6 +157,34 @@ class OrgaoPublico(BaseModel):
     @property
     def municipal(self) -> bool:
         return self.esfera == "M"
+
+
+class TermoContrato(BaseModel):
+    """Um termo de contrato publicado no PNCP: aditivo, apostilamento, rescisão...
+
+    As qualificações dizem o que o termo alterou, como o órgão informou ao PNCP. Um mesmo
+    termo pode ter várias (ex.: prorrogação com acréscimo).
+    """
+
+    sequencial: int
+    numero: str | None = None
+    tipo: str = Field(default="", description="Ex.: Termo Aditivo, Termo de Apostilamento")
+    objeto: str = ""
+    data_assinatura: date | None = None
+    acrescimo_supressao: bool = Field(
+        default=False, description="Altera quantidades/valor (acréscimo ou supressão)"
+    )
+    vigencia: bool = Field(default=False, description="Altera o prazo (prorrogação)")
+    reajuste: bool = Field(
+        default=False, description="Reajuste, repactuação ou reequilíbrio de preços"
+    )
+    fornecedor: bool = Field(default=False, description="Troca do fornecedor")
+    valor_acrescido: float | None = Field(
+        default=None, description="Quanto o termo somou (negativo = supressão)"
+    )
+    valor_global: float | None = Field(default=None, description="Valor do contrato após o termo")
+    prazo_aditado_dias: int | None = None
+    vigencia_fim: date | None = Field(default=None, description="Fim da vigência do termo")
 
 
 class Severidade(StrEnum):
@@ -272,6 +309,19 @@ class Relatorio(BaseModel):
         description="Data da lista de empresas punidas (CEIS/CNEP, CGU) usada; None = não "
         "foi possível verificar",
     )
+    termos_verificados: int = Field(
+        default=0, description="Contratos cujos termos aditivos foram conferidos no PNCP"
+    )
+    termos_nao_verificados: list[str] = Field(
+        default_factory=list,
+        description="Contratos cujos termos não puderam ser consultados: a regra de aditivos "
+        "não foi aplicada a eles",
+    )
+    termos_fora_do_limite: int = Field(
+        default=0,
+        description="Contratos que ficaram sem os termos conferidos pelo limite de consultas "
+        "ao PNCP (os de menor valor)",
+    )
     aviso: str = (
         "Alertas são indícios estatísticos e cadastrais, não provas de irregularidade. "
         "Sempre confira os documentos originais antes de tirar conclusões."
@@ -325,6 +375,12 @@ class RelatorioRegional(BaseModel):
     grafo: Grafo = Field(default_factory=lambda: Grafo())
     relatorios: list[Relatorio] = Field(description="Relatório individual de cada órgão")
     cnpjs_nao_verificados: list[str] = Field(default_factory=list)
+    termos_nao_verificados: list[str] = Field(
+        default_factory=list, description="Contratos cujos termos não puderam ser consultados"
+    )
+    termos_fora_do_limite: int = Field(
+        default=0, description="Contratos sem os termos conferidos pelo limite de consultas"
+    )
     novos: list[Alerta] | None = Field(
         default=None,
         description="Com --novos-desde: alertas que não estavam na análise anterior",

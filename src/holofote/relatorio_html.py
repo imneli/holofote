@@ -11,6 +11,7 @@ from datetime import datetime
 from html import escape
 
 from holofote.modelos import Alerta, Grafo, GrupoRegional, Relatorio, RelatorioRegional
+from holofote.radar.aditivos import aviso_termos
 from holofote.radar.regras import nome_regra
 from holofote.util import formatar_reais
 
@@ -374,6 +375,11 @@ def _incompleto(falhas: list[str]) -> str:
     )
 
 
+def _nota_termos(rel: Relatorio | RelatorioRegional) -> str:
+    aviso = aviso_termos(len(rel.termos_nao_verificados), rel.termos_fora_do_limite)
+    return f'<div class="aviso">{escape(aviso)}</div>' if aviso else ""
+
+
 def _nota_sancoes(rel: Relatorio) -> str:
     if rel.lista_sancoes:
         return ""
@@ -563,6 +569,7 @@ def gerar_html(rel: Relatorio, max_links: int = 8) -> str:
     )
     corpo = (
         _incompleto(rel.cnpjs_nao_verificados)
+        + _nota_termos(rel)
         + _nota_sancoes(rel)
         + _nota_ia(rel)
         + _destaques(rel.ranking)
@@ -641,6 +648,7 @@ def gerar_html_regional(rel: RelatorioRegional, max_links: int = 8) -> str:
 
     corpo = (
         _incompleto(rel.cnpjs_nao_verificados)
+        + _nota_termos(rel)
         + _grupos(rel.grupos)
         + _destaques(em_varios or rel.ranking, onde)
         + "<section><h2>Órgãos analisados</h2>"
