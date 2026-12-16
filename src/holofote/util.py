@@ -29,6 +29,14 @@ def cnpj_valido(cnpj: str) -> bool:
     return d[12] == digito(d[:12], p1) and d[13] == digito(d[:13], p2)
 
 
+def formatar_cnpj(cnpj: str) -> str:
+    """'12345678000195' -> '12.345.678/0001-95' (devolve como veio se não tiver 14 dígitos)."""
+    d = so_digitos(cnpj)
+    if len(d) != 14:
+        return cnpj
+    return f"{d[:2]}.{d[2:5]}.{d[5:8]}/{d[8:12]}-{d[12:]}"
+
+
 def formatar_reais(valor: float) -> str:
     inteiro = f"{valor:,.2f}"
     return "R$ " + inteiro.replace(",", "X").replace(".", ",").replace("X", ".")

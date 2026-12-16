@@ -6,6 +6,15 @@ Todas as mudanças relevantes do Holofote. O formato segue o
 
 ## [Não lançado]
 
+### Adicionado
+
+- **Pedido de acesso à informação.** `holofote lai ANALISE.json` lista os alertas numerados
+  de uma análise salva com `--json`; com `--alerta N` escreve o pedido à prefeitura pela Lei
+  12.527/2011, com os documentos que confirmam ou derrubam aquele indício (cada regra pede os
+  seus: termos aditivos, pesquisa de preços, consulta à CMED ou à ANP, atas e propostas...),
+  os links dos contratos no PNCP, o prazo legal e o pedido de negativa fundamentada. O texto
+  é neutro: não traz a conclusão do radar nem acusa ninguém. `--saida` salva num arquivo.
+
 ## [0.6.0] - 2026-12-16
 
 ### Adicionado
