@@ -201,7 +201,13 @@ def _parser() -> argparse.ArgumentParser:
         "--regras",
         nargs="*",
         choices=sorted(
-            [*REGRAS, "empresa_punida", "aditivo_acima_do_limite", "remedio_acima_do_teto_cmed"]
+            [
+                *REGRAS,
+                "empresa_punida",
+                "aditivo_acima_do_limite",
+                "remedio_acima_do_teto_cmed",
+                "combustivel_acima_da_anp",
+            ]
         ),
         help="padrão: todas",
     )

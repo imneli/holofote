@@ -8,6 +8,15 @@ Todas as mudanças relevantes do Holofote. O formato segue o
 
 ### Adicionado
 
+- **Regra `combustivel_acima_da_anp`.** Gasolina, etanol ou diesel comprado por litro bem acima
+  do posto mais caro que a ANP pesquisou na cidade (ou no estado, quando a cidade não é
+  pesquisada) entre dois meses antes e um mês depois do resultado. Média acima de 10%, alta
+  acima de 25%; ignora cartão combustível / gerenciamento de frota e erros de unidade. Novo
+  conector `fontes/anp.py` para as planilhas mensais do Levantamento de Preços de
+  Combustíveis da ANP, com cache em disco, e caso fictício no `holofote demo`. Detalhes em
+  [docs/regras-do-radar.md](docs/regras-do-radar.md); investigação dos dados da ANP e
+  validação (155 preços reais comparados, nenhum alerta) em
+  [docs/investigacao-precos.md](docs/investigacao-precos.md).
 - **Regra `remedio_acima_do_teto_cmed`.** Compara o preço homologado de remédios (comprimidos
   e cápsulas) com o preço máximo da tabela da CMED (Anvisa), baixada todo mês da página de
   preços. O teto por comprimido é o maior Preço Fábrica, na maior alíquota de ICMS, entre todas

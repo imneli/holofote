@@ -95,6 +95,45 @@ empresa toda, mas o alerta cai um nível e diz qual CNPJ foi punido.
 **Atenção:** confira a sanção no Portal da Transparência (o código e o processo estão nas
 evidências). Punições podem ser suspensas por decisão judicial antes de a lista ser atualizada.
 
+## `combustivel_acima_da_anp` (alta / média / baixa)
+Gasolina, etanol ou diesel comprado **por litro** a um preço homologado bem acima do posto
+mais caro que a ANP pesquisou na cidade, na mesma época. A referência é externa e pública: o
+[Levantamento de Preços de Combustíveis](https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/precos-revenda-e-de-distribuicao-combustiveis/serie-historica-do-levantamento-de-precos)
+da ANP, em resumos mensais por município e por estado (XLSX, sem chave, guardados no cache).
+
+Como funciona:
+
+1. só olha as compras cujo contrato fala de combustível no objeto (até 40 por órgão, as de
+   maior valor). Para cada uma, baixa os itens no PNCP; para os itens de combustível medidos
+   em litro, baixa o preço homologado. São poucas chamadas a mais, e só quando a regra roda;
+2. reconhece o produto pela descrição: gasolina comum ou aditivada, etanol hidratado, diesel
+   S10 ou S500. Descrição incerta ("diesel", "gasolina") é comparada com o **mais caro** dos
+   possíveis. Ficam de fora álcool 70%/gel, ARLA, óleo lubrificante e 2 tempos, gasolina de
+   aviação e premium, GLP e GNV;
+3. referência = o maior **preço máximo** da ANP de dois meses antes a um mês depois do
+   resultado (o preço homologado vale por meses; o da bomba muda toda semana). Usa o
+   município quando a ANP o pesquisa; senão, o estado;
+4. dispara quando o litro passa do máximo em mais de **10%** (média) ou **25%** (alta) e a
+   diferença nas quantidades homologadas soma pelo menos R$ 1.000. Com a referência do
+   estado, o alerta cai um nível (vira média ou baixa).
+
+O alerta diz o item, o preço por litro, a referência (produto, lugar, mês, média, máximo e
+número de postos), quanto ficou acima e o link do contrato. Um alerta por compra e
+fornecedor; os demais itens vão nas evidências.
+
+**Ignora:** compras de **gerenciamento de frota / cartão combustível** (algum item ou o
+objeto fala em taxa de administração, cartão, gerenciamento, rede credenciada): nelas o litro
+segue a bomba do dia e o que se disputa é a taxa. Também ignora itens fora de litro ("UN",
+"desconto sobre a tabela ANP") e preços acima de 2,5× a referência, que quase sempre são erro
+de unidade (o preço do milheiro de litros ou do total).
+
+**Limites:** a ANP pesquisa cerca de 400 a 460 municípios (capitais e cidades médias); nas
+cidades pequenas a comparação é com o posto mais caro do **estado**, que é uma régua alta.
+Compras com entrega em tanque na zona rural ou pagamento a prazo longo podem custar um pouco
+mais que a bomba. O alerta cita esses casos; confira o edital. Só roda na análise de um órgão
+(`holofote radar`), não na regional. Investigação e números em
+[investigacao-precos.md](investigacao-precos.md#seguimento-combustível-contra-a-anp).
+
 ## `aditivo_acima_do_limite` (média; alta acima de 2× o limite)
 Contrato que cresceu por **termos aditivos de acréscimo** além do que a Lei 14.133/2021
 permite (art. 125): **25%** do valor inicial atualizado, ou **50%** quando o objeto é reforma

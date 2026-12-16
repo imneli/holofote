@@ -279,12 +279,14 @@ async def analisar_rede_de_orgaos(
 def listar_regras() -> str:
     """Explicação de cada regra do radar."""
     from holofote.radar.aditivos import aditivo_acima_do_limite
+    from holofote.radar.combustivel import combustivel_acima_da_anp
     from holofote.radar.remedios import remedio_acima_do_teto_cmed
     from holofote.radar.sancoes import empresa_punida
 
     regras = {
         **REGRAS,
         "empresa_punida": empresa_punida,
+        "combustivel_acima_da_anp": combustivel_acima_da_anp,
         "aditivo_acima_do_limite": aditivo_acima_do_limite,
         "remedio_acima_do_teto_cmed": remedio_acima_do_teto_cmed,
     }
