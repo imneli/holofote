@@ -5,6 +5,9 @@
 #      .github/workflows/vigia.yml
 #   2. Troque CIDADE abaixo pela sua cidade, com a UF.
 #   3. Pronto: ele roda na hora (ao salvar o arquivo) e depois toda segunda-feira.
+#   4. Opcional: para receber os avisos no Telegram, no Discord/Slack ou por e-mail, crie os
+#      secrets do repositório (HOLOFOTE_TELEGRAM_TOKEN e HOLOFOTE_TELEGRAM_CHAT, por exemplo).
+#      Sem eles, o passo de avisos não faz nada.
 name: Vigia do Holofote
 
 on:
@@ -25,6 +28,10 @@ env:
   # onde cada secretaria publica com CNPJ próprio.
   CIDADE_INTEIRA: "nao"
   DIAS: "90" # analisa os contratos dos últimos N dias
+  # Avisos (Telegram, webhook, e-mail): "sim" manda um "nada de novo" nas semanas sem
+  # indício novo, para você saber que o vigia rodou. "nao": só avisa quando há novidade.
+  AVISO_SEMANAL: "nao"
+  WEBHOOK_FORMATO: "discord" # com o secret HOLOFOTE_WEBHOOK_URL: discord, slack ou json
 
 concurrency:
   group: vigia
@@ -91,6 +98,7 @@ jobs:
           path: relatorio.html
 
       - name: Abre uma issue se houver indícios novos
+        id: issue
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -109,7 +117,8 @@ jobs:
               echo
               echo "📄 Relatório completo (HTML): ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
             } > corpo.md
-            gh issue create --title "$titulo ($(date +%d/%m/%Y))" --body-file corpo.md
+            url=$(gh issue create --title "$titulo ($(date +%d/%m/%Y))" --body-file corpo.md)
+            echo "url=$url" >> "$GITHUB_OUTPUT"
           else
             echo "Nenhum indício novo nesta semana."
           fi
@@ -122,3 +131,39 @@ jobs:
           git add dados/ultima-analise.json dados/historico.jsonl vitrine/index.html
           git commit -m "Análise de $(date +%d/%m/%Y)" || echo "Nada mudou."
           git push
+
+      # Depois de guardar a análise: se o envio falhar, a execução fica vermelha, mas a
+      # comparação da próxima semana não se perde. Cada canal só roda se os seus secrets
+      # existirem; os secrets ficam só neste passo, não no resto do workflow.
+      - name: Avisa no Telegram, webhook ou e-mail (se configurado)
+        env:
+          HOLOFOTE_TELEGRAM_TOKEN: ${{ secrets.HOLOFOTE_TELEGRAM_TOKEN }}
+          HOLOFOTE_TELEGRAM_CHAT: ${{ secrets.HOLOFOTE_TELEGRAM_CHAT }}
+          HOLOFOTE_WEBHOOK_URL: ${{ secrets.HOLOFOTE_WEBHOOK_URL }}
+          HOLOFOTE_SMTP_HOST: ${{ secrets.HOLOFOTE_SMTP_HOST }}
+          HOLOFOTE_SMTP_PORTA: ${{ secrets.HOLOFOTE_SMTP_PORTA }}
+          HOLOFOTE_SMTP_USUARIO: ${{ secrets.HOLOFOTE_SMTP_USUARIO }}
+          HOLOFOTE_SMTP_SENHA: ${{ secrets.HOLOFOTE_SMTP_SENHA }}
+          HOLOFOTE_EMAIL_PARA: ${{ secrets.HOLOFOTE_EMAIL_PARA }}
+          LINK: ${{ steps.issue.outputs.url || format('{0}/{1}/actions/runs/{2}', github.server_url, github.repository, github.run_id) }}
+        run: |
+          canais=()
+          if [ -n "$HOLOFOTE_TELEGRAM_TOKEN" ] && [ -n "$HOLOFOTE_TELEGRAM_CHAT" ]; then
+            canais+=(--telegram)
+          fi
+          if [ -n "$HOLOFOTE_WEBHOOK_URL" ]; then
+            canais+=(--webhook --formato "$WEBHOOK_FORMATO")
+          fi
+          if [ -n "$HOLOFOTE_SMTP_HOST" ] && [ -n "$HOLOFOTE_EMAIL_PARA" ]; then
+            canais+=(--email)
+          fi
+          if [ ${#canais[@]} -eq 0 ]; then
+            echo "Nenhum aviso configurado (veja 'Receber avisos' em docs/vigia.md)."
+            exit 0
+          fi
+          sempre=()
+          if [ "$AVISO_SEMANAL" = "sim" ]; then
+            sempre=(--sempre)
+          fi
+          uvx --from 'holofote>=0.5' holofote avisar dados/ultima-analise.json "${canais[@]}" \
+            "${sempre[@]}" --titulo "${CIDADE% *} (${CIDADE##* })" --link "$LINK"

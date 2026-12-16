@@ -91,7 +91,7 @@ público. Diferente das outras regras, é irregularidade de fato, não só indí
 
 **Pronto quando:** um repositório de exemplo recebe uma issue automática por semana.
 
-## Etapa 6: v0.5, mais indícios e uma vitrine mais viva (em andamento)
+## Etapa 6: v0.5, mais indícios e uma vitrine mais viva (quase pronta)
 
 Desenvolvida em paralelo: cada frente numa branch própria, revisada e testada com dados reais
 antes de entrar na `main`.
@@ -103,6 +103,21 @@ antes de entrar na `main`.
 | C. Preço entre cidades | `feat/preco-entre-cidades` | Investigação dos itens das compras no PNCP (preço unitário e código do catálogo) e, se der, regra que compara o preço do mesmo item entre órgãos | Relatório da investigação e, se viável, regra com testes |
 | D. Cidades vizinhas ✅ | `feat/vizinhos` | `holofote rede --municipios "Uberlândia MG" --vizinhos`: inclui as cidades da mesma região (IBGE), na CLI e no MCP | Uberlândia acha a sua região sozinha |
 | E. Mais cidades na vitrine | `main` | Novas entradas em `site/cidades.json` | 👤 Escolher as cidades |
+
+---
+
+## Etapa 7: v0.6, preço contra referência oficial e avisos fora do GitHub (em andamento)
+
+A investigação da frente C ([investigacao-precos.md](investigacao-precos.md)) mostrou que
+comparar preço entre prefeituras só com o PNCP não é justo. O caminho é comparar com tabelas
+oficiais, produto por produto.
+
+| Frente | Branch | O que entrega |
+|---|---|---|
+| F. Combustível × ANP | `feat/preco-combustivel-anp` | Regra `combustivel_acima_da_anp`: litro pago bem acima do preço que a ANP levantou na cidade (ou no estado) na mesma época |
+| G. Remédio × CMED | `feat/preco-remedios-cmed` | Regra `remedio_acima_do_teto_cmed`: unidade comprada acima do teto de venda ao governo (PMVG/PF), só quando dá para casar a apresentação com segurança |
+| H. Avisos | `feat/avisos` | `holofote avisar`: manda os indícios novos para Telegram ou webhook (Discord/Slack), e o vigia avisa sozinho quando há segredos configurados |
+| I. Diário oficial | `feat/querido-diario` | Investigação com o Querido Diário e, se der, regra `contrato_fora_do_pncp`: extrato no diário oficial que não aparece no PNCP |
 
 ---
 

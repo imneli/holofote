@@ -8,13 +8,37 @@ Todas as mudanças relevantes do Holofote. O formato segue o
 
 ### Adicionado
 
-- Regra `combustivel_acima_da_anp`: gasolina, etanol ou diesel comprado por litro bem acima
+- **Regra `combustivel_acima_da_anp`.** Gasolina, etanol ou diesel comprado por litro bem acima
   do posto mais caro que a ANP pesquisou na cidade (ou no estado, quando a cidade não é
   pesquisada) entre dois meses antes e um mês depois do resultado. Média acima de 10%, alta
   acima de 25%; ignora cartão combustível / gerenciamento de frota e erros de unidade. Novo
   conector `fontes/anp.py` para as planilhas mensais do Levantamento de Preços de
   Combustíveis da ANP, com cache em disco. Detalhes em
   [docs/regras-do-radar.md](docs/regras-do-radar.md).
+- **Regra `remedio_acima_do_teto_cmed`.** Compara o preço homologado de remédios (comprimidos
+  e cápsulas) com o preço máximo da tabela da CMED (Anvisa), baixada todo mês da página de
+  preços. O teto por comprimido é o maior Preço Fábrica, na maior alíquota de ICMS, entre todas
+  as marcas e caixas da mesma substância e dose; o casamento só aceita itens com princípio
+  ativo, dose e unidade por comprimido inequívocos. O alerta mostra o item como está no PNCP,
+  a apresentação da CMED usada, o teto por unidade, a lista (mês e coluna), quanto acima e o
+  link do contrato. Roda só quando selecionada (ou sem filtro de regras). Novo conector
+  `fontes/cmed.py` (lê o XLSX sem dependência nova) e caso fictício no `holofote demo`.
+
+## [0.5.0] - 2026-12-16
+
+### Adicionado
+
+- **Avisos fora do GitHub.** `holofote avisar ANALISE.json --telegram` (ou `--webhook`,
+  `--email`) manda um resumo curto dos indícios novos de uma análise feita com
+  `--novos-desde` (ou de todos, sem comparação): local, período, contagem por gravidade, os
+  mais graves, o lembrete de que indício não é prova e o `--link` do relatório. Sem indício
+  novo nada é enviado, a não ser com `--sempre`; `--previa` só mostra a mensagem. Telegram
+  em texto puro (até 4.096 caracteres, com "…e mais N indícios"); webhook nos formatos
+  `json`, `discord` e `slack`; e-mail por SMTP com TLS obrigatório. Token, URL do webhook e
+  senha vêm só de variáveis de ambiente (`HOLOFOTE_TELEGRAM_TOKEN`,
+  `HOLOFOTE_TELEGRAM_CHAT`, `HOLOFOTE_WEBHOOK_URL`, `HOLOFOTE_SMTP_*`), nunca de argumentos.
+- Modelo do vigia: passo opcional que envia os avisos quando os secrets existem, com o link
+  da issue aberta; `AVISO_SEMANAL: "sim"` manda também um "nada de novo".
 - **Cidades vizinhas automáticas.** `holofote rede --municipios "Uberlândia MG" --vizinhos`
   inclui as prefeituras da mesma região geográfica imediata do IBGE (ou, com
   `--vizinhos intermediaria`, da intermediária), das mais populosas para as menos, até
@@ -22,6 +46,15 @@ Todas as mudanças relevantes do Holofote. O formato segue o
   o Holofote avisa quais cidades entraram e quais ficaram de fora. O comando
   `holofote vizinhos "Cidade UF"` só lista a região. No MCP: `listar_cidades_vizinhas` e
   `analisar_cidade_e_vizinhas`.
+- Regra `aditivo_acima_do_limite`: contratos cujos termos aditivos de acréscimo passam de
+  25% do valor inicial atualizado (50% em reforma de edifício ou equipamento), como limita a
+  Lei 14.133/2021 (art. 125). Lê os termos de cada contrato na API de integração do PNCP e
+  deixa de fora prorrogações, renovações e reajustes, que também aumentam o valor de forma
+  legítima. Só consulta contratos que não são empenho, de pelo menos R$ 10 mil: até 300 por
+  órgão e, na análise regional, até 400 para a região toda (os de maior valor). O relatório
+  avisa quantos contratos ficaram sem os termos conferidos, por falha ou pelo limite.
+- Contratos guardam o valor inicial e o tipo do instrumento (contrato, empenho...). A base
+  local de contratos muda de versão e é baixada de novo na primeira análise.
 - Comando `holofote indice`: monta a página de entrada da vitrine, com um cartão por cidade.
 - Workflow `vitrine.yml`: atualiza sozinho, toda segunda-feira, a vitrine pública do projeto.
   Analisa as cidades de `site/cidades.json` uma de cada vez e publica só os números; o
@@ -37,6 +70,12 @@ Todas as mudanças relevantes do Holofote. O formato segue o
   não se comparam), então a regra não foi criada.
 - Conector `ItensPNCP` (`fontes/pncp_itens.py`): itens de uma compra e o preço unitário
   homologado de cada um, base para futuras regras de preço com referência externa (CMED, ANP).
+
+### Corrigido
+
+- IBGE: o Holofote tenta de novo quando o IBGE responde 403, o que às vezes acontece por
+  alguns segundos com os servidores compartilhados do GitHub Actions. Antes a análise
+  desistia na hora (foi o que derrubou a vitrine do Rio de Janeiro em 15/12).
 
 ## [0.4.1] - 2026-12-15
 
@@ -169,5 +208,6 @@ Primeira versão pública.
 - Servidor MCP com 5 ferramentas para Claude e outros agentes.
 - Cache em disco das consultas à Receita.
 
-[Não lançado]: https://github.com/imneli/holofote/compare/v0.1.0...HEAD
+[Não lançado]: https://github.com/imneli/holofote/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/imneli/holofote/compare/v0.4.1...v0.5.0
 [0.1.0]: https://github.com/imneli/holofote/releases/tag/v0.1.0

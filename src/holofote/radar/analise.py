@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import asyncio
+import re
 from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date
 
-from holofote.fontes import PNCP, CadastroSancoes, ConsultaCNPJ, ItensPNCP, PrecosANP
+from holofote.fontes import PNCP, CadastroSancoes, ConsultaCNPJ, ItensPNCP, ListaCMED, PrecosANP
 from holofote.fontes.anp import TabelaANP
 from holofote.fontes.base_contratos import contratos_do_orgao
 from holofote.fontes.pncp_itens import ItemCompra
@@ -20,7 +22,9 @@ from holofote.modelos import (
     ResumoIA,
     RiscoFornecedor,
     Sancao,
+    TermoContrato,
 )
+from holofote.radar.aditivos import MAXIMO_CONTRATOS, aditivo_acima_do_limite, elegiveis_aditivos
 from holofote.radar.combustivel import (
     anos_da_janela,
     combustivel_acima_da_anp,
@@ -29,13 +33,24 @@ from holofote.radar.combustivel import (
 )
 from holofote.radar.grafo import montar_grafo
 from holofote.radar.regras import REGRAS, candidatos_fracionamento
+from holofote.radar.remedios import IndiceCMED, casar, remedio_acima_do_teto_cmed
 from holofote.radar.sancoes import empresa_punida
 from holofote.util import so_digitos
 
 _ORDEM = {"alta": 0, "media": 1, "baixa": 2}
-REGRAS_COM_FONTE_PROPRIA = {"empresa_punida", "combustivel_acima_da_anp"}
-"""Regras que precisam de dados além de contratos + cadastro (o CEIS/CNEP da CGU; os itens
-das compras no PNCP e os preços de combustível da ANP)."""
+REGRAS_COM_FONTE_PROPRIA = {
+    "empresa_punida",
+    "aditivo_acima_do_limite",
+    "remedio_acima_do_teto_cmed",
+    "combustivel_acima_da_anp",
+}
+"""Regras que precisam de dados além de contratos + cadastro (o CEIS/CNEP da CGU, os termos
+aditivos do PNCP, a lista de preços da CMED, os preços de combustível da ANP e os itens das
+compras no PNCP)."""
+MAXIMO_COMPRAS_REMEDIOS = 40
+"""Compras de remédio cujos itens são baixados por análise (1 chamada ao PNCP cada, mais 1 por
+item casado com a CMED): o PNCP limita requisições (HTTP 429)."""
+_OBJETO_REMEDIO = re.compile(r"medicament|f[aá]rmaco|farmac[eê]utic|rem[eé]dio", re.IGNORECASE)
 PESOS = {"alta": 5, "media": 3, "baixa": 1}
 # Indícios de naturezas diferentes se reforçam: cada regra distinta além da primeira soma isto.
 BONUS_REGRA_DISTINTA = 3
@@ -104,6 +119,15 @@ class Coleta:
     sancoes: dict[str, list[Sancao]] = field(default_factory=dict)
     lista_sancoes: date | None = None
     """Data da lista CEIS/CNEP consultada; None = não foi possível consultar."""
+    cmed: IndiceCMED | None = None
+    """Lista de preços da CMED; None = regra de remédios não rodou ou a lista falhou."""
+    itens_remedios: list[ItemCompra] = field(default_factory=list)
+    """Itens de remédio casados com a CMED, com o preço homologado."""
+    termos: dict[str, list[TermoContrato]] = field(default_factory=dict)
+    """Termos (aditivos, apostilamentos) dos contratos consultados, por id do contrato."""
+    termos_nao_verificados: list[str] = field(default_factory=list)
+    termos_fora_do_limite: int = 0
+    """Contratos elegíveis que ficaram sem os termos conferidos pelo limite de consultas."""
     itens_combustivel: list[ItemCompra] = field(default_factory=list)
     """Itens de combustível das compras do órgão, com o preço homologado."""
     precos_anp: TabelaANP | None = None
@@ -126,10 +150,12 @@ async def coletar(
     pncp: PNCP,
     cnpj: ConsultaCNPJ,
     sancoes: CadastroSancoes | None = None,
-    itens: ItensPNCP | None = None,
+    cmed: ListaCMED | None = None,
     anp: PrecosANP | None = None,
+    itens: ItensPNCP | None = None,
     limite_contratos: int = 2000,
     verificar_fracionamento: bool = True,
+    verificar_aditivos: bool = True,
     recarregar: bool = False,
     avisar: Callable[[str], None] = lambda _msg: None,
 ) -> Coleta:
@@ -164,8 +190,12 @@ async def coletar(
         except ErroFonte as e:
             avisar(f"⚠️  Lista de empresas punidas indisponível ({e}); seguindo sem ela.")
     coleta = Coleta(cnpj_orgao, contratos, empresas, falhas, punidas, lista)
-    if itens is not None and anp is not None:
-        await _coletar_combustivel(coleta, itens, anp, avisar)
+    if cmed is not None:
+        await _remedios(coleta, cmed, itens or ItensPNCP(), avisar)
+    if anp is not None:
+        await _coletar_combustivel(coleta, itens or ItensPNCP(), anp, avisar)
+    if verificar_aditivos:
+        await conferir_termos(pncp, [coleta], MAXIMO_CONTRATOS, avisar)
     return coleta
 
 
@@ -193,6 +223,85 @@ async def _coletar_combustivel(
     coleta.itens_combustivel = achados
 
 
+async def conferir_termos(
+    pncp: PNCP,
+    coletas: list[Coleta],
+    orcamento: int,
+    avisar: Callable[[str], None] = lambda _msg: None,
+) -> None:
+    """Busca os termos aditivos dos contratos de maior valor, até `orcamento` contratos no
+    total (somando todos os órgãos), e guarda em cada coleta o que achou e o que faltou."""
+    elegiveis = sorted(
+        ((c, col) for col in coletas for c in elegiveis_aditivos(col.contratos)),
+        key=lambda par: (-(par[0].valor_inicial or par[0].valor_global), par[0].id),
+    )
+    escolhidos = elegiveis[:orcamento]
+    if not escolhidos:
+        return
+    avisar(f"Conferindo os termos aditivos de {len(escolhidos)} contratos...")
+    termos, sem_termos = await pncp.termos_dos_contratos({c.id for c, _ in escolhidos})
+    if sem_termos:
+        avisar(f"⚠️  Termos de {len(sem_termos)} contrato(s) indisponíveis; seguindo sem eles.")
+    if fora := len(elegiveis) - len(escolhidos):
+        avisar(f"⚠️  {fora} contrato(s) de menor valor ficaram sem os termos conferidos (limite).")
+    falhou = set(sem_termos)
+    for col in coletas:
+        ids = {c.id for c in col.contratos}
+        col.termos = {k: v for k, v in termos.items() if k in ids}
+        col.termos_nao_verificados = sorted(ids & falhou)
+        col.termos_fora_do_limite = sum(1 for _, dona in elegiveis[orcamento:] if dona is col)
+
+
+def compras_de_remedio(contratos: list[Contrato]) -> list[str]:
+    """Compras de origem de contratos de remédio, das que têm mais contratos para as que têm
+    menos (as primeiras são as atas de registro de preço com vários fornecedores)."""
+    contagem: dict[str, int] = defaultdict(int)
+    for c in contratos:
+        if c.compra_id and _OBJETO_REMEDIO.search(c.objeto):
+            contagem[c.compra_id] += 1
+    return sorted(contagem, key=lambda k: (-contagem[k], k))
+
+
+async def _remedios(
+    coleta: Coleta, cmed: ListaCMED, itens: ItensPNCP, avisar: Callable[[str], None]
+) -> None:
+    """Baixa a lista CMED e os itens das compras de remédio, e o preço homologado só dos itens
+    que casaram com a CMED. Falha de fonte vira aviso: a análise segue sem a regra."""
+    compras = compras_de_remedio(coleta.contratos)
+    if not compras:
+        return
+    try:
+        avisar("Baixando a lista de preços de remédios da CMED (Anvisa)...")
+        indice = IndiceCMED.montar(await cmed.carregar())
+    except ErroFonte as e:
+        avisar(f"⚠️  Lista de preços da CMED indisponível ({e}); seguindo sem ela.")
+        return
+    if len(compras) > MAXIMO_COMPRAS_REMEDIOS:
+        avisar(
+            f"⚠️  {len(compras)} compras de remédio; conferindo os itens das "
+            f"{MAXIMO_COMPRAS_REMEDIOS} com mais contratos."
+        )
+        compras = compras[:MAXIMO_COMPRAS_REMEDIOS]
+    avisar(f"Conferindo os itens de {len(compras)} compra(s) de remédio no PNCP...")
+    sem = asyncio.Semaphore(3)
+
+    async def da_compra(compra_id: str) -> list[ItemCompra]:
+        async with sem:
+            try:
+                return await itens.itens(compra_id)
+            except (ErroFonte, ValueError):
+                return []
+
+    lotes = await asyncio.gather(*(da_compra(c) for c in compras))
+    casados = [i for lote in lotes for i in lote if i.tem_resultado and casar(i, indice)]
+    try:
+        coleta.itens_remedios = await itens.com_resultados(casados, concorrencia=3)
+    except ErroFonte as e:
+        avisar(f"⚠️  Preços homologados indisponíveis no PNCP ({e}); seguindo sem eles.")
+        return
+    coleta.cmed = indice
+
+
 def montar_relatorio(
     coleta: Coleta,
     data_inicial: date,
@@ -205,6 +314,10 @@ def montar_relatorio(
     alertas = aplicar_regras(coleta.contratos, coleta.empresas, regras)
     if not regras or "empresa_punida" in regras:
         alertas += empresa_punida(coleta.contratos, coleta.sancoes)
+    if coleta.cmed is not None and (not regras or "remedio_acima_do_teto_cmed" in regras):
+        alertas += remedio_acima_do_teto_cmed(coleta.contratos, coleta.itens_remedios, coleta.cmed)
+    if not regras or "aditivo_acima_do_limite" in regras:
+        alertas += aditivo_acima_do_limite(coleta.contratos, coleta.termos)
     if (not regras or "combustivel_acima_da_anp" in regras) and coleta.precos_anp:
         alertas += combustivel_acima_da_anp(
             coleta.contratos, coleta.itens_combustivel, coleta.precos_anp
@@ -229,6 +342,10 @@ def montar_relatorio(
         ia=ia,
         cnpjs_nao_verificados=coleta.falhas,
         lista_sancoes=coleta.lista_sancoes,
+        lista_cmed=coleta.cmed.tabela.referencia if coleta.cmed else None,
+        termos_verificados=len(coleta.termos),
+        termos_nao_verificados=coleta.termos_nao_verificados,
+        termos_fora_do_limite=coleta.termos_fora_do_limite,
     )
 
 
@@ -240,8 +357,9 @@ async def analisar_orgao(
     pncp: PNCP | None = None,
     cnpj: ConsultaCNPJ | None = None,
     sancoes: CadastroSancoes | None = None,
-    itens: ItensPNCP | None = None,
+    cmed: ListaCMED | None = None,
     anp: PrecosANP | None = None,
+    itens: ItensPNCP | None = None,
     limite_contratos: int = 2000,
     regras: list[str] | None = None,
     progresso: Callable[[str], None] | None = None,
@@ -260,10 +378,14 @@ async def analisar_orgao(
         pncp=pncp or PNCP(),
         cnpj=cnpj or ConsultaCNPJ(),
         sancoes=sancoes if sancoes is not None else CadastroSancoes(),
-        itens=(itens or ItensPNCP()) if combustivel else None,
+        cmed=(cmed or ListaCMED())
+        if not regras or "remedio_acima_do_teto_cmed" in regras
+        else None,
         anp=(anp or PrecosANP()) if combustivel else None,
+        itens=itens or ItensPNCP(),
         limite_contratos=limite_contratos,
         verificar_fracionamento=not regras or "fracionamento" in regras,
+        verificar_aditivos=not regras or "aditivo_acima_do_limite" in regras,
         avisar=progresso or (lambda _msg: None),
     )
     alertas_ia: list[Alerta] = []

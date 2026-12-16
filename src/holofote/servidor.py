@@ -241,8 +241,9 @@ async def analisar_orgao_publico(
 
     Cruza contratos do PNCP com o cadastro dos fornecedores e aplica regras como:
     empresa recém-aberta, sócios em comum entre fornecedores, valor atípico,
-    concentração em um fornecedor, capital social incompatível e empresa punida
-    (CEIS/CNEP, da CGU) contratada durante a punição.
+    concentração em um fornecedor, capital social incompatível, empresa punida
+    (CEIS/CNEP, da CGU) contratada durante a punição e termos aditivos de acréscimo acima
+    do limite da Lei 14.133/2021.
     Pode levar alguns minutos em órgãos grandes.
     """
     return await analisar_orgao(
@@ -277,13 +278,17 @@ async def analisar_rede_de_orgaos(
 @mcp.resource("holofote://regras")
 def listar_regras() -> str:
     """Explicação de cada regra do radar."""
+    from holofote.radar.aditivos import aditivo_acima_do_limite
     from holofote.radar.combustivel import combustivel_acima_da_anp
+    from holofote.radar.remedios import remedio_acima_do_teto_cmed
     from holofote.radar.sancoes import empresa_punida
 
     regras = {
         **REGRAS,
         "empresa_punida": empresa_punida,
         "combustivel_acima_da_anp": combustivel_acima_da_anp,
+        "aditivo_acima_do_limite": aditivo_acima_do_limite,
+        "remedio_acima_do_teto_cmed": remedio_acima_do_teto_cmed,
     }
     return "\n\n".join(f"## {nome}\n{(fn.__doc__ or '').strip()}" for nome, fn in regras.items())
 

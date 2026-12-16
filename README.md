@@ -144,6 +144,13 @@ Por baixo, ele usa duas opções que você também pode usar à mão: `--novos-d
 uv run holofote radar --municipio "Uberlândia MG" --de 2024-01-08 --ate 2024-04-07 --novos-desde semana-passada.json --markdown novos.md
 ```
 
+Para quem não usa o GitHub, o vigia também pode **avisar no Telegram**, num webhook do Discord ou do Slack, ou por e-mail, com um resumo curto dos indícios novos e o link do relatório. Tokens e URLs ficam em secrets do repositório, nunca no código ([passo a passo](https://github.com/imneli/holofote/blob/main/docs/vigia.md#receber-avisos-no-telegram)). À mão:
+
+```bash
+# HOLOFOTE_TELEGRAM_TOKEN e HOLOFOTE_TELEGRAM_CHAT definidas no ambiente; analise.json salva com --novos-desde ... --json
+uv run holofote avisar analise.json --telegram --link https://github.com/voce/vigia/issues/7
+```
+
 ## Exportar alertas para planilha
 
 Os comandos `radar`, `rede` e `demo` aceitam `--csv ARQUIVO`. Para experimentar sem internet:
@@ -205,6 +212,8 @@ Aí é só perguntar: *"Analise os contratos da prefeitura de Exemplo no último
 | `mei_acima_do_limite` | MEI recebendo mais que o faturamento anual permitido |
 | `empresa_punida` | Contrato com empresa que cumpria punição que impede contratar com o governo (CEIS/CNEP, da CGU), considerando o alcance da punição |
 | `combustivel_acima_da_anp` | Litro de gasolina, etanol ou diesel homologado bem acima do posto mais caro que a ANP pesquisou na cidade (ou no estado) na mesma época |
+| `aditivo_acima_do_limite` | Contrato que cresceu por termos aditivos além do limite legal de 25% (50% em reformas), sem contar prorrogações e reajustes (Lei 14.133, art. 125) |
+| `remedio_acima_do_teto_cmed` | Remédio (comprimido ou cápsula) comprado acima do preço máximo da tabela da CMED (Anvisa) |
 | `situacao_irregular` | Contrato assinado com CNPJ já baixado ou inapto |
 | `empresa_recente` | Empresa aberta pouco antes de ser contratada |
 | `capital_incompativel` | Contratos muito maiores que o capital social |
@@ -237,7 +246,7 @@ O raciocínio, os limites e os falsos positivos conhecidos de cada regra estão 
 
 ```
 src/holofote/
-├── fontes/        conectores: PNCP, BrasilAPI (Receita), IBGE, CEIS/CNEP (CGU), preços da ANP → modelos comuns
+├── fontes/        conectores: PNCP, BrasilAPI (Receita), IBGE, CEIS/CNEP (CGU), CMED, preços da ANP → modelos comuns
 ├── radar/         regras (funções puras), limites legais, ranking, grafo e análise regional
 ├── servidor.py    servidor MCP
 ├── cli.py         linha de comando
@@ -256,7 +265,7 @@ Dá para ajudar mesmo sem programar muito. Criar uma regra nova é escrever **um
 
 ## Fontes de dados
 
-[PNCP](https://pncp.gov.br/api/consulta/swagger-ui/index.html) · [BrasilAPI](https://brasilapi.com.br) (dados abertos da Receita Federal) · [IBGE](https://servicodados.ibge.gov.br/api/docs/localidades) · [CEIS e CNEP](https://portaldatransparencia.gov.br/download-de-dados) (empresas punidas, CGU) · [Levantamento de Preços de Combustíveis](https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/precos-revenda-e-de-distribuicao-combustiveis/serie-historica-do-levantamento-de-precos) (ANP)
+[PNCP](https://pncp.gov.br/api/consulta/swagger-ui/index.html) · [BrasilAPI](https://brasilapi.com.br) (dados abertos da Receita Federal) · [IBGE](https://servicodados.ibge.gov.br/api/docs/localidades) · [CEIS e CNEP](https://portaldatransparencia.gov.br/download-de-dados) (empresas punidas, CGU) · [CMED](https://www.gov.br/anvisa/pt-br/assuntos/medicamentos/cmed/precos) (preços máximos de remédios, Anvisa) · [Levantamento de Preços de Combustíveis](https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/precos-revenda-e-de-distribuicao-combustiveis/serie-historica-do-levantamento-de-precos) (ANP)
 
 ## Licença
 

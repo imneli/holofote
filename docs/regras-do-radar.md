@@ -134,6 +134,161 @@ mais que a bomba. O alerta cita esses casos; confira o edital. Só roda na anál
 (`holofote radar`), não na regional. Investigação e números em
 [investigacao-precos.md](investigacao-precos.md#combustível-contra-a-anp).
 
+## `aditivo_acima_do_limite` (média; alta acima de 2× o limite)
+Contrato que cresceu por **termos aditivos de acréscimo** além do que a Lei 14.133/2021
+permite (art. 125): **25%** do valor inicial atualizado, ou **50%** quando o objeto é reforma
+de edifício ou de equipamento. Passar disso é um indício objetivo: o certo seria uma nova
+contratação.
+
+**De onde vêm os dados.** A consulta de contratos do PNCP não ajuda aqui: o valor global que
+ela devolve **não muda** quando sai um aditivo (em ~9 mil contratos de duas prefeituras,
+nenhum tinha valor global diferente do inicial, mesmo com aditivos publicados). Por isso a
+regra lê os termos de cada contrato na API de integração
+(`/api/pncp/v1/orgaos/{cnpj}/contratos/{ano}/{sequencial}/termos`). Cada termo traz o tipo
+(termo aditivo, apostilamento, rescisão...), o texto, marcas do que alterou
+(acréscimo/supressão, vigência, reajuste, fornecedor), o valor acrescido, o valor global
+depois do termo e os dias de prazo. Para poupar requisições (o PNCP limita com HTTP 429),
+só são consultados contratos que não são empenho, de pelo menos R$ 10 mil, até os 300 de
+maior valor por análise; as respostas ficam em cache por um dia. Na prática, 90 dias de uma
+prefeitura de cidade grande deram ~750 contratos e 74 consultas de termos. Na análise
+regional (`holofote rede`, usada pelo vigia e pela vitrine com `--cidade-inteira`), o limite
+é de **400 contratos para a região toda**, escolhidos pelo maior valor, seja de qual órgão
+for: uma capital com 15 órgãos faria milhares de consultas. O relatório diz, no aviso de
+lacunas, quantos contratos ficaram sem os termos conferidos por causa do limite e quantos
+falharam.
+
+**A armadilha: o valor de um contrato também cresce de forma legítima.** Um serviço contínuo
+renovado por mais 12 meses dobra de valor, e reajustes corrigem preços; nada disso é
+acréscimo. A regra só soma termos que são, ao mesmo tempo:
+
+- **termo aditivo** (acréscimo de quantidade exige aditivo; apostilamento marcado como
+  acréscimo é quase sempre erro de preenchimento ou reforço de empenho);
+- marcados como **acréscimo/supressão**, com **valor positivo** (supressões não compensam
+  acréscimos, mas também não entram na conta);
+- **sem sinal de prorrogação**: marca de vigência, texto com "prorrogação", "renovação",
+  "para o ano de 2026" ou "art. 107" (o artigo da prorrogação de serviços contínuos), 300
+  dias ou mais de prazo, ou vigência do termo terminando mais de 30 dias depois do fim
+  original do contrato. Na prática, muitos órgãos publicam a renovação anual só como
+  "acréscimo" de ~100%; prazos curtos, ao contrário, são comuns em aditivos de acréscimo de
+  verdade (o campo costuma trazer a vigência do próprio termo);
+- **sem falar de preço** no texto (reajuste, repactuação, reequilíbrio, índices como INPC);
+- com um valor que **não parece ser o total do contrato** posto no campo errado.
+
+Quando o mesmo aditivo acrescenta e suprime itens, a conta usa só o valor acrescido
+(acréscimos e supressões não se compensam, no entendimento do TCU), e o alerta avisa que o
+saldo líquido cresceu menos.
+
+Termos mistos ("prorrogação e acréscimo") ficam de fora porque não dá para separar quanto é
+de cada coisa: a regra prefere deixar de apontar a acusar sem base. Eles aparecem nas
+evidências, com o motivo.
+
+**Base de cálculo.** O valor inicial **atualizado**: o da assinatura, mais os reajustes
+publicados (um reajuste acima de 30% do valor inicial num termo só é tratado como erro e
+ignorado). Se um termo **retifica o valor** do contrato (ex. real: contrato de 5 anos
+publicado com o valor de 1 ano e corrigido depois por apostila), o valor corrigido vira a
+base.
+
+**Contrato renovado.** Cada período de vigência é contado à parte: acréscimos feitos
+antes e depois de uma renovação não se somam (há entendimento de que o limite vale para o
+valor de cada período; ficamos com a leitura que aponta menos). Vale o período com a maior
+soma, e o total de todos os períodos vai nas evidências. Só abre período novo a prorrogação
+de ~1 ano (300 dias ou mais, ou sem datas para saber); a prorrogação curta de uma obra
+atrasada ("mais 2 meses") não zera a conta. Termos de rescisão, que o PNCP marca como
+"vigência", não contam como prorrogação.
+
+**Gravidade.**
+
+- **Média:** acréscimos acima do limite (com 0,5 ponto percentual de folga para
+  arredondamento).
+- **Alta:** acima do dobro do limite (50%, ou 100% em reforma).
+- **Cai um nível** se algum aditivo somado veio marcado também como "reajuste" (há órgãos que
+  marcam isso em todo aditivo; ele só entra na soma quando o texto fala apenas de aumento de
+  quantidade, como "inclusão de novos postos") e se o contrato é um credenciamento, em que o
+  valor costuma ser só uma estimativa da demanda.
+- **Sem alerta** se todos os aditivos somados dizem o próprio percentual ("acréscimo de 20%")
+  e a soma deles cabe no limite: o órgão calculou sobre uma base que não aparece no PNCP.
+
+**Limite de 50%.** Vale quando o objeto do contrato fala em reforma ou restauro ("reforma
+da escola", "reformas em equipamentos", "restauro do teatro"), mas não em "reforma
+tributária/administrativa/agrária". Na
+dúvida, a regra fica com o limite maior.
+
+**Testando em dados reais.** Na prefeitura de uma cidade grande, 12 meses de contratos
+(~3.600, dos quais ~330 elegíveis, ~180 termos) não geraram alerta: todos os acréscimos de
+verdade ficaram até 25%, e o único que passou (27% numa obra de restauro de um teatro) está
+dentro dos 50% de reforma. Nos 90 dias mais recentes (a janela do vigia), foram ~750
+contratos e 74 consultas de termos, quase todos ainda sem aditivo. Numa prefeitura pequena
+(~7.700 contratos em 4 anos) e num recorte mais antigo da cidade grande, também nenhum
+alerta. Numa amostra de um dia de contratos do país inteiro (~2.500 contratos, ~400 termos),
+4 alertas, todos conferidos à mão: aditivos de "inclusão de profissionais" e "ampliação de
+atendimentos" de 56% a 67% em três credenciamentos de saúde e um acréscimo de 78% numa
+compra, todos no primeiro ano de vigência. No caminho, os cuidados acima eliminaram falsos
+positivos reais: um contrato de 5 anos publicado com o valor de 1 ano, uma renovação "na
+forma do art. 107" marcada só como acréscimo, acréscimos de anos diferentes de um contrato
+renovado duas vezes, o restauro de um prédio tratado como se tivesse limite de 25% e
+dezenas de renovações anuais.
+
+**Falsos positivos conhecidos:** órgão que publica o valor errado na assinatura e não
+retifica; acréscimos qualitativos (mudança de projeto), que a lei trata de outro jeito.
+**Falsos negativos conhecidos:** acréscimo publicado junto com prorrogação ou reajuste, termo
+sem valor informado e órgãos que não publicam os termos no PNCP. Confira sempre o termo no
+PNCP (o link está no alerta).
+## `remedio_acima_do_teto_cmed` (média; alta a partir de 50% acima)
+Remédio comprado **acima do preço máximo** fixado pela CMED (Câmara de Regulação do Mercado
+de Medicamentos, Anvisa). Não há estatística: o teto é a tabela oficial, e vender ao governo
+acima dele é irregular. A lista "Preços Fábrica e Máximos de Venda ao Governo" (XLSX de
+~14 MB, ~27 mil apresentações, atualizada todo mês) é baixada da página de preços da CMED e
+guardada no cache por uma semana. Os itens e os preços homologados vêm do PNCP.
+
+**Qual teto.** A lei manda usar o PMVG (Preço Máximo de Venda ao Governo) nos produtos
+sujeitos ao CAP e o PF (Preço Fábrica) nos demais. Usamos sempre o **PF**, na coluna da
+**maior alíquota de ICMS** (hoje 23%), que é o teto mais folgado:
+
+- a lista de produtos com CAP muda (entre junho e dezembro de 2026, ~3.600 apresentações
+  mudaram de marca CAP), e a lista atual não diz se o produto já tinha CAP na data da compra;
+  o PF vale para todo mundo, sempre;
+- a alíquota certa depende do estado e do produto (há isenções); a maior não acusa ninguém
+  por ICMS.
+
+Os preços sobem uma vez por ano, em abril; usar a lista mais recente para compras anteriores
+também só deixa o teto mais folgado. Comparando as listas de janeiro e de junho de 2026 com a
+de dezembro, o PF caiu em menos de 0,5% das apresentações, e o teto da regra é o maior entre
+dezenas delas.
+
+**O casamento item × CMED** é a parte difícil, e é conservador (mais detalhes em
+`radar/remedios.py`):
+
+1. só comprimidos, cápsulas e drágeas: soluções, ampolas, frascos e cremes ficam de fora,
+   porque a unidade de compra quase nunca diz o volume;
+2. a descrição precisa trazer o princípio ativo e a dose com unidade ("50 MG"); o sal é
+   ignorado ("cloridrato de metformina" = "metformina"), associações só casam com a mesma
+   associação, e número solto ("EMPAGLIFOZINA LINAGLIPTINA 25 5 MG") derruba o casamento;
+3. itens de liberação modificada, orodispersíveis, mastigáveis etc. ficam de fora;
+4. o preço precisa ser por comprimido: unidade "caixa" ou "frasco", ou "unidade" com
+   embalagem na descrição ("C/30"), não entram;
+5. o teto por comprimido é o **maior** entre todas as apresentações da CMED com os mesmos
+   princípios ativos e doses, de qualquer laboratório, tamanho de caixa e forma oral sólida
+   (simples, revestido, liberação prolongada, cápsula): preço da caixa ÷ unidades da caixa
+   ("CT 3 BL X 10" = 30). Não importa que marca foi entregue: o preço ficou acima até da
+   mais cara;
+6. só alerta acima de **10%** do teto, e não compara quando o preço pago é 3 vezes o teto ou
+   mais, ou parece o preço de uma caixa inteira: no PNCP há itens com unidade "COMPRIMIDO"
+   e preço de frasco (R$ 21,69 por "comprimido" de carbonato de cálcio, cujo teto é R$ 1,01).
+
+Um alerta por fornecedor e compra, com cada item: a descrição como está no PNCP, a
+apresentação da CMED usada como teto, o teto por unidade, a lista (mês e coluna), quanto
+acima e o link do contrato. Só entram vencedores com contrato do mesmo fornecedor na mesma
+compra no período analisado.
+
+**Custo:** a lista da CMED (uma vez por semana) e, no PNCP, uma chamada por compra de
+remédio (no máximo 40 por análise, as com mais contratos primeiro) e uma por item que casou.
+Só roda quando a regra está selecionada (ou sem filtro de regras).
+
+**Atenção:** confira o item, a marca e a unidade no edital e na ata. Erros de cadastro no
+PNCP (unidade errada, preço da caixa lançado como unitário) são a explicação mais comum de um
+preço muito acima do teto. Para produtos com CAP, o teto real (PMVG) é ainda menor que o PF
+usado aqui. Investigação e números em [investigacao-precos.md](investigacao-precos.md).
+
 ## `situacao_irregular` (alta)
 Contrato assinado **depois** de o CNPJ ficar baixado, inapto, suspenso ou nulo.
 
