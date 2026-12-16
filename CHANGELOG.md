@@ -6,6 +6,8 @@ Todas as mudanças relevantes do Holofote. O formato segue o
 
 ## [Não lançado]
 
+## [0.5.0] - 2026-12-16
+
 ### Adicionado
 
 - **Avisos fora do GitHub.** `holofote avisar ANALISE.json --telegram` (ou `--webhook`,
@@ -35,7 +37,6 @@ Todas as mudanças relevantes do Holofote. O formato segue o
   avisa quantos contratos ficaram sem os termos conferidos, por falha ou pelo limite.
 - Contratos guardam o valor inicial e o tipo do instrumento (contrato, empenho...). A base
   local de contratos muda de versão e é baixada de novo na primeira análise.
-
 - Comando `holofote indice`: monta a página de entrada da vitrine, com um cartão por cidade.
 - Workflow `vitrine.yml`: atualiza sozinho, toda segunda-feira, a vitrine pública do projeto.
   Analisa as cidades de `site/cidades.json` uma de cada vez e publica só os números; o
@@ -51,6 +52,12 @@ Todas as mudanças relevantes do Holofote. O formato segue o
   não se comparam), então a regra não foi criada.
 - Conector `ItensPNCP` (`fontes/pncp_itens.py`): itens de uma compra e o preço unitário
   homologado de cada um, base para futuras regras de preço com referência externa (CMED, ANP).
+
+### Corrigido
+
+- IBGE: o Holofote tenta de novo quando o IBGE responde 403, o que às vezes acontece por
+  alguns segundos com os servidores compartilhados do GitHub Actions. Antes a análise
+  desistia na hora (foi o que derrubou a vitrine do Rio de Janeiro em 15/12).
 
 ## [0.4.1] - 2026-12-15
 
@@ -183,5 +190,6 @@ Primeira versão pública.
 - Servidor MCP com 5 ferramentas para Claude e outros agentes.
 - Cache em disco das consultas à Receita.
 
-[Não lançado]: https://github.com/imneli/holofote/compare/v0.1.0...HEAD
+[Não lançado]: https://github.com/imneli/holofote/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/imneli/holofote/compare/v0.4.1...v0.5.0
 [0.1.0]: https://github.com/imneli/holofote/releases/tag/v0.1.0
