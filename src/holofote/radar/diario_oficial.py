@@ -26,12 +26,15 @@ from __future__ import annotations
 from datetime import date, timedelta
 
 from holofote.fontes.extratos import ExtratoContrato
+from holofote.fontes.pncp_busca import MAXIMO_PAGINAS, TAMANHO_PAGINA
 from holofote.modelos import Alerta, Contrato, Severidade
 from holofote.util import formatar_reais
 
 REGRA = "contrato_fora_do_pncp"
 TOLERANCIA_VALOR = 0.01
 """Diferença relativa de valor aceita para dizer que é o mesmo contrato."""
+MAXIMO_RESULTADOS_BUSCA = MAXIMO_PAGINAS * TAMANHO_PAGINA
+"""Busca cortada (fornecedor com muitos contratos na cidade): a ausência não é afirmada."""
 JANELA_MESMO_FORNECEDOR_DIAS = 120
 """Contrato do mesmo fornecedor no PNCP até esta distância da data: pode ser o mesmo."""
 PRAZO_DIVULGACAO_DIAS = 30
@@ -70,6 +73,8 @@ def situacao(e: ExtratoContrato, no_pncp: list[Contrato]) -> str:
     do_fornecedor = [c for c in no_pncp if c.fornecedor_documento[:8] == raiz]
     if any(_mesmo_valor(c.valor_global, e.valor or 0.0) for c in do_fornecedor):
         return "achado"
+    if len(no_pncp) >= MAXIMO_RESULTADOS_BUSCA:
+        return "duvida"  # a busca foi cortada nos mais recentes: não dá para afirmar a ausência
     janela = timedelta(days=JANELA_MESMO_FORNECEDOR_DIAS)
     perto = [
         c

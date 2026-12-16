@@ -156,6 +156,23 @@ def test_extrato_sem_cnpj_e_lido_mas_fica_incompleto():
         # termos que não são contrato novo
         "EXTRATO DO TERMO DE COLABORAÇÃO Nº 1/2025 PARTES: MUNICÍPIO E ASSOCIAÇÃO",
         "EXTRATO DO CONTRATO DE DOAÇÃO COM ENCARGO CONTRATADA: EMPRESA CNPJ 12.345.678/0001-95",
+        # estatal, entidade privada e consórcio: fora do PNCP obrigatório que a regra cobra
+        "Extrato do Contrato PDB.1.2025 Contratante: Empresa de Processamento de Dados do "
+        "Município S/A. CNPJ: 11.222.333/0001-81 Nome e CNPJ do Contratado: Empresa Fictícia "
+        "Ltda, 12.345.678/0001-95. Valor: R$ 10,00",
+        "EXTRATO DE CONTRATO - FORNECIMENTO PARTES: CIA DE SANEAMENTO DE EXEMPLO e EMPRESA "
+        "FICTÍCIA LTDA - C.N.P.J. 12.345.678/0001-95. VALOR: R$ 10,00",
+        "EXTRATO DE CONTRATO Nº 1/2025 CONTRATANTE: ASSOCIAÇÃO FICTÍCIA, PESSOA JURÍDICA DE "
+        "DIREITO PRIVADO. CONTRATADA: EMPRESA FICTÍCIA LTDA, CNPJ 12.345.678/0001-95",
+        "EXTRATO DO CONTRATO Nº 198/2024 CONTRATANTE: MUNICÍPIO DE EXEMPLO. CONTRATADA: "
+        "CONSÓRCIO FICTÍCIO, CNPJ: 12.345.678/0001-95. VALOR TOTAL: R$ 6.000.000,00",
+        # "extrato de contrato" que é alteração de contrato antigo
+        "EXTRATO DE CONTRATO 2026 – Contrato nº 20/2023 – 3ª Alteração Contratual PARTES: "
+        "MUNICÍPIO e EMPRESA FICTÍCIA. CNPJ: 12.345.678/0001-95 OBJETO: PRORROGAÇÃO",
+        "Extrato do Contrato: Contrato Nº 460/2022 Partes: MUNICÍPIO DE EXEMPLO e a empresa "
+        "FICTÍCIA, CNPJ 12.345.678/0001-95. Valor: R$ 10,00",
+        "EXTRATO DE CONTRATO Nº 5/2025 PARTES: MUNICÍPIO DE EXEMPLO e EMPRESA FICTÍCIA. CNPJ: "
+        "12.345.678/0001-95 OBJETO: REAJUSTE de 4,22% Valor: R$ 10,00",
         # título solto (sumário) e menção no meio do texto
         "EXTRATO DE CONTRATO . . . . . . . . . . . . . 12",
         "a publicação de extratos de contrato no diário dá agilidade à aquisição",
@@ -205,6 +222,13 @@ def test_mesmo_fornecedor_perto_da_data_com_outro_valor_e_duvida_e_nao_dispara()
     perto = _no_pncp(valor=99_000.0, assinatura=date(2025, 3, 1))
     assert situacao(e, [perto]) == "duvida"
     assert contrato_fora_do_pncp([e], {EMPRESA: [perto]}, cidade="X", hoje=HOJE) == []
+
+
+def test_busca_cortada_nao_afirma_ausencia():
+    e = _extrato()
+    recentes = [_no_pncp(valor=1.0, assinatura=date(2026, 11, 1))] * 300
+    assert situacao(e, recentes) == "duvida"
+    assert situacao(e, recentes[:10]) == "ausente"
 
 
 def test_ausente_dispara_com_link_e_extrato():

@@ -11,8 +11,12 @@ só tiramos o que dá para tirar com segurança:
 O que fica de fora, de propósito:
 
 - aditivos, apostilamentos, rescisões, convênios, termos de colaboração/fomento, atas de
-  registro de preço, contratação temporária de pessoal, estágio, doação, cessão de uso;
-- contratos de estatais (Lei 13.303/2016), que não seguem a Lei 14.133;
+  registro de preço, contratação temporária de pessoal, estágio, doação, cessão de uso
+  (também quando o título diz "extrato de contrato" e o objeto é prorrogação ou reajuste, ou
+  o contrato citado é de dois ou mais anos antes do diário);
+- contratos de estatais (Lei 13.303/2016, contratante "S/A", "Cia.", "Empresa de..."), de
+  entidades privadas que publicam no diário, de consórcios públicos, e contratos com
+  consórcio de empresas (no PNCP podem estar no CNPJ da líder);
 - CNPJ com dígito verificador errado (erro de digitação ou de leitura do PDF): um CNPJ errado
   faria um contrato "sumir" do PNCP sem ter sumido.
 
@@ -49,10 +53,22 @@ _NAO_E_CONTRATO = re.compile(
     r"|CONCESS[ÃA]O D|PERMISS[ÃA]O D|CESS[ÃA]O D|DOA[ÇC][ÃA]O|ADO[ÇC][ÃA]O|CONTRATOS? DE TRABALHO"
     r"|EST[ÁA]GIO|TERMO DE COMPROMISSO|AJUSTAMENTO|PARCERIA|ACORDO DE COOPERA"
     r"|EXECU[ÇC][ÃA]O CULTURAL|TEMPO DE-? ?TERMINADO"
-    r"|PRAZO DETERMINADO|TEMPOR[ÁA]RI|FILIA[ÇC][ÃA]O",
+    r"|PRAZO DETERMINADO|TEMPOR[ÁA]RI|FILIA[ÇC][ÃA]O|ALTERA[ÇC][ÃA]O CONTRATUAL",
     re.IGNORECASE,
 )
 """No cabeçalho (início do extrato): não é contrato novo de compra ou serviço."""
+_OBJETO_DE_ADITIVO = re.compile(
+    r"OBJETO\s*(?:DO CONTRATO)?\s*:?\s*(?:A\s+|O\s+)?(?:PRORROGA|REAJUSTE|ACR[ÉE]SCIMO|SUPRESS"
+    r"|ALTERA|ADITIV|REPACTUA|REEQUIL|RENOVA)",
+    re.IGNORECASE,
+)
+_CONTRATANTE_FORA_DA_LEI = re.compile(
+    r"\bS/A\b|\bS\.\s?A\.?(?=[\s,;–-])|\bCIA\b|COMPANHIA|EMPRESA MUNICIPAL|EMPRESA DE "
+    r"|SOCIEDADE DE ECONOMIA|DIREITO PRIVADO|CONS[ÓO]RCIO",
+    re.IGNORECASE,
+)
+"""Contratante estatal (Lei 13.303), privado (entidade que publica no diário) ou consórcio
+público: fora da obrigação de publicar no PNCP que a regra cobra."""
 _PESSOAL = re.compile(
     r"TEMPO DE-? ?TERMINADO|PRAZO DETERMINADO|CONTRATA[ÇC][ÃA]O TEMPOR[ÁA]RIA"
     r"|EXCEPCIONAL INTERESSE P[ÚU]BLICO|SERVIDORES CONTRATADOS",
@@ -174,6 +190,21 @@ def _fornecedor(bloco: str, ignorar: set[str]) -> str | None:
     return None
 
 
+def _lado_do_contratante(bloco: str) -> str:
+    """O pedaço do extrato que fala de quem contratou: antes do rótulo do contratado, ou o
+    primeiro nome depois de "Partes:" (até o " e " que separa as partes)."""
+    if m := _ROTULO_CONTRATADO.search(bloco):
+        return bloco[: m.start()]
+    if m := _ROTULO_PARTES.search(bloco):
+        return re.split(r"\s[eE]\s", bloco[m.end() : m.end() + 200], maxsplit=1)[0]
+    return bloco[:200]
+
+
+def _contratado_e_consorcio(bloco: str) -> bool:
+    m = _ROTULO_CONTRATADO.search(bloco)
+    return bool(m and re.search(r"CONS[ÓO]RCIO", bloco[m.end() : m.end() + 80], re.I))
+
+
 def _dividir(bloco: str) -> list[str]:
     """Extrato com vários contratos em sequência ("Contrato nº 25/2025 – Contratante: ...
     Contrato nº 26/2025 – Contratante: ..."): um pedaço por contrato."""
@@ -209,7 +240,9 @@ def extratos_de_contrato(
     """
     extratos = []
     for bloco in blocos(texto):
-        if _NAO_E_CONTRATO.search(bloco[:110]) or _PESSOAL.search(bloco):
+        if _NAO_E_CONTRATO.search(bloco[:200]) or _PESSOAL.search(bloco):
+            continue
+        if _OBJETO_DE_ADITIVO.search(bloco):
             continue
         if not (_ROTULO_CONTRATADO.search(bloco) or _ROTULO_PARTES.search(bloco)):
             continue  # título solto (sumário) ou menção a "extratos de contrato" no texto
@@ -217,7 +250,13 @@ def extratos_de_contrato(
             leis = [lei for lei, padrao in _LEIS.items() if re.search(padrao, pedaco)]
             if "13.303" in leis and "14.133" not in leis:
                 continue  # estatal: Lei 13.303, fora da Lei 14.133 e do PNCP obrigatório
+            if _CONTRATANTE_FORA_DA_LEI.search(_lado_do_contratante(pedaco)):
+                continue
+            if _contratado_e_consorcio(pedaco):
+                continue  # no PNCP o contrato pode estar no CNPJ da empresa líder
             numero = _NUMERO.search(pedaco[:250])
+            if numero and int(numero.group(2)) < diario_data.year - 1:
+                continue  # contrato antigo citado num extrato novo: quase sempre um aditivo
             contratante = _CONTRATANTE.search(pedaco)
             extratos.append(
                 ExtratoContrato(
