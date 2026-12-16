@@ -250,6 +250,63 @@ PNCP (unidade errada, preço da caixa lançado como unitário) são a explicaç�
 preço muito acima do teto. Para produtos com CAP, o teto real (PMVG) é ainda menor que o PF
 usado aqui. Investigação e números em [investigacao-precos.md](investigacao-precos.md).
 
+## `contrato_fora_do_pncp` (média)
+Contrato publicado no **diário oficial** da cidade e que **não aparece no PNCP**. Pela Lei
+14.133/2021 (arts. 94 e 174), todo contrato tem de ser divulgado no PNCP em até 10 dias úteis
+(contratação direta) ou 20 dias úteis (licitação) depois de assinado, e isso é condição para
+ele valer. Muitas prefeituras ainda publicam só no diário.
+
+Os diários vêm do [Querido Diário](https://queridodiario.ok.org.br) (Open Knowledge Brasil),
+que guarda o texto completo dos diários oficiais de pouco mais de 950 cidades. O Holofote lê os
+extratos de contrato do diário no período, tira de cada um o CNPJ do contratado, o valor, o
+número e a data de assinatura, e procura o fornecedor no PNCP pela busca do portal, que
+responde numa chamada todos os contratos e empenhos dele com **qualquer órgão da cidade**
+(prefeitura, fundos, autarquias, câmara), publicados em qualquer data.
+
+Como o alerta diz que a prefeitura não cumpriu a lei, a regra é conservadora:
+
+- só entram extratos de **contrato novo** com **CNPJ válido** (dígito verificador conferido) e
+  **valor**. Aditivos, apostilamentos, convênios, termos de colaboração, contratação temporária
+  de pessoal, estágio, alterações contratuais publicadas como "extrato de contrato" e
+  extratos de contratos antigos (número de anos anteriores) ficam de fora;
+- contratante estatal (S/A, companhia, empresa municipal: segue a Lei 13.303), entidade de
+  direito privado ou consórcio, e contratado que é consórcio (no PNCP o contrato pode estar no
+  CNPJ da empresa líder), ficam de fora;
+- "achado" é qualquer contrato ou empenho do mesmo fornecedor (mesmo CNPJ raiz) na cidade com
+  o mesmo valor (até 1% de diferença), em qualquer data;
+- se o fornecedor tem no PNCP algum contrato na cidade a até 120 dias da assinatura, mesmo com
+  outro valor, **não há alerta**: pode ser o mesmo contrato lançado com valor ou data
+  diferentes (empenho parcial, valor mensal em vez do global);
+- só contratos da Lei 14.133: extrato que cita a Lei 8.666 sem citar a 14.133, ou assinado
+  antes de 2024 sem citar a 14.133, fica de fora;
+- só depois de vencido o prazo legal (30 dias depois da assinatura ou, sem data, do diário);
+- **cidades com até 20 mil habitantes não entram até 01/04/2027**: o art. 176 da lei dá a
+  elas esse prazo para usar o PNCP e, até lá, permite publicar só no diário;
+- extrato que não deu para conferir no PNCP (busca falhou, ou o fornecedor tem tantos
+  contratos na cidade que a busca foi cortada) não vira alerta.
+
+Um alerta por extrato, com o link do diário (PDF), o extrato como saiu e o número de outros
+contratos do fornecedor na cidade. O alerta **não pesa no ranking do fornecedor**: a falha é
+de quem contratou. Só roda na análise de um órgão municipal (`radar`), e o relatório diz quantos
+diários e extratos foram lidos e quantos foram procurados no PNCP, ou por que não rodou.
+
+**Custo:** uma consulta ao Querido Diário para a cobertura, uma por página de 100 diários e o
+download do texto de cada diário que menciona "extrato" (no máximo 100, guardados em cache);
+uma busca no PNCP por fornecedor (no máximo 100). Só roda quando a regra está selecionada (ou
+sem filtro de regras).
+
+**Limites:** muitas cidades não põem o CNPJ do contratado no extrato (em duas das capitais
+testadas, de 2% a 18% dos extratos trazem), e aí não há o que conferir. O Querido Diário cobre ~17%
+das cidades e às vezes fica meses atrasado. A busca do portal do PNCP não é a API documentada e
+pode mudar sem aviso.
+
+**Falsos positivos conhecidos:** contrato publicado no PNCP com o CNPJ de outro estabelecimento
+que não é da mesma raiz, consórcio intermunicipal que publica no diário da cidade-sede sem a
+palavra "consórcio" no nome, CNPJ lido errado no
+diário com dígito verificador válido por acaso, contrato publicado no PNCP só como ata de
+registro de preço. Confira sempre no PNCP antes de concluir. Investigação e números em
+[investigacao-querido-diario.md](investigacao-querido-diario.md).
+
 ## `situacao_irregular` (alta)
 Contrato assinado **depois** de o CNPJ ficar baixado, inapto, suspenso ou nulo.
 
