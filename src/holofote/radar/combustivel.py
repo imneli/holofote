@@ -60,7 +60,8 @@ _NAO_E_COMBUSTIVEL = re.compile(
     r"\barla\b|lubrific|\boleo (?:2|dois) ?t|2 tempos|dois tempos|aviacao|querosene|"
     r"\bgel\b|70 ?%|46 ?%|70 ?inpm|46 ?inpm|antissep|limpeza|aditivo para|filtro|graxa|"
     r"\bgas\b|glp|gnv|botij|vasilhame|marit|nautic|aditivo\b(?! *ada)|"
-    r"veicul|locac|onibus|caminhonete|trator|rebocador|motosserra|rocadeira|gerador"
+    r"veicul|locac|onibus|caminhonete|trator|rebocador|motosserra|rocadeira|gerador|"
+    r"\boleo (?:para|de|do|p/) ?motor|oleo de cambio|hidraulic|freio|\bsae\b|\d+ ?w ?\d+"
 )
 """Itens que falam de combustível sem ser combustível de bomba (ou que são veículos e
 máquinas movidos a ele). Na dúvida, fica de fora."""

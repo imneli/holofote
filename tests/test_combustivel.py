@@ -69,6 +69,8 @@ def test_identifica_combustivel(descricao, produtos):
         "ÁLCOOL EM GEL 70 INPM",
         "ARLA 32",
         "Óleo lubrificante para motor diesel 15W40",
+        "Lote 1 - Óleo para motor diesel - Litro",
+        "Óleo para motor a gasolina/álcool SAE 20W50",
         "Óleo 2 tempos para roçadeira a gasolina",
         "Gasolina de aviação",
         "Gasolina premium",
