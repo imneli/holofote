@@ -50,6 +50,10 @@ COMPRA = "00000000000191-1-000007/2026"
         ("Diesel S-10 comum", ("OLEO DIESEL S10",)),
         ("ÓLEO DIESEL S500", ("OLEO DIESEL",)),
         ("DIESEL COMUM", ("OLEO DIESEL", "OLEO DIESEL S10")),
+        ("Lote 1 - OLEO DIESL S10", ("OLEO DIESEL S10",)),
+        ("S500Oleo diesel", ("OLEO DIESEL",)),
+        ("Lote 2 - GASOLINA ADTIVADA", ("GASOLINA ADITIVADA",)),
+        ("Gasolina Comum Automotiva Micro Filtrada", ("GASOLINA COMUM",)),
         ("ETANOL", ("ETANOL HIDRATADO",)),
         ("Álcool etílico hidratado combustível", ("ETANOL HIDRATADO",)),
     ],
@@ -71,6 +75,8 @@ def test_identifica_combustivel(descricao, produtos):
         "Fornecimento de combustíveis por desconto na tabela ANP",
         "Filtro de óleo diesel",
         "Gás GLP botijão 13 kg",
+        "Veículo utilitário tipo van, diesel/gasolina",
+        "Locação de ônibus com fornecimento de diesel",
     ],
 )
 def test_nao_confunde_com_combustivel(descricao):

@@ -59,8 +59,11 @@ _GERENCIAMENTO = re.compile(
 _NAO_E_COMBUSTIVEL = re.compile(
     r"\barla\b|lubrific|\boleo (?:2|dois) ?t|2 tempos|dois tempos|aviacao|querosene|"
     r"\bgel\b|70 ?%|46 ?%|70 ?inpm|46 ?inpm|antissep|limpeza|aditivo para|filtro|graxa|"
-    r"\bgas\b|glp|gnv|botij|vasilhame|marit|nautic|aditivo\b(?! *ada)"
+    r"\bgas\b|glp|gnv|botij|vasilhame|marit|nautic|aditivo\b(?! *ada)|"
+    r"veicul|locac|onibus|caminhonete|trator|rebocador|motosserra|rocadeira|gerador"
 )
+"""Itens que falam de combustível sem ser combustível de bomba (ou que são veículos e
+máquinas movidos a ele). Na dúvida, fica de fora."""
 _LITRO = re.compile(r"^(l|lt|lts|ltr|litro|litros|lit|1 litro|1 l)\.?$")
 
 
@@ -85,16 +88,16 @@ def identificar(descricao: str) -> Combustivel | None:
     if _NAO_E_COMBUSTIVEL.search(d):
         return None
     if "gasolina" in d:
-        if "aditivad" in d:
+        if re.search(r"adi?tivad", d):  # "aditivada", e o erro comum "adtivada"
             return Combustivel(("GASOLINA ADITIVADA",), "gasolina aditivada")
         if re.search(r"\bcomum\b|tipo c\b|\bc comum", d) and "premium" not in d:
             return Combustivel(("GASOLINA COMUM",), "gasolina comum")
         if "premium" in d or "podium" in d or "octan" in d:
             return None  # gasolina premium não tem referência na ANP
         return Combustivel(("GASOLINA COMUM", "GASOLINA ADITIVADA"), "gasolina")
-    if "diesel" in d:
-        s10 = re.search(r"\bs[ -]?10\b", d)
-        s500 = re.search(r"\bs[ -]?500\b", d)
+    if re.search(r"dies?e?l\b", d):  # inclui o erro comum "diesl"
+        s10 = re.search(r"(?<![a-z0-9])s[ -]?10(?!\d)", d)
+        s500 = re.search(r"(?<![a-z0-9])s[ -]?500(?!\d)", d)
         if s10 and not s500:
             return Combustivel(("OLEO DIESEL S10",), "diesel S10")
         if s500 and not s10:

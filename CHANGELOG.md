@@ -8,6 +8,13 @@ Todas as mudanças relevantes do Holofote. O formato segue o
 
 ### Adicionado
 
+- Regra `combustivel_acima_da_anp`: gasolina, etanol ou diesel comprado por litro bem acima
+  do posto mais caro que a ANP pesquisou na cidade (ou no estado, quando a cidade não é
+  pesquisada) entre dois meses antes e um mês depois do resultado. Média acima de 10%, alta
+  acima de 25%; ignora cartão combustível / gerenciamento de frota e erros de unidade. Novo
+  conector `fontes/anp.py` para as planilhas mensais do Levantamento de Preços de
+  Combustíveis da ANP, com cache em disco. Detalhes em
+  [docs/regras-do-radar.md](docs/regras-do-radar.md).
 - **Cidades vizinhas automáticas.** `holofote rede --municipios "Uberlândia MG" --vizinhos`
   inclui as prefeituras da mesma região geográfica imediata do IBGE (ou, com
   `--vizinhos intermediaria`, da intermediária), das mais populosas para as menos, até
