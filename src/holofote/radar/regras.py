@@ -43,6 +43,7 @@ NOMES: dict[str, str] = {
     "empresa_punida": "Empresa punida (CEIS/CNEP)",  # em radar/sancoes.py, usa dados da CGU
     "aditivo_acima_do_limite": "Aditivos acima do limite",  # em radar/aditivos.py, termos do PNCP
     "remedio_acima_do_teto_cmed": "Remédio acima do teto CMED",  # radar/remedios.py, Anvisa
+    "contrato_fora_do_pncp": "Contrato fora do PNCP",  # radar/diario_oficial.py, Querido Diário
     "cnae_incompativel": "Fora do ramo (IA)",  # regra opcional, em radar/ia.py
 }
 """Nome legível de cada regra, para relatórios e para quem não programa."""

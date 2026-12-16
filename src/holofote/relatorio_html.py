@@ -324,11 +324,24 @@ def _cartao(a: Alerta, max_links: int) -> str:
         if a.contratos
         else ""
     )
+    contratos += _extrato_do_diario(a)
     return (
         f'<article class="alerta {a.severidade}" data-sev="{a.severidade}" '
         f'data-regra="{escape(a.regra)}"><div class=chips><span class="chip sev {a.severidade}">'
         f"{_ROTULO[a.severidade]}</span><span class=chip>{escape(nome_regra(a.regra))}</span>"
         f"</div><h3>{escape(a.titulo)}</h3><p>{escape(a.descricao)}</p>{contratos}</article>"
+    )
+
+
+def _extrato_do_diario(a: Alerta) -> str:
+    """Alerta que vem do diário oficial: o extrato como saiu e o link para o diário."""
+    diario, extrato = a.evidencias.get("diario"), a.evidencias.get("extrato")
+    if not (diario and extrato and str(diario).startswith("https://")):
+        return ""
+    return (
+        f"<details><summary>Ver o extrato no diário oficial</summary><p>{escape(extrato)}</p>"
+        f'<a href="{escape(diario)}" target="_blank" rel="noopener">Abrir o diário (PDF)</a>'
+        "</details>"
     )
 
 
@@ -388,6 +401,14 @@ def _nota_sancoes(rel: Relatorio) -> str:
         "da CGU): a regra de empresa punida não foi aplicada. Gere o relatório de novo para "
         "completar.</div>"
     )
+
+
+def _nota_diario(rel: Relatorio) -> str:
+    """O que foi lido do diário oficial (regra contrato_fora_do_pncp), ou por que não deu."""
+    if not rel.diario_oficial:
+        return ""
+    texto = rel.diario_oficial[:1].upper() + rel.diario_oficial[1:]
+    return f'<div class="aviso">{escape(texto)}.</div>'
 
 
 def _nota_ia(rel: Relatorio) -> str:
@@ -571,6 +592,7 @@ def gerar_html(rel: Relatorio, max_links: int = 8) -> str:
         _incompleto(rel.cnpjs_nao_verificados)
         + _nota_termos(rel)
         + _nota_sancoes(rel)
+        + _nota_diario(rel)
         + _nota_ia(rel)
         + _destaques(rel.ranking)
         + ranking

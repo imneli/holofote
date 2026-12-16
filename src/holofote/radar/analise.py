@@ -9,9 +9,12 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date
 
-from holofote.fontes import PNCP, CadastroSancoes, ConsultaCNPJ, ItensPNCP, ListaCMED
+from holofote.fontes import IBGE, PNCP, CadastroSancoes, ConsultaCNPJ, ItensPNCP, ListaCMED
 from holofote.fontes.base_contratos import contratos_do_orgao
+from holofote.fontes.extratos import ExtratoContrato, extratos_de_contrato
+from holofote.fontes.pncp_busca import BuscaPNCP
 from holofote.fontes.pncp_itens import ItemCompra
+from holofote.fontes.querido_diario import QueridoDiario
 from holofote.http import ErroFonte
 from holofote.modelos import (
     Alerta,
@@ -24,6 +27,7 @@ from holofote.modelos import (
     TermoContrato,
 )
 from holofote.radar.aditivos import MAXIMO_CONTRATOS, aditivo_acima_do_limite, elegiveis_aditivos
+from holofote.radar.diario_oficial import contrato_fora_do_pncp, elegivel, pode_so_no_diario
 from holofote.radar.grafo import montar_grafo
 from holofote.radar.regras import REGRAS, candidatos_fracionamento
 from holofote.radar.remedios import IndiceCMED, casar, remedio_acima_do_teto_cmed
@@ -35,9 +39,16 @@ REGRAS_COM_FONTE_PROPRIA = {
     "empresa_punida",
     "aditivo_acima_do_limite",
     "remedio_acima_do_teto_cmed",
+    "contrato_fora_do_pncp",
 }
 """Regras que precisam de dados além de contratos + cadastro (o CEIS/CNEP da CGU, os termos
-aditivos do PNCP, a lista de preços da CMED e os itens das compras no PNCP)."""
+aditivos do PNCP, a lista de preços da CMED, os itens das compras no PNCP e os diários
+oficiais do Querido Diário)."""
+MAXIMO_DIARIOS = 100
+"""Diários oficiais lidos por análise (1 download cada, guardado em cache): um trimestre de
+diário diário. Acima disso, ficam os mais recentes."""
+MAXIMO_FORNECEDORES_DIARIO = 100
+"""Fornecedores dos extratos procurados na busca do PNCP (1 chamada cada)."""
 MAXIMO_COMPRAS_REMEDIOS = 40
 """Compras de remédio cujos itens são baixados por análise (1 chamada ao PNCP cada, mais 1 por
 item casado com a CMED): o PNCP limita requisições (HTTP 429)."""
@@ -100,6 +111,32 @@ def ranquear(
 
 
 @dataclass
+class DiarioOficial:
+    """Extratos de contrato lidos no diário oficial da cidade e a busca deles no PNCP."""
+
+    cidade: str
+    codigo_ibge: str
+    diarios: int = 0
+    extratos: list[ExtratoContrato] = field(default_factory=list)
+    no_pncp: dict[str, list[Contrato]] = field(default_factory=dict)
+    """CNPJ do fornecedor -> contratos dele no PNCP na cidade (ausente = não consultado)."""
+    aviso: str | None = None
+
+    def resumo(self) -> str:
+        if self.aviso:
+            return self.aviso
+        completos = sum(1 for e in self.extratos if e.completo)
+        conferidos = sum(
+            1 for e in self.extratos if e.completo and e.fornecedor_documento in self.no_pncp
+        )
+        return (
+            f"diário oficial de {self.cidade} (Querido Diário): {self.diarios} edição(ões), "
+            f"{len(self.extratos)} extrato(s) de contrato, {completos} com CNPJ e valor, "
+            f"{conferidos} procurado(s) no PNCP"
+        )
+
+
+@dataclass
 class Coleta:
     """Dados brutos de um órgão, antes das regras: base para análises individuais e regionais."""
 
@@ -119,6 +156,8 @@ class Coleta:
     termos_nao_verificados: list[str] = field(default_factory=list)
     termos_fora_do_limite: int = 0
     """Contratos elegíveis que ficaram sem os termos conferidos pelo limite de consultas."""
+    diario: DiarioOficial | None = None
+    """Extratos do diário oficial e o que foi achado no PNCP; None = regra não rodou."""
 
     @property
     def fornecedores_pj(self) -> list[str]:
@@ -139,6 +178,8 @@ async def coletar(
     sancoes: CadastroSancoes | None = None,
     cmed: ListaCMED | None = None,
     itens: ItensPNCP | None = None,
+    diarios: QueridoDiario | None = None,
+    busca: BuscaPNCP | None = None,
     limite_contratos: int = 2000,
     verificar_fracionamento: bool = True,
     verificar_aditivos: bool = True,
@@ -180,7 +221,97 @@ async def coletar(
         await _remedios(coleta, cmed, itens or ItensPNCP(), avisar)
     if verificar_aditivos:
         await conferir_termos(pncp, [coleta], MAXIMO_CONTRATOS, avisar)
+    if diarios is not None:
+        coleta.diario = await diario_oficial(
+            coleta, data_inicial, data_final, diarios, busca or BuscaPNCP(), avisar
+        )
     return coleta
+
+
+def _cidade(contratos: list[Contrato]) -> tuple[str, str] | None:
+    """(código IBGE, "Cidade (UF)") do órgão, pela unidade dos contratos dele."""
+    contagem: dict[tuple[str, str], int] = defaultdict(int)
+    for c in contratos:
+        if c.codigo_ibge and c.orgao_esfera == "M":
+            contagem[(c.codigo_ibge, f"{c.municipio} ({c.uf})")] += 1
+    return max(contagem, key=lambda k: contagem[k], default=None)
+
+
+async def diario_oficial(
+    coleta: Coleta,
+    data_inicial: date,
+    data_final: date,
+    diarios: QueridoDiario,
+    busca: BuscaPNCP,
+    avisar: Callable[[str], None] = lambda _msg: None,
+    *,
+    ibge: IBGE | None = None,
+) -> DiarioOficial | None:
+    """Lê os extratos de contrato do diário oficial da cidade do órgão (só órgãos municipais)
+    e procura cada fornecedor no PNCP. Falha de fonte vira aviso: a análise segue sem a regra."""
+    if not (cidade := _cidade(coleta.contratos)):
+        return None
+    codigo, nome = cidade
+    resultado = DiarioOficial(cidade=nome, codigo_ibge=codigo)
+    try:
+        populacao = (await (ibge or IBGE()).populacao([codigo])).get(codigo)
+    except ErroFonte:
+        populacao = None
+    if populacao is None or pode_so_no_diario(populacao, data_final):
+        resultado.aviso = (
+            f"diário oficial de {nome}: não conferido (população desconhecida)"
+            if populacao is None
+            else f"diário oficial de {nome}: não conferido, cidade com até 20 mil habitantes "
+            "(até 01/04/2027 a Lei 14.133, art. 176, permite publicar só no diário oficial)"
+        )
+        return resultado
+    avisar(f"Lendo os extratos de contrato do diário oficial de {nome} (Querido Diário)...")
+    try:
+        cobertura = await diarios.cobertura(codigo)
+        if not cobertura or not cobertura.coberta:
+            resultado.aviso = f"diário oficial de {nome}: cidade sem cobertura no Querido Diário"
+            return resultado
+        edicoes = await diarios.diarios(
+            codigo, data_inicial, data_final, busca="extrato | extratos"
+        )
+        if not edicoes:
+            resultado.aviso = (
+                f"diário oficial de {nome}: nenhuma edição no período no Querido Diário"
+            )
+            return resultado
+        edicoes = edicoes[-MAXIMO_DIARIOS:]
+        for d in edicoes:
+            texto = await diarios.texto(d)
+            resultado.extratos += extratos_de_contrato(
+                texto, d.data, d.url, ignorar={coleta.cnpj_orgao}
+            )
+        resultado.diarios = len(edicoes)
+    except ErroFonte as e:
+        avisar(f"⚠️  Querido Diário indisponível ({e}); seguindo sem o diário oficial.")
+        resultado.aviso = f"diário oficial de {nome}: Querido Diário indisponível"
+        return resultado
+    hoje = date.today()
+    elegiveis = {e.fornecedor_documento for e in resultado.extratos if elegivel(e, hoje)}
+    fornecedores = sorted(d for d in elegiveis if d)[:MAXIMO_FORNECEDORES_DIARIO]
+    if fornecedores:
+        avisar(
+            f"Procurando no PNCP os contratos de {len(fornecedores)} fornecedor(es) do diário..."
+        )
+    sem = asyncio.Semaphore(2)
+
+    async def um(doc: str) -> tuple[str, list[Contrato] | None]:
+        async with sem:
+            try:
+                return doc, await busca.contratos_do_fornecedor(doc, codigo)
+            except ErroFonte:
+                return doc, None
+
+    for doc, achados in await asyncio.gather(*(um(d) for d in fornecedores)):
+        if achados is not None:
+            resultado.no_pncp[doc] = achados
+    if falhas := len(fornecedores) - len(resultado.no_pncp):
+        avisar(f"⚠️  {falhas} fornecedor(es) do diário não puderam ser procurados no PNCP.")
+    return resultado
 
 
 async def conferir_termos(
@@ -278,6 +409,9 @@ def montar_relatorio(
         alertas += remedio_acima_do_teto_cmed(coleta.contratos, coleta.itens_remedios, coleta.cmed)
     if not regras or "aditivo_acima_do_limite" in regras:
         alertas += aditivo_acima_do_limite(coleta.contratos, coleta.termos)
+    if coleta.diario and (not regras or "contrato_fora_do_pncp" in regras):
+        d = coleta.diario
+        alertas += contrato_fora_do_pncp(d.extratos, d.no_pncp, cidade=d.cidade)
     alertas.sort(key=lambda a: _ORDEM[a.severidade])
     if alertas_extra:
         ordem = {"alta": 0, "media": 1, "baixa": 2}
@@ -302,6 +436,7 @@ def montar_relatorio(
         termos_verificados=len(coleta.termos),
         termos_nao_verificados=coleta.termos_nao_verificados,
         termos_fora_do_limite=coleta.termos_fora_do_limite,
+        diario_oficial=coleta.diario.resumo() if coleta.diario else None,
     )
 
 
@@ -315,6 +450,8 @@ async def analisar_orgao(
     sancoes: CadastroSancoes | None = None,
     cmed: ListaCMED | None = None,
     itens: ItensPNCP | None = None,
+    diarios: QueridoDiario | None = None,
+    busca: BuscaPNCP | None = None,
     limite_contratos: int = 2000,
     regras: list[str] | None = None,
     progresso: Callable[[str], None] | None = None,
@@ -336,6 +473,10 @@ async def analisar_orgao(
         if not regras or "remedio_acima_do_teto_cmed" in regras
         else None,
         itens=itens,
+        diarios=(diarios or QueridoDiario())
+        if not regras or "contrato_fora_do_pncp" in regras
+        else None,
+        busca=busca,
         limite_contratos=limite_contratos,
         verificar_fracionamento=not regras or "fracionamento" in regras,
         verificar_aditivos=not regras or "aditivo_acima_do_limite" in regras,

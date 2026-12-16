@@ -279,6 +279,7 @@ async def analisar_rede_de_orgaos(
 def listar_regras() -> str:
     """Explicação de cada regra do radar."""
     from holofote.radar.aditivos import aditivo_acima_do_limite
+    from holofote.radar.diario_oficial import contrato_fora_do_pncp
     from holofote.radar.remedios import remedio_acima_do_teto_cmed
     from holofote.radar.sancoes import empresa_punida
 
@@ -287,6 +288,7 @@ def listar_regras() -> str:
         "empresa_punida": empresa_punida,
         "aditivo_acima_do_limite": aditivo_acima_do_limite,
         "remedio_acima_do_teto_cmed": remedio_acima_do_teto_cmed,
+        "contrato_fora_do_pncp": contrato_fora_do_pncp,
     }
     return "\n\n".join(f"## {nome}\n{(fn.__doc__ or '').strip()}" for nome, fn in regras.items())
 
