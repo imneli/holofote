@@ -132,7 +132,7 @@ cidades pequenas a comparação é com o posto mais caro do **estado**, que é u
 Compras com entrega em tanque na zona rural ou pagamento a prazo longo podem custar um pouco
 mais que a bomba. O alerta cita esses casos; confira o edital. Só roda na análise de um órgão
 (`holofote radar`), não na regional. Investigação e números em
-[investigacao-precos.md](investigacao-precos.md#combustível-contra-a-anp).
+[investigacao-precos.md](investigacao-precos.md#seguimento-combustível-contra-a-anp).
 
 ## `aditivo_acima_do_limite` (média; alta acima de 2× o limite)
 Contrato que cresceu por **termos aditivos de acréscimo** além do que a Lei 14.133/2021

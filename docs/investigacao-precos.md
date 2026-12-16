@@ -249,3 +249,114 @@ mais 3 comparações entre 15% e 28% acima do teto.
   zeram, esse risco. As listas antigas em `.xls` binário não são lidas.
 - Produtos com CAP têm teto real (PMVG) ~20% menor que o PF usado: a regra perde esses casos
   de propósito.
+
+---
+
+# Seguimento: combustível contra a ANP
+
+Dezembro de 2026. A outra recomendação acima: comparar o litro de combustível homologado com
+o preço de bomba que a ANP pesquisa na mesma cidade e época. Funciona com uma prefeitura só e
+não depende de achar o "mesmo item" em outra cidade.
+
+**Resposta curta: dá, como rede de segurança contra sobrepreço grosseiro.** Virou a regra
+`combustivel_acima_da_anp` (ver [regras-do-radar.md](regras-do-radar.md)). Na prática ela
+quase nunca dispara: os preços homologados ficam perto da média da bomba.
+
+## O que a ANP publica
+
+O Levantamento de Preços de Combustíveis (LPC) pesquisa os postos toda semana e publica, sem
+chave, em duas páginas do gov.br:
+
+| Página | Arquivos | Granularidade |
+|---|---|---|
+| [Últimas semanas pesquisadas](https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/levantamento-de-precos-de-combustiveis-ultimas-semanas-pesquisadas) | `arquivos-lpc/<ano>/resumo_semanal_lpc_<datas>.xlsx` (abas capitais, municípios, estados, regiões, Brasil) e `revendas_lpc_<datas>.xlsx` (posto a posto) | semanal, desde 2022 |
+| [Série histórica](https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/precos-revenda-e-de-distribuicao-combustiveis/serie-historica-do-levantamento-de-precos) | `shlp/mensal/mensal-municipios-<faixa>.xlsx`, `shlp/mensal/mensal-estados-desde-jan2013.xlsx` (e semanais por faixa de anos) | mensal, desde 2013 |
+| [Dados abertos](https://www.gov.br/anp/pt-br/centrais-de-conteudo/dados-abertos/serie-historica-de-precos-de-combustiveis) | CSV semestrais posto a posto | por coleta |
+
+- **Campos:** mês (número de série do Excel), produto, região, estado, município, número de
+  postos pesquisados, unidade, preço de revenda médio, desvio padrão, mínimo, máximo e
+  coeficiente de variação. "Óleo diesel" é o diesel B S500; S10 vem à parte. GLP (R$/13 kg) e
+  GNV (R$/m³) também.
+- **Cobertura:** cerca de **400 a 460 municípios** (capitais e cidades médias), dos 5.570.
+  Em 2026, 417 municípios; de 2022 a 2025, 459 distintos (nem todos todo mês). Na semana de
+  06 a 12/12/2026, 392. Cidade pequena quase nunca entra: aí a referência é o estado.
+- **Atualização:** o resumo semanal sai na semana seguinte; o mensal, no começo do mês
+  seguinte (em 15/12/2026, o último mês era novembro).
+- **Nomes de arquivo instáveis:** a própria página mistura `resumo_semanal_lpc_2026-12-06_...`,
+  `resumo_semanal_lpc_2026_11_29-...`, `Resumo_SEMANAL_LPC_2024.12.22_...`. Por isso o
+  conector lê os links da página da série histórica, em vez de montar a URL.
+- **Tamanho:** o mensal de municípios desde jan/2026 tem 2,6 MB (28 mil linhas); o de 2022 a
+  2025, 11 MB (118 mil linhas); o de estados, 2,9 MB. Ler os três com a biblioteca padrão leva
+  ~25 s na primeira vez; depois o resultado fica em cache (JSON) e carrega em ~1,5 s.
+
+Escolhemos o **mensal** e não o semanal: a data que importa (o resultado da licitação) é uma
+só, o preço contratado vale por meses, e o mensal cobre mais cidades (quem é pesquisado em
+semanas alternadas aparece no mês).
+
+## Os itens no PNCP
+
+Mesmo conector de itens e resultados de antes (`fontes/pncp_itens.py`). O caminho é: contratos
+cujo objeto fala de combustível → itens da compra de origem → só os itens de combustível em
+litro → preço homologado de cada um.
+
+O que aparece nas descrições: "GASOLINA COMUM", "Gasolina", "DIESEL COMUM", "DIESEL S-10",
+"S500Oleo diesel", "OLEO DIESL S10", "GASOLINA ADTIVADA", "Etanol Hidratado", "COMBUSTÍVEL EM
+TRÂNSITO - Gasolina Comum"... A identificação por palavras-chave acerta quase tudo; os
+cuidados que a amostra pediu:
+
+- **Não é combustível:** álcool etílico 70% (em litro, nas compras de saúde), álcool em gel,
+  ARLA 32, óleo 2 tempos e **"óleo para motor diesel"** (lubrificante vendido por litro, que
+  apareceu como diesel cinco vezes acima da ANP), veículos e locação "a diesel/gasolina".
+- **Produto incerto:** "diesel comum" (S500? S10?) e "gasolina" sem qualificação são
+  comparados com o mais caro dos possíveis.
+- **Unidade:** quase sempre litro ("L", "LT", "LITROS"). Ficam de fora "UN" e os itens de
+  "fornecimento de combustíveis por desconto na tabela ANP" com preço total.
+- **Cartão combustível / gerenciamento de frota:** muitas prefeituras grandes e médias
+  compram assim (numa capital regional da amostra, nenhum litro foi comprado diretamente em dois anos). Nessas
+  compras o litro é o da bomba no dia e o que se disputa é a taxa de administração: a regra
+  ignora a compra inteira se algum item ou o objeto fala em cartão, taxa de administração,
+  gerenciamento, rede credenciada ou intermediação.
+- **Objeto do contrato:** "abastecimento" pega abastecimento de água e "álcool" pega álcool
+  70%; o filtro usa só combustível, gasolina, diesel, etanol e álcool hidratado.
+
+## Validação com dados reais
+
+Duas amostras, sem nomes (indício não é prova):
+
+1. **Radar por órgão** (contratos de jan/2025 a nov/2026, do jeito que a regra roda): 35
+   órgãos municipais (prefeituras e câmaras) de MG, GO, BA, PI e MT, de capitais regionais a
+   cidades de 2 mil habitantes. ~31.500 contratos; 54 compras com objeto de combustível;
+   42 itens de combustível em litro (o resto era cartão combustível, máquinas, peças ou
+   preço por "UN"); **27 preços homologados** com contrato do mesmo fornecedor, em 8 órgãos
+   (12 com referência municipal, 15 com a do estado). Nenhum alerta: 25 abaixo do máximo da
+   ANP e 2 entre 0% e 10% acima (o maior, 9,4%, de um diesel S10 comprado em pequena
+   quantidade para as eleições). Uma capital regional não teve nenhum item: compra só por
+   cartão combustível.
+2. **Amostra larga de compras** (pregões publicados em mar-abr/2025 em GO, MG e BA e em
+   jan-fev/2026 em 10 estados, sem passar pelos contratos): 169 compras com objeto de
+   combustível, 313 itens de combustível em litro, **128 preços homologados** comparados em
+   48 compras (PI, MA, PA, CE, TO, MG, GO). Só 2 tiveram referência municipal; o resto, a do
+   estado.
+
+| Preço homologado ÷ máximo da ANP | Comparações |
+|---|---|
+| abaixo do máximo | 123 |
+| de 0% a 10% acima | 5 (o maior: 7,3%) |
+| mais de 10% acima | 0 |
+
+Em relação à **média** da bomba, a mediana ficou em −0,7% e o percentil 90 em +10,6%: comparar
+com a média, mesmo com margem, alertaria em compras normais de cidade pequena (o posto local
+costuma ser mais caro que a média do estado). Comparar com o **máximo** não gerou nenhum alerta
+nessas amostras: não há falso positivo que se veja, mas também nenhum caso real para mostrar.
+A regra fica como rede de segurança para o sobrepreço grosseiro; o caso fictício do
+`holofote demo` mostra como o alerta aparece.
+
+## Limitações
+
+- Só olha compras ligadas a um contrato do período: atas de registro de preço sem contrato
+  publicado (comum em combustível, com empenhos fora do PNCP) ficam de fora.
+- Cidade não pesquisada usa o máximo do **estado**, que inclui postos remotos: uma régua
+  alta, que deixa passar sobrepreços menores.
+- Nomes de municípios que a ANP grafa diferente do IBGE (ex.: "MOJI MIRIM") caem na referência
+  do estado.
+- Não roda na análise regional (`holofote rede`), para não multiplicar as consultas ao PNCP.
