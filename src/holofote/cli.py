@@ -210,6 +210,7 @@ def _parser() -> argparse.ArgumentParser:
                 "empresa_punida",
                 "aditivo_acima_do_limite",
                 "remedio_acima_do_teto_cmed",
+                "combustivel_acima_da_anp",
                 "contrato_fora_do_pncp",
             ]
         ),

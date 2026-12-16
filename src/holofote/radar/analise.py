@@ -9,7 +9,16 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date
 
-from holofote.fontes import IBGE, PNCP, CadastroSancoes, ConsultaCNPJ, ItensPNCP, ListaCMED
+from holofote.fontes import (
+    IBGE,
+    PNCP,
+    CadastroSancoes,
+    ConsultaCNPJ,
+    ItensPNCP,
+    ListaCMED,
+    PrecosANP,
+)
+from holofote.fontes.anp import TabelaANP
 from holofote.fontes.base_contratos import contratos_do_orgao
 from holofote.fontes.extratos import ExtratoContrato, extratos_de_contrato
 from holofote.fontes.pncp_busca import BuscaPNCP
@@ -27,6 +36,12 @@ from holofote.modelos import (
     TermoContrato,
 )
 from holofote.radar.aditivos import MAXIMO_CONTRATOS, aditivo_acima_do_limite, elegiveis_aditivos
+from holofote.radar.combustivel import (
+    anos_da_janela,
+    combustivel_acima_da_anp,
+    compras_de_combustivel,
+    itens_de_combustivel,
+)
 from holofote.radar.diario_oficial import contrato_fora_do_pncp, elegivel, pode_so_no_diario
 from holofote.radar.grafo import montar_grafo
 from holofote.radar.regras import REGRAS, candidatos_fracionamento
@@ -39,11 +54,12 @@ REGRAS_COM_FONTE_PROPRIA = {
     "empresa_punida",
     "aditivo_acima_do_limite",
     "remedio_acima_do_teto_cmed",
+    "combustivel_acima_da_anp",
     "contrato_fora_do_pncp",
 }
 """Regras que precisam de dados além de contratos + cadastro (o CEIS/CNEP da CGU, os termos
-aditivos do PNCP, a lista de preços da CMED, os itens das compras no PNCP e os diários
-oficiais do Querido Diário)."""
+aditivos do PNCP, a lista de preços da CMED, os preços de combustível da ANP, os itens das
+compras no PNCP e os diários oficiais do Querido Diário)."""
 MAXIMO_DIARIOS = 100
 """Diários oficiais lidos por análise (1 download cada, guardado em cache): um trimestre de
 diário diário. Acima disso, ficam os mais recentes."""
@@ -156,6 +172,10 @@ class Coleta:
     termos_nao_verificados: list[str] = field(default_factory=list)
     termos_fora_do_limite: int = 0
     """Contratos elegíveis que ficaram sem os termos conferidos pelo limite de consultas."""
+    itens_combustivel: list[ItemCompra] = field(default_factory=list)
+    """Itens de combustível das compras do órgão, com o preço homologado."""
+    precos_anp: TabelaANP | None = None
+    """Preços de bomba da ANP; None = a regra de combustível não rodou."""
     diario: DiarioOficial | None = None
     """Extratos do diário oficial e o que foi achado no PNCP; None = regra não rodou."""
 
@@ -177,6 +197,7 @@ async def coletar(
     cnpj: ConsultaCNPJ,
     sancoes: CadastroSancoes | None = None,
     cmed: ListaCMED | None = None,
+    anp: PrecosANP | None = None,
     itens: ItensPNCP | None = None,
     diarios: QueridoDiario | None = None,
     busca: BuscaPNCP | None = None,
@@ -219,6 +240,8 @@ async def coletar(
     coleta = Coleta(cnpj_orgao, contratos, empresas, falhas, punidas, lista)
     if cmed is not None:
         await _remedios(coleta, cmed, itens or ItensPNCP(), avisar)
+    if anp is not None:
+        await _coletar_combustivel(coleta, itens or ItensPNCP(), anp, avisar)
     if verificar_aditivos:
         await conferir_termos(pncp, [coleta], MAXIMO_CONTRATOS, avisar)
     if diarios is not None:
@@ -226,6 +249,30 @@ async def coletar(
             coleta, data_inicial, data_final, diarios, busca or BuscaPNCP(), avisar
         )
     return coleta
+
+
+async def _coletar_combustivel(
+    coleta: Coleta, itens: ItensPNCP, anp: PrecosANP, avisar: Callable[[str], None]
+) -> None:
+    """Itens de combustível (com preço homologado) e os preços da ANP da época.
+
+    Poucas requisições: só as compras cujo contrato fala de combustível (uma chamada por
+    compra) e só os itens de combustível em litro (uma chamada por item)."""
+    compras = compras_de_combustivel(coleta.contratos)
+    if not compras:
+        return
+    avisar(f"Conferindo o preço do litro em {len(compras)} compras de combustível...")
+    achados, falhas = await itens_de_combustivel(itens, compras)
+    if falhas:
+        avisar(f"⚠️  {falhas} compra(s) de combustível sem itens no PNCP agora; ficaram de fora.")
+    if not achados:
+        return
+    try:
+        coleta.precos_anp = await anp.carregar(anos_da_janela(achados, coleta.contratos))
+    except ErroFonte as e:
+        avisar(f"⚠️  Preços da ANP indisponíveis ({e}); seguindo sem a regra de combustível.")
+        return
+    coleta.itens_combustivel = achados
 
 
 def _cidade(contratos: list[Contrato]) -> tuple[str, str] | None:
@@ -409,6 +456,10 @@ def montar_relatorio(
         alertas += remedio_acima_do_teto_cmed(coleta.contratos, coleta.itens_remedios, coleta.cmed)
     if not regras or "aditivo_acima_do_limite" in regras:
         alertas += aditivo_acima_do_limite(coleta.contratos, coleta.termos)
+    if (not regras or "combustivel_acima_da_anp" in regras) and coleta.precos_anp:
+        alertas += combustivel_acima_da_anp(
+            coleta.contratos, coleta.itens_combustivel, coleta.precos_anp
+        )
     if coleta.diario and (not regras or "contrato_fora_do_pncp" in regras):
         d = coleta.diario
         alertas += contrato_fora_do_pncp(d.extratos, d.no_pncp, cidade=d.cidade)
@@ -449,6 +500,7 @@ async def analisar_orgao(
     cnpj: ConsultaCNPJ | None = None,
     sancoes: CadastroSancoes | None = None,
     cmed: ListaCMED | None = None,
+    anp: PrecosANP | None = None,
     itens: ItensPNCP | None = None,
     diarios: QueridoDiario | None = None,
     busca: BuscaPNCP | None = None,
@@ -462,6 +514,7 @@ async def analisar_orgao(
     Com `usar_ia=True`, roda também a regra opcional CNAE x objeto (radar/ia.py), que
     chama a API da Anthropic e tem custo.
     """
+    combustivel = not regras or "combustivel_acima_da_anp" in regras
     coleta = await coletar(
         cnpj_orgao,
         data_inicial,
@@ -472,7 +525,8 @@ async def analisar_orgao(
         cmed=(cmed or ListaCMED())
         if not regras or "remedio_acima_do_teto_cmed" in regras
         else None,
-        itens=itens,
+        anp=(anp or PrecosANP()) if combustivel else None,
+        itens=itens or ItensPNCP(),
         diarios=(diarios or QueridoDiario())
         if not regras or "contrato_fora_do_pncp" in regras
         else None,

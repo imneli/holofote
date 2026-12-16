@@ -211,6 +211,7 @@ Aí é só perguntar: *"Analise os contratos da prefeitura de Exemplo no último
 | `fracionamento` | Dispensas fatiadas para ficar abaixo do limite legal (Lei 14.133, art. 75) |
 | `mei_acima_do_limite` | MEI recebendo mais que o faturamento anual permitido |
 | `empresa_punida` | Contrato com empresa que cumpria punição que impede contratar com o governo (CEIS/CNEP, da CGU), considerando o alcance da punição |
+| `combustivel_acima_da_anp` | Litro de gasolina, etanol ou diesel homologado bem acima do posto mais caro que a ANP pesquisou na cidade (ou no estado) na mesma época |
 | `aditivo_acima_do_limite` | Contrato que cresceu por termos aditivos além do limite legal de 25% (50% em reformas), sem contar prorrogações e reajustes (Lei 14.133, art. 125) |
 | `remedio_acima_do_teto_cmed` | Remédio (comprimido ou cápsula) comprado acima do preço máximo da tabela da CMED (Anvisa) |
 | `contrato_fora_do_pncp` | Contrato publicado no diário oficial da cidade (Querido Diário) que não aparece no PNCP em nenhum órgão da cidade (Lei 14.133, art. 94) |
@@ -246,7 +247,7 @@ O raciocínio, os limites e os falsos positivos conhecidos de cada regra estão 
 
 ```
 src/holofote/
-├── fontes/        conectores: PNCP, BrasilAPI (Receita), IBGE, CEIS/CNEP (CGU), CMED, Querido Diário → modelos comuns
+├── fontes/        conectores: PNCP, BrasilAPI (Receita), IBGE, CEIS/CNEP (CGU), CMED, preços da ANP, Querido Diário → modelos comuns
 ├── radar/         regras (funções puras), limites legais, ranking, grafo e análise regional
 ├── servidor.py    servidor MCP
 ├── cli.py         linha de comando
@@ -265,7 +266,7 @@ Dá para ajudar mesmo sem programar muito. Criar uma regra nova é escrever **um
 
 ## Fontes de dados
 
-[PNCP](https://pncp.gov.br/api/consulta/swagger-ui/index.html) · [BrasilAPI](https://brasilapi.com.br) (dados abertos da Receita Federal) · [IBGE](https://servicodados.ibge.gov.br/api/docs/localidades) · [CEIS e CNEP](https://portaldatransparencia.gov.br/download-de-dados) (empresas punidas, CGU) · [CMED](https://www.gov.br/anvisa/pt-br/assuntos/medicamentos/cmed/precos) (preços máximos de remédios, Anvisa) · [Querido Diário](https://queridodiario.ok.org.br) (diários oficiais municipais, Open Knowledge Brasil)
+[PNCP](https://pncp.gov.br/api/consulta/swagger-ui/index.html) · [BrasilAPI](https://brasilapi.com.br) (dados abertos da Receita Federal) · [IBGE](https://servicodados.ibge.gov.br/api/docs/localidades) · [CEIS e CNEP](https://portaldatransparencia.gov.br/download-de-dados) (empresas punidas, CGU) · [CMED](https://www.gov.br/anvisa/pt-br/assuntos/medicamentos/cmed/precos) (preços máximos de remédios, Anvisa) · [Levantamento de Preços de Combustíveis](https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/precos-revenda-e-de-distribuicao-combustiveis/serie-historica-do-levantamento-de-precos) (ANP) · [Querido Diário](https://queridodiario.ok.org.br) (diários oficiais municipais, Open Knowledge Brasil)
 
 ## Licença
 

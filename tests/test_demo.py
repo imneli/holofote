@@ -26,6 +26,7 @@ def test_demo_dispara_varias_regras_e_tem_cadastro_completo():
         "mei_acima_do_limite",
         "fracionamento",
         "socio_recente",
+        "combustivel_acima_da_anp",
         "aditivo_acima_do_limite",
         "remedio_acima_do_teto_cmed",
         "contrato_fora_do_pncp",

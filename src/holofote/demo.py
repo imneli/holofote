@@ -12,6 +12,7 @@ from __future__ import annotations
 from datetime import date, timedelta
 from itertools import count
 
+from holofote.fontes.anp import PrecoANP, TabelaANP
 from holofote.fontes.cmed import ApresentacaoCMED, TabelaCMED
 from holofote.fontes.extratos import ExtratoContrato
 from holofote.fontes.pncp_itens import ItemCompra, ResultadoItem
@@ -196,6 +197,16 @@ def _contratos(empresas: dict[str, Empresa]) -> list[Contrato]:
                 modalidade="Dispensa",
             )
         )
+    # Pregão de combustível: a gasolina saiu bem acima do preço de bomba (ver _combustivel).
+    cs.append(
+        novo(
+            13,
+            "Aquisição de gasolina comum e óleo diesel S10 para a frota municipal",
+            102_450.00,
+            28,
+            compra_id=COMPRA_COMBUSTIVEL,
+        )
+    )
     # Compras do dia a dia, de fornecedores sem nada de anormal.
     objetos = [
         "Suprimentos de informática",
@@ -341,6 +352,46 @@ def _sancoes() -> dict[str, list[Sancao]]:
     }
 
 
+COMPRA_COMBUSTIVEL = f"{ORGAO_CNPJ}-1-000950/2024"
+
+
+def _combustivel() -> tuple[list[ItemCompra], TabelaANP]:
+    """Itens do pregão de combustível e o preço de bomba (fictício) de Vila Serena: a
+    gasolina saiu 33% acima do posto mais caro; o diesel, dentro do normal."""
+    resultado = dict(fornecedor_documento=_cnpj(13), fornecedor_nome="LAMBDA COMBUSTIVEIS LTDA")
+    dia = INICIO + timedelta(days=24)
+    itens = [
+        ItemCompra(
+            compra_id=COMPRA_COMBUSTIVEL,
+            numero=n,
+            descricao=descricao,
+            material=True,
+            unidade="LITRO",
+            quantidade=litros,
+            tem_resultado=True,
+            resultados=[
+                ResultadoItem(
+                    **resultado,
+                    quantidade=litros,
+                    valor_unitario=preco,
+                    valor_total=preco * litros,
+                    data=dia,
+                )
+            ],
+        )
+        for n, descricao, litros, preco in [
+            (1, "GASOLINA COMUM", 6_000.0, 8.49),
+            (2, "ÓLEO DIESEL S10", 8_000.0, 6.44),
+        ]
+    ]
+    precos = [
+        PrecoANP(produto=p, mes=dia.replace(day=1), uf="ZZ", municipio="VILA SERENA",
+                 postos=9, medio=medio, minimo=medio - 0.20, maximo=maximo)
+        for p, medio, maximo in [("GASOLINA COMUM", 6.19, 6.39), ("OLEO DIESEL S10", 6.21, 6.49)]
+    ]  # fmt: skip
+    return itens, TabelaANP(precos)
+
+
 def _diario(contratos: list[Contrato]) -> DiarioOficial:
     """Dois extratos no diário oficial: um contrato que também está no PNCP e um que não está."""
     publicado = contratos[0]
@@ -395,6 +446,8 @@ def coleta_demo() -> Coleta:
         cmed=IndiceCMED.montar(_tabela_cmed()),
         itens_remedios=_itens_remedios(),
         termos=_termos(contratos),
+        itens_combustivel=_combustivel()[0],
+        precos_anp=_combustivel()[1],
         diario=_diario(contratos),
     )
 
