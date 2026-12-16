@@ -8,6 +8,14 @@ Todas as mudanças relevantes do Holofote. O formato segue o
 
 ### Adicionado
 
+- **Regra `remedio_acima_do_teto_cmed`.** Compara o preço homologado de remédios (comprimidos
+  e cápsulas) com o preço máximo da tabela da CMED (Anvisa), baixada todo mês da página de
+  preços. O teto por comprimido é o maior Preço Fábrica, na maior alíquota de ICMS, entre todas
+  as marcas e caixas da mesma substância e dose; o casamento só aceita itens com princípio
+  ativo, dose e unidade por comprimido inequívocos. O alerta mostra o item como está no PNCP,
+  a apresentação da CMED usada, o teto por unidade, a lista (mês e coluna), quanto acima e o
+  link do contrato. Roda só quando selecionada (ou sem filtro de regras). Novo conector
+  `fontes/cmed.py` (lê o XLSX sem dependência nova) e caso fictício no `holofote demo`.
 - **Cidades vizinhas automáticas.** `holofote rede --municipios "Uberlândia MG" --vizinhos`
   inclui as prefeituras da mesma região geográfica imediata do IBGE (ou, com
   `--vizinhos intermediaria`, da intermediária), das mais populosas para as menos, até

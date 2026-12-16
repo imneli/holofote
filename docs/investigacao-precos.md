@@ -141,3 +141,111 @@ lançar.
 4. O conector de itens e resultados (`fontes/pncp_itens.py`) ficou no código, com testes,
    para servir a essas regras de nicho: ele já cuida da base de URL diferente, da página
    padrão de 10 itens e do CNPJ da compra que difere do CNPJ do contrato.
+
+---
+
+# Seguimento: remédios contra a tabela da CMED
+
+Dezembro de 2026. Seguindo a recomendação 2 acima: em vez de comparar cidades entre si,
+comparar o preço homologado de cada remédio com o **preço máximo** fixado pela CMED
+(Câmara de Regulação do Mercado de Medicamentos, Anvisa). Funciona com uma prefeitura só e
+não depende de estatística: acima do teto é irregular.
+
+**Resposta curta: dá, para comprimidos e cápsulas descritos com princípio ativo e dose.**
+Virou a regra `remedio_acima_do_teto_cmed` (ver [regras-do-radar.md](regras-do-radar.md)).
+
+## O que a CMED publica
+
+| Item | Detalhe |
+|---|---|
+| Página | `https://www.gov.br/anvisa/pt-br/assuntos/medicamentos/cmed/precos` (links "PMC - xls" e "PMVG - xls"); listas antigas em `.../precos/anos-anteriores` |
+| Arquivo | `.../precos/arquivos/lista_pmvg_AAAAMMDD_HHMMSSmmm.xlsx/@@download/file` (o nome muda a cada edição: é preciso ler a página) |
+| Formato | XLSX de ~13 a 14 MB (~70 MB de XML), ~25 a 27 mil apresentações, 73 colunas. Até agosto de 2025 era `.xls` antigo (binário); de setembro de 2025 em diante, `.xlsx`. PDF só em parte dos meses |
+| Layout | Muda entre edições: em dezembro de 2026, uma planilha de capa com as notas e outra com a tabela (textos compartilhados); em janeiro e junho de 2026, uma planilha só, com ~50 linhas de notas antes do cabeçalho e textos embutidos. O cabeçalho é o mesmo |
+| Frequência | Mensal (às vezes duas no mês); reajuste anual em abril |
+| Campos | substância (associações separadas por `;`), CNPJ e nome do laboratório, código GGREM, registro, EAN 1 a 3, produto (marca), **apresentação** (concentração, forma e embalagem: "50 MG COM REV CT BL AL AL X 30"), classe terapêutica, tipo (novo, genérico, similar...), regime de preço, **PF** e **PMVG** sem impostos e por alíquota de ICMS (0%, 12%, 17% ... 23%, cada uma também na versão "ALC", área de livre comércio), restrição hospitalar, **CAP**, Confaz 87, ICMS 0%, análise recursal, comercialização no ano anterior, tarja |
+| Preço | Por **embalagem**. O PMVG na lista é sempre PF × 0,8022 (CAP de 19,78%), mas só vale como teto para os produtos marcados com CAP; para os demais, o teto do governo é o PF |
+
+Leitura: com a biblioteca padrão do Python (zipfile + XML em fluxo), ~4 s; convertido para
+JSON, ~8 MB, que carrega em 0,1 s.
+
+### Variação entre edições
+
+| Comparação | Apresentações em comum | PF subiu | PF caiu | Marca CAP mudou |
+|---|---|---|---|---|
+| jan/2026 → dez/2026 | 24.105 | 23.334 | 121 (0,5%) | 3.352 |
+| jun/2026 → dez/2026 | 25.066 | 411 | 112 (0,4%) | 3.605 |
+
+Por isso a regra usa o **PF** (não o PMVG) e a lista mais recente: a marca CAP muda muito e a
+lista atual não diz se valia na data da compra, enquanto o PF quase só sobe.
+
+## Casamento com os itens do PNCP
+
+Amostra: compras publicadas de janeiro a novembro de 2026 com "medicamento", "fármaco" etc.
+no objeto, em dez municípios (Monte Carmelo, Patrocínio, Uberlândia, Uberaba, Araguari,
+Patos de Minas e Ituiutaba, em MG; Juiz de Fora, MG; Ribeirão Preto, SP; Londrina, PR), de
+qualquer órgão da cidade (prefeituras, fundos de saúde, consórcios, hospitais federais).
+
+| Medida | Resultado |
+|---|---|
+| Compras / itens | 948 / 12.450 (12.265 materiais) |
+| Itens de comprimido, cápsula ou drágea | ~4.800 |
+| Casados com a CMED (princípio ativo + dose + forma oral sólida + preço por unidade) | **1.235** (26% dos orais sólidos; de 4% em Ribeirão Preto a 72% em Monte Carmelo) |
+| Com preço homologado (vencedores) | 458 comparações |
+| Acima do teto em mais de 10% | 7 comparações (6 itens) |
+| Descartados por parecer preço de caixa (3x o teto ou mais) | 3 |
+
+Por que a maioria não casa (é o esperado, e o certo):
+
+- descrição só com o nome ("Nifedipino", "Clonazepam") ou dose sem unidade ("Pregabalina
+  concentração: 35", "Hidralazina dosagem: 50"): comum em Uberlândia, Ribeirão Preto,
+  Juiz de Fora e Uberaba;
+- liberação prolongada, "XR", "LP" (fora de propósito: o preço varia muito);
+- unidade "unitário" com embalagem na descrição e códigos de catálogo no texto (Londrina);
+- marca sem o princípio ativo ("ATENTAH 25MG", "SELOZOK 50MG").
+
+**Precisão do casamento:** numa amostra de 60 itens casados, sorteados e conferidos à mão,
+60 tinham o mesmo princípio ativo, a mesma dose e forma oral sólida. Os erros encontrados nas
+primeiras versões, e corrigidos, foram: princípio ativo com erro de grafia que fazia uma
+associação casar com um dos componentes ("EMPAGLIFOZINA LINAGLIPTINA 25 5 MG" → número solto
+agora derruba o casamento); o mesmo remédio listado com sal diferente
+("SULFATO DE MORFINA PENTAIDRATADO") e a mesma associação listada como uma substância ou
+duas ("SACUBITRIL VALSARTANA SÓDICA" e "VALSARTANA;SACUBITRIL"), que deixavam o teto baixo
+demais.
+
+**O risco que sobra é a unidade.** Há itens com unidade "COMPRIMIDO" e preço de caixa (até
+R$ 172,88 por "comprimido" de losartana com hidroclorotiazida, cujo teto é R$ 3,75). Por isso
+o teto por comprimido é o mais folgado possível (o maior entre todas as marcas, caixas e
+formas orais sólidas da mesma substância e dose) e a regra não compara preços 3 vezes acima
+do teto ou que caibam no preço de uma caixa.
+
+## Validação com a regra no radar
+
+`holofote radar 18593103000178 --de 2026-01-01 --ate 2026-11-30 --regras
+remedio_acima_do_teto_cmed` (Monte Carmelo; 2.000 contratos, 35 compras de remédio
+conferidas): 5 alertas, todos conferidos à mão contra a planilha da CMED e o item no PNCP:
+
+| Item (como no PNCP) | Pago por unidade | Teto (maior PF por unidade) | Acima |
+|---|---|---|---|
+| AMINAFTONA 75MG | R$ 2,81 | R$ 1,85 (única marca na CMED) | 52% |
+| CLORIDRATO DE MEBEVERINA 200MG | R$ 12,40 | R$ 5,75 | 116% |
+| CLORIDRATO DE ATOMOXETINA 40 MG | R$ 4,29 | R$ 3,64 | 18% |
+| SACUBITRIL VALSARTANA 200 MG | R$ 6,50 | R$ 5,80 | 12% |
+| RAMIPRIL NAPRIX 10MG | R$ 2,71 | R$ 2,43 | 12% |
+
+Em todos, a unidade de compra é "COMPRIMIDO", o preço não bate com o de nenhuma caixa e o
+teto usado já é o da marca e caixa mais caras por comprimido. Fora do radar, a amostra achou
+também rivaroxabana 20 mg ("NOME COMERCIAL: XARELTO") a R$ 13,00 e R$ 14,46 por comprimido,
+contra teto de R$ 11,28, e hidralazina 25 mg a R$ 0,48 contra R$ 0,42.
+
+## Limitações
+
+- Só comprimidos, cápsulas e drágeas. Injetáveis, soluções e cremes precisariam do volume
+  da embalagem, que a unidade de compra do PNCP quase nunca traz.
+- Itens descritos sem dose (boa parte de Uberlândia, Ribeirão Preto e Juiz de Fora) ficam
+  de fora; a cobertura depende de como cada cidade escreve.
+- Usa só a lista mais recente. Produto que saiu da lista, ou cujo preço caiu, pode ter tido
+  teto maior na data da compra; a margem de 10% e o teto pelo maior preço reduzem, mas não
+  zeram, esse risco. As listas antigas em `.xls` binário não são lidas.
+- Produtos com CAP têm teto real (PMVG) ~20% menor que o PF usado: a regra perde esses casos
+  de propósito.

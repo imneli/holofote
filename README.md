@@ -204,6 +204,7 @@ Aí é só perguntar: *"Analise os contratos da prefeitura de Exemplo no último
 | `fracionamento` | Dispensas fatiadas para ficar abaixo do limite legal (Lei 14.133, art. 75) |
 | `mei_acima_do_limite` | MEI recebendo mais que o faturamento anual permitido |
 | `empresa_punida` | Contrato com empresa que cumpria punição que impede contratar com o governo (CEIS/CNEP, da CGU), considerando o alcance da punição |
+| `remedio_acima_do_teto_cmed` | Remédio (comprimido ou cápsula) comprado acima do preço máximo da tabela da CMED (Anvisa) |
 | `situacao_irregular` | Contrato assinado com CNPJ já baixado ou inapto |
 | `empresa_recente` | Empresa aberta pouco antes de ser contratada |
 | `capital_incompativel` | Contratos muito maiores que o capital social |
@@ -236,7 +237,7 @@ O raciocínio, os limites e os falsos positivos conhecidos de cada regra estão 
 
 ```
 src/holofote/
-├── fontes/        conectores: PNCP, BrasilAPI (Receita), IBGE, CEIS/CNEP (CGU) → modelos comuns
+├── fontes/        conectores: PNCP, BrasilAPI (Receita), IBGE, CEIS/CNEP (CGU), CMED → modelos comuns
 ├── radar/         regras (funções puras), limites legais, ranking, grafo e análise regional
 ├── servidor.py    servidor MCP
 ├── cli.py         linha de comando
@@ -255,7 +256,7 @@ Dá para ajudar mesmo sem programar muito. Criar uma regra nova é escrever **um
 
 ## Fontes de dados
 
-[PNCP](https://pncp.gov.br/api/consulta/swagger-ui/index.html) · [BrasilAPI](https://brasilapi.com.br) (dados abertos da Receita Federal) · [IBGE](https://servicodados.ibge.gov.br/api/docs/localidades) · [CEIS e CNEP](https://portaldatransparencia.gov.br/download-de-dados) (empresas punidas, CGU)
+[PNCP](https://pncp.gov.br/api/consulta/swagger-ui/index.html) · [BrasilAPI](https://brasilapi.com.br) (dados abertos da Receita Federal) · [IBGE](https://servicodados.ibge.gov.br/api/docs/localidades) · [CEIS e CNEP](https://portaldatransparencia.gov.br/download-de-dados) (empresas punidas, CGU) · [CMED](https://www.gov.br/anvisa/pt-br/assuntos/medicamentos/cmed/precos) (preços máximos de remédios, Anvisa)
 
 ## Licença
 
