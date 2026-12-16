@@ -12,11 +12,14 @@ from collections.abc import AsyncIterator
 from datetime import date, datetime, timedelta
 from typing import Any
 
-from holofote.http import ClienteHTTP
-from holofote.modelos import Contrato, OrgaoPublico
+from holofote.http import ClienteHTTP, pasta_cache
+from holofote.modelos import Contrato, OrgaoPublico, TermoContrato
 from holofote.util import so_digitos
 
 BASE_URL = "https://pncp.gov.br/api/consulta"
+BASE_URL_INTEGRACAO = "https://pncp.gov.br/api/pncp"
+"""API de integração: é a única que traz os termos (aditivos, apostilamentos) de um contrato."""
+TERMOS_POR_PAGINA = 100
 # Consultas com intervalos longos costumam estourar o timeout do PNCP.
 JANELA_MAXIMA_DIAS = 31
 
@@ -79,8 +82,11 @@ def contrato_de_pncp(bruto: dict[str, Any]) -> Contrato:
         tipo_pessoa=bruto.get("tipoPessoa"),
         objeto=(bruto.get("objetoContrato") or "").strip(),
         categoria=(bruto.get("categoriaProcesso") or {}).get("nome"),
+        tipo=(bruto.get("tipoContrato") or {}).get("nome"),
         valor_global=float(valor),
+        valor_inicial=float(v) if (v := bruto.get("valorInicial")) is not None else None,
         data_assinatura=_data(bruto.get("dataAssinatura")),
+        vigencia_fim=_data(bruto.get("dataVigenciaFim")),
         data_publicacao=_data(bruto.get("dataPublicacaoPncp")),
         atualizado_em=_momento(bruto.get("dataAtualizacaoGlobal") or bruto.get("dataAtualizacao")),
         compra_id=bruto.get("numeroControlePncpCompra"),
@@ -114,6 +120,37 @@ def _partes_compra(compra_id: str) -> tuple[str, int, int] | None:
         return cnpj, int(ano), int(seq)
     except ValueError:
         return None
+
+
+def partes_contrato(contrato_id: str) -> tuple[str, int, int] | None:
+    """'18431312000115-2-000393/2023' -> ('18431312000115', 2023, 393)."""
+    return _partes_compra(contrato_id)
+
+
+def _numero(valor: Any) -> float | None:
+    try:
+        return float(valor) if valor is not None else None
+    except (TypeError, ValueError):
+        return None
+
+
+def termo_de_pncp(bruto: dict[str, Any]) -> TermoContrato:
+    prazo = bruto.get("prazoAditadoDias")
+    return TermoContrato(
+        sequencial=int(bruto.get("sequencialTermoContrato") or 0),
+        numero=bruto.get("numeroTermoContrato"),
+        tipo=(bruto.get("tipoTermoContratoNome") or "").strip(),
+        objeto=(bruto.get("objetoTermoContrato") or "").strip(),
+        data_assinatura=_data(bruto.get("dataAssinatura")),
+        acrescimo_supressao=bool(bruto.get("qualificacaoAcrescimoSupressao")),
+        vigencia=bool(bruto.get("qualificacaoVigencia")),
+        reajuste=bool(bruto.get("qualificacaoReajuste")),
+        fornecedor=bool(bruto.get("qualificacaoFornecedor")),
+        valor_acrescido=_numero(bruto.get("valorAcrescido")),
+        valor_global=_numero(bruto.get("valorGlobal")),
+        prazo_aditado_dias=int(prazo) if isinstance(prazo, int | float) else None,
+        vigencia_fim=_data(bruto.get("dataVigenciaFim")),
+    )
 
 
 # Modalidades de contratação do PNCP. A busca por município exige uma por consulta.
@@ -155,8 +192,65 @@ def conferir(
 
 
 class PNCP:
-    def __init__(self, http: ClienteHTTP | None = None) -> None:
+    def __init__(
+        self, http: ClienteHTTP | None = None, http_integracao: ClienteHTTP | None = None
+    ) -> None:
         self.http = http or ClienteHTTP(BASE_URL)
+        self._http_integracao = http_integracao
+
+    @property
+    def http_integracao(self) -> ClienteHTTP:
+        """Cliente da API de integração, criado só quando alguém pede termos."""
+        if self._http_integracao is None:
+            self._http_integracao = ClienteHTTP(
+                BASE_URL_INTEGRACAO,
+                cache_ttl=24 * 3600,  # termos novos saem devagar; o vigia roda 1x por semana
+                cache_disco=pasta_cache() / "termos",
+            )
+        return self._http_integracao
+
+    async def termos_do_contrato(self, contrato_id: str) -> list[TermoContrato]:
+        """Termos (aditivos, apostilamentos...) de um contrato, pelo número de controle PNCP.
+
+        O PNCP responde 204 quando o contrato não tem termos e 404 quando o contrato não
+        existe: nos dois casos, lista vazia. Erros de rede viram `ErroFonte`.
+        """
+        partes = partes_contrato(contrato_id)
+        if not partes:
+            return []
+        cnpj, ano, seq = partes
+        termos: list[TermoContrato] = []
+        pagina = 1
+        while True:
+            dados = await self.http_integracao.get_json(
+                f"/v1/orgaos/{cnpj}/contratos/{ano}/{seq}/termos",
+                {"pagina": pagina, "tamanhoPagina": TERMOS_POR_PAGINA},
+            )
+            lote = dados if isinstance(dados, list) else []
+            termos += [termo_de_pncp(t) for t in lote if isinstance(t, dict)]
+            if len(lote) < TERMOS_POR_PAGINA:
+                break
+            pagina += 1
+        return sorted(termos, key=lambda t: t.sequencial)
+
+    async def termos_dos_contratos(
+        self, contrato_ids: set[str], concorrencia: int = 3
+    ) -> tuple[dict[str, list[TermoContrato]], list[str]]:
+        """Termos de vários contratos. Retorna (termos por contrato, contratos que falharam)."""
+        sem = asyncio.Semaphore(concorrencia)
+
+        async def um(cid: str) -> tuple[str, list[TermoContrato] | None]:
+            async with sem:
+                try:
+                    return cid, await self.termos_do_contrato(cid)
+                except Exception as e:
+                    log.warning("termos do contrato %s indisponíveis: %s", cid, e)
+                    return cid, None
+
+        resultado = await asyncio.gather(*(um(c) for c in sorted(contrato_ids)))
+        termos = {cid: ts for cid, ts in resultado if ts is not None}
+        falhas = [cid for cid, ts in resultado if ts is None]
+        return termos, falhas
 
     async def pagina_contratos(
         self,

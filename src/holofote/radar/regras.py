@@ -41,6 +41,7 @@ NOMES: dict[str, str] = {
     "valor_atipico": "Valor atípico",
     "rede_entre_orgaos": "Rede em vários órgãos",
     "empresa_punida": "Empresa punida (CEIS/CNEP)",  # em radar/sancoes.py, usa dados da CGU
+    "aditivo_acima_do_limite": "Aditivos acima do limite",  # em radar/aditivos.py, termos do PNCP
     "remedio_acima_do_teto_cmed": "Remédio acima do teto CMED",  # radar/remedios.py, Anvisa
     "cnae_incompativel": "Fora do ramo (IA)",  # regra opcional, em radar/ia.py
 }

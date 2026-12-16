@@ -9,6 +9,7 @@ import re
 
 from holofote import __version__
 from holofote.modelos import Alerta, Relatorio, RelatorioRegional, Severidade
+from holofote.radar.aditivos import aviso_termos
 from holofote.radar.novidades import alertas_por_orgao
 from holofote.radar.regras import nome_regra
 from holofote.relatorio_html import _link_contrato, _nome_orgao
@@ -94,6 +95,8 @@ def gerar_markdown(rel: Relatorio | RelatorioRegional, limite: int = LIMITE_CARA
             f"⚠️ {_plural(len(rel.cnpjs_nao_verificados), 'empresa', 'empresas')} sem "
             "cadastro verificado nesta rodada: alguns indícios podem aparecer só na próxima."
         )
+    if aviso := aviso_termos(len(rel.termos_nao_verificados), rel.termos_fora_do_limite):
+        partes.append(f"⚠️ {aviso}")
     if not lista:
         partes += ["", "Nenhum indício novo. 🎉" if comparado else "Nenhum indício encontrado."]
     rodape = [

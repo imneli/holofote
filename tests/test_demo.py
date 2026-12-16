@@ -25,6 +25,7 @@ def test_demo_dispara_varias_regras_e_tem_cadastro_completo():
         "mei_acima_do_limite",
         "fracionamento",
         "socio_recente",
+        "aditivo_acima_do_limite",
         "remedio_acima_do_teto_cmed",
     } <= regras
     assert rel.cnpjs_nao_verificados == []

@@ -221,25 +221,22 @@ do teto ou que caibam no preço de uma caixa.
 
 ## Validação com a regra no radar
 
-`holofote radar 18593103000178 --de 2026-01-01 --ate 2026-11-30 --regras
-remedio_acima_do_teto_cmed` (Monte Carmelo; 2.000 contratos, 35 compras de remédio
-conferidas): 5 alertas, todos conferidos à mão contra a planilha da CMED e o item no PNCP:
+`holofote radar <CNPJ> --de 2026-01-01 --ate 2026-11-30 --regras remedio_acima_do_teto_cmed`
+numa prefeitura pequena de MG (2.000 contratos, 35 compras de remédio conferidas): 5 alertas,
+todos conferidos à mão contra a planilha da CMED e o item no PNCP. Os itens vão como faixa,
+sem dizer qual prefeitura comprou: indício não é prova.
 
-| Item (como no PNCP) | Pago por unidade | Teto (maior PF por unidade) | Acima |
-|---|---|---|---|
-| AMINAFTONA 75MG | R$ 2,81 | R$ 1,85 (única marca na CMED) | 52% |
-| CLORIDRATO DE MEBEVERINA 200MG | R$ 12,40 | R$ 5,75 | 116% |
-| CLORIDRATO DE ATOMOXETINA 40 MG | R$ 4,29 | R$ 3,64 | 18% |
-| SACUBITRIL VALSARTANA 200 MG | R$ 6,50 | R$ 5,80 | 12% |
-| RAMIPRIL NAPRIX 10MG | R$ 2,71 | R$ 2,43 | 12% |
+| Acima do teto | Alertas |
+|---|---|
+| de 10% a 20% | 3 |
+| de 50% a 120% | 2 |
 
-Patrocínio (`18468033000126`, julho de 2025 a novembro de 2026; 2.000 contratos, 6 compras de
-remédio conferidas): nenhum alerta.
+Outra prefeitura pequena de MG (julho de 2025 a novembro de 2026; 2.000 contratos, 6 compras
+de remédio conferidas): nenhum alerta.
 
-Nos 5 de Monte Carmelo, a unidade de compra é "COMPRIMIDO", o preço não bate com o de nenhuma caixa e o
+Nos 5 alertas, a unidade de compra é "COMPRIMIDO", o preço não bate com o de nenhuma caixa e o
 teto usado já é o da marca e caixa mais caras por comprimido. Fora do radar, a amostra achou
-também rivaroxabana 20 mg ("NOME COMERCIAL: XARELTO") a R$ 13,00 e R$ 14,46 por comprimido,
-contra teto de R$ 11,28, e hidralazina 25 mg a R$ 0,48 contra R$ 0,42.
+mais 3 comparações entre 15% e 28% acima do teto.
 
 ## Limitações
 

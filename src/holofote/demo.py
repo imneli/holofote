@@ -14,7 +14,15 @@ from itertools import count
 
 from holofote.fontes.cmed import ApresentacaoCMED, TabelaCMED
 from holofote.fontes.pncp_itens import ItemCompra, ResultadoItem
-from holofote.modelos import Contrato, Empresa, Relatorio, RelatorioRegional, Sancao, Socio
+from holofote.modelos import (
+    Contrato,
+    Empresa,
+    Relatorio,
+    RelatorioRegional,
+    Sancao,
+    Socio,
+    TermoContrato,
+)
 from holofote.radar.analise import Coleta, montar_relatorio
 from holofote.radar.regional import montar_regional
 from holofote.radar.remedios import IndiceCMED
@@ -164,6 +172,15 @@ def _contratos(empresas: dict[str, Empresa]) -> list[Contrato]:
         novo(5, "Manutenção predial das escolas", 56_400.00, 70, "Serviços"),
         novo(6, "Transporte escolar rural", 34_500.00, 15, "Serviços"),
         novo(7, "Limpeza e conservação do paço municipal", 29_800.00, 25, "Serviços"),
+        # Cresceu 34% por termos aditivos de acréscimo (ver _termos), acima dos 25% da lei.
+        novo(
+            11,
+            OBJETO_ADITIVADO,
+            180_000.00,
+            8,
+            tipo="Contrato (termo inicial)",
+            valor_inicial=180_000.00,
+        ),
     ]
     # Três dispensas separadas da mesma papelaria: juntas passam do limite.
     for i, (valor, dia) in enumerate([(24_900.0, 10), (23_800.0, 38), (24_300.0, 66)]):
@@ -201,6 +218,46 @@ def _contratos(empresas: dict[str, Empresa]) -> list[Contrato]:
                 novo(10 + i, objeto, round(valor, 2), 3 + rodada * 27 + i, categoria, **extra)
             )
     return cs
+
+
+OBJETO_ADITIVADO = "Material de construção para manutenção das escolas"
+
+
+def _termos(contratos: list[Contrato]) -> dict[str, list[TermoContrato]]:
+    """Dois aditivos de acréscimo (R$ 63 mil) e um reajuste no contrato de material de
+    construção: o reajuste não conta e ainda aumenta a base de cálculo."""
+    alvo = next(c for c in contratos if c.objeto == OBJETO_ADITIVADO)
+    return {
+        alvo.id: [
+            TermoContrato(
+                sequencial=1,
+                numero="001/2024",
+                tipo="Termo Aditivo",
+                objeto="Acréscimo quantitativo de cimento e areia",
+                data_assinatura=date(2024, 4, 20),
+                acrescimo_supressao=True,
+                valor_acrescido=36_000.00,
+            ),
+            TermoContrato(
+                sequencial=2,
+                numero="001/2024",
+                tipo="Termo de Apostilamento",
+                objeto="Reajuste de preços pelo INPC",
+                data_assinatura=date(2024, 5, 10),
+                reajuste=True,
+                valor_acrescido=5_400.00,
+            ),
+            TermoContrato(
+                sequencial=3,
+                numero="002/2024",
+                tipo="Termo Aditivo",
+                objeto="Acréscimo quantitativo de blocos e telhas",
+                data_assinatura=date(2024, 6, 5),
+                acrescimo_supressao=True,
+                valor_acrescido=27_000.00,
+            ),
+        ]
+    }
 
 
 COMPRA_REMEDIOS = f"{ORGAO_CNPJ}-1-000950/2024"
@@ -285,15 +342,17 @@ def _sancoes() -> dict[str, list[Sancao]]:
 
 def coleta_demo() -> Coleta:
     empresas = _empresas()
+    contratos = _contratos(empresas)
     return Coleta(
         cnpj_orgao=ORGAO_CNPJ,
-        contratos=_contratos(empresas),
+        contratos=contratos,
         empresas=empresas,
         falhas=[],
         sancoes=_sancoes(),
         lista_sancoes=FIM,
         cmed=IndiceCMED.montar(_tabela_cmed()),
         itens_remedios=_itens_remedios(),
+        termos=_termos(contratos),
     )
 
 

@@ -260,3 +260,22 @@ async def test_pela_atualizacao_usa_o_endpoint_de_atualizacao():
     )
     assert total == 1 and rota.called
     assert rota.calls[0].request.url.params["tamanhoPagina"] == "500"
+
+
+@respx.mock
+async def test_http_repete_status_extra_so_quando_pedido(monkeypatch):
+    monkeypatch.setattr("holofote.http.asyncio.sleep", _sem_espera)
+    rota = respx.get("https://x.test/a")
+    rota.side_effect = [httpx.Response(403), httpx.Response(200, json={"ok": True})]
+    cliente = ClienteHTTP("https://x.test", repetir_tambem=frozenset({403}))
+    assert await cliente.get_json("/a") == {"ok": True}
+
+    respx.get("https://x.test/b").respond(403)
+    with pytest.raises(ErroFonte):
+        await ClienteHTTP("https://x.test").get_json("/b")
+
+
+def test_ibge_trata_403_como_passageiro():
+    from holofote.fontes.ibge import IBGE
+
+    assert 403 in IBGE().http._retentaveis

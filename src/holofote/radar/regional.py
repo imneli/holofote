@@ -20,7 +20,8 @@ from holofote.modelos import (
     RelatorioRegional,
     RiscoRegional,
 )
-from holofote.radar.analise import PESOS, Coleta, coletar, montar_relatorio
+from holofote.radar.aditivos import ORCAMENTO_REDE
+from holofote.radar.analise import PESOS, Coleta, coletar, conferir_termos, montar_relatorio
 from holofote.radar.grafo import montar_grafo
 from holofote.radar.regras import rede_entre_orgaos
 from holofote.util import so_digitos
@@ -137,6 +138,8 @@ def montar_regional(
         grafo=montar_grafo(na_rede, empresas, ranking, orgaos=orgaos_por_fornecedor),
         relatorios=relatorios,
         cnpjs_nao_verificados=sorted({f for col in coletas for f in col.falhas}),
+        termos_nao_verificados=sorted({t for col in coletas for t in col.termos_nao_verificados}),
+        termos_fora_do_limite=sum(col.termos_fora_do_limite for col in coletas),
     )
 
 
@@ -170,9 +173,11 @@ async def analisar_regiao(
                 pncp=pncp,
                 cnpj=cnpj,
                 sancoes=sancoes,
+                verificar_aditivos=False,  # depois, com um limite para a região toda
                 avisar=avisar,
             )
         )
+    await conferir_termos(pncp, coletas, ORCAMENTO_REDE, avisar)
 
     avisar("Cruzando fornecedores entre os órgãos...")
     return montar_regional(coletas, data_inicial, data_final)

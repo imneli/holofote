@@ -29,7 +29,9 @@ from holofote.util import so_digitos
 log = logging.getLogger("holofote.base")
 
 RECARGA_COMPLETA_DIAS = 30
-VERSAO = 1
+VERSAO = 2
+"""2: contratos guardam o valor inicial (regra aditivo_acima_do_limite); bases antigas são
+refeitas."""
 
 
 class Base(BaseModel):
