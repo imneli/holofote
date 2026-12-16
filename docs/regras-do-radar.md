@@ -194,6 +194,61 @@ retifica; acréscimos qualitativos (mudança de projeto), que a lei trata de out
 **Falsos negativos conhecidos:** acréscimo publicado junto com prorrogação ou reajuste, termo
 sem valor informado e órgãos que não publicam os termos no PNCP. Confira sempre o termo no
 PNCP (o link está no alerta).
+## `remedio_acima_do_teto_cmed` (média; alta a partir de 50% acima)
+Remédio comprado **acima do preço máximo** fixado pela CMED (Câmara de Regulação do Mercado
+de Medicamentos, Anvisa). Não há estatística: o teto é a tabela oficial, e vender ao governo
+acima dele é irregular. A lista "Preços Fábrica e Máximos de Venda ao Governo" (XLSX de
+~14 MB, ~27 mil apresentações, atualizada todo mês) é baixada da página de preços da CMED e
+guardada no cache por uma semana. Os itens e os preços homologados vêm do PNCP.
+
+**Qual teto.** A lei manda usar o PMVG (Preço Máximo de Venda ao Governo) nos produtos
+sujeitos ao CAP e o PF (Preço Fábrica) nos demais. Usamos sempre o **PF**, na coluna da
+**maior alíquota de ICMS** (hoje 23%), que é o teto mais folgado:
+
+- a lista de produtos com CAP muda (entre junho e dezembro de 2026, ~3.600 apresentações
+  mudaram de marca CAP), e a lista atual não diz se o produto já tinha CAP na data da compra;
+  o PF vale para todo mundo, sempre;
+- a alíquota certa depende do estado e do produto (há isenções); a maior não acusa ninguém
+  por ICMS.
+
+Os preços sobem uma vez por ano, em abril; usar a lista mais recente para compras anteriores
+também só deixa o teto mais folgado. Comparando as listas de janeiro e de junho de 2026 com a
+de dezembro, o PF caiu em menos de 0,5% das apresentações, e o teto da regra é o maior entre
+dezenas delas.
+
+**O casamento item × CMED** é a parte difícil, e é conservador (mais detalhes em
+`radar/remedios.py`):
+
+1. só comprimidos, cápsulas e drágeas: soluções, ampolas, frascos e cremes ficam de fora,
+   porque a unidade de compra quase nunca diz o volume;
+2. a descrição precisa trazer o princípio ativo e a dose com unidade ("50 MG"); o sal é
+   ignorado ("cloridrato de metformina" = "metformina"), associações só casam com a mesma
+   associação, e número solto ("EMPAGLIFOZINA LINAGLIPTINA 25 5 MG") derruba o casamento;
+3. itens de liberação modificada, orodispersíveis, mastigáveis etc. ficam de fora;
+4. o preço precisa ser por comprimido: unidade "caixa" ou "frasco", ou "unidade" com
+   embalagem na descrição ("C/30"), não entram;
+5. o teto por comprimido é o **maior** entre todas as apresentações da CMED com os mesmos
+   princípios ativos e doses, de qualquer laboratório, tamanho de caixa e forma oral sólida
+   (simples, revestido, liberação prolongada, cápsula): preço da caixa ÷ unidades da caixa
+   ("CT 3 BL X 10" = 30). Não importa que marca foi entregue: o preço ficou acima até da
+   mais cara;
+6. só alerta acima de **10%** do teto, e não compara quando o preço pago é 3 vezes o teto ou
+   mais, ou parece o preço de uma caixa inteira: no PNCP há itens com unidade "COMPRIMIDO"
+   e preço de frasco (R$ 21,69 por "comprimido" de carbonato de cálcio, cujo teto é R$ 1,01).
+
+Um alerta por fornecedor e compra, com cada item: a descrição como está no PNCP, a
+apresentação da CMED usada como teto, o teto por unidade, a lista (mês e coluna), quanto
+acima e o link do contrato. Só entram vencedores com contrato do mesmo fornecedor na mesma
+compra no período analisado.
+
+**Custo:** a lista da CMED (uma vez por semana) e, no PNCP, uma chamada por compra de
+remédio (no máximo 40 por análise, as com mais contratos primeiro) e uma por item que casou.
+Só roda quando a regra está selecionada (ou sem filtro de regras).
+
+**Atenção:** confira o item, a marca e a unidade no edital e na ata. Erros de cadastro no
+PNCP (unidade errada, preço da caixa lançado como unitário) são a explicação mais comum de um
+preço muito acima do teto. Para produtos com CAP, o teto real (PMVG) é ainda menor que o PF
+usado aqui. Investigação e números em [investigacao-precos.md](investigacao-precos.md).
 
 ## `situacao_irregular` (alta)
 Contrato assinado **depois** de o CNPJ ficar baixado, inapto, suspenso ou nulo.

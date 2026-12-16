@@ -12,6 +12,8 @@ from __future__ import annotations
 from datetime import date, timedelta
 from itertools import count
 
+from holofote.fontes.cmed import ApresentacaoCMED, TabelaCMED
+from holofote.fontes.pncp_itens import ItemCompra, ResultadoItem
 from holofote.modelos import (
     Contrato,
     Empresa,
@@ -23,6 +25,7 @@ from holofote.modelos import (
 )
 from holofote.radar.analise import Coleta, montar_relatorio
 from holofote.radar.regional import montar_regional
+from holofote.radar.remedios import IndiceCMED
 
 ORGAO_CNPJ = "00000000000100"
 ORGAO_NOME = "MUNICIPIO DE VILA SERENA (FICTICIO)"
@@ -210,7 +213,10 @@ def _contratos(empresas: dict[str, Empresa]) -> list[Contrato]:
         for i, objeto in enumerate(objetos):
             categoria = "Serviços" if i in (6, 9) else "Compras"
             valor = valores[(i + rodada * 3) % len(valores)] * (1 + 0.07 * rodada)
-            cs.append(novo(10 + i, objeto, round(valor, 2), 3 + rodada * 27 + i, categoria))
+            extra = {"compra_id": COMPRA_REMEDIOS} if (rodada, i) == (0, 2) else {}
+            cs.append(
+                novo(10 + i, objeto, round(valor, 2), 3 + rodada * 27 + i, categoria, **extra)
+            )
     return cs
 
 
@@ -254,6 +260,62 @@ def _termos(contratos: list[Contrato]) -> dict[str, list[TermoContrato]]:
     }
 
 
+COMPRA_REMEDIOS = f"{ORGAO_CNPJ}-1-000950/2024"
+
+
+def _tabela_cmed() -> TabelaCMED:
+    """Recorte inventado da lista da CMED (laboratórios e marcas fictícios)."""
+
+    def ap(substancia: str, apresentacao: str, pf: float, produto: str) -> ApresentacaoCMED:
+        return ApresentacaoCMED(
+            substancia=substancia,
+            laboratorio="LABORATORIO FICTICIO S.A.",
+            produto=produto,
+            apresentacao=apresentacao,
+            pf=pf,
+        )
+
+    return TabelaCMED(
+        publicada_em=FIM,
+        arquivo="lista_pmvg_ficticia.xlsx",
+        coluna="PF 23 %",
+        apresentacoes=[
+            ap("LOSARTANA POTÁSSICA", "50 MG COM REV CT BL AL PLAS TRANS X 30", 12.0, "PRESSAO"),
+            ap("LOSARTANA POTÁSSICA", "50 MG COM REV CT BL AL PLAS TRANS X 10", 4.5, "TENSIL"),
+            ap("DIPIRONA MONOIDRATADA", "500 MG COM CT BL AL PLAS TRANS X 10", 6.0, "DORZERO"),
+        ],
+    )
+
+
+def _itens_remedios() -> list[ItemCompra]:
+    """A farmácia venceu a losartana por mais que o dobro do teto da CMED; a dipirona, não."""
+    doc = _cnpj(12)
+
+    def item(n: int, descricao: str, valor: float) -> ItemCompra:
+        return ItemCompra(
+            compra_id=COMPRA_REMEDIOS,
+            numero=n,
+            descricao=descricao,
+            material=True,
+            unidade="COMPRIMIDO",
+            quantidade=20_000,
+            tem_resultado=True,
+            resultados=[
+                ResultadoItem(
+                    fornecedor_documento=doc,
+                    fornecedor_nome="CAPA FARMACIA E DROGARIA LTDA",
+                    quantidade=20_000,
+                    valor_unitario=valor,
+                )
+            ],
+        )
+
+    return [
+        item(1, "LOSARTANA POTASSICA 50 MG COMPRIMIDO", 0.98),
+        item(2, "DIPIRONA SODICA 500 MG COMPRIMIDO", 0.41),
+    ]
+
+
 def _sancoes() -> dict[str, list[Sancao]]:
     """A distribuidora de combustível foi declarada inidônea por outro órgão: a punição vale
     para toda a administração, inclusive para Vila Serena."""
@@ -288,6 +350,8 @@ def coleta_demo() -> Coleta:
         falhas=[],
         sancoes=_sancoes(),
         lista_sancoes=FIM,
+        cmed=IndiceCMED.montar(_tabela_cmed()),
+        itens_remedios=_itens_remedios(),
         termos=_termos(contratos),
     )
 

@@ -57,9 +57,12 @@ def imprimir(rel: Relatorio) -> None:
     verificados = rel.fornecedores_pj - len(rel.cnpjs_nao_verificados)
     print(f"   cadastro verificado: {verificados} de {rel.fornecedores_pj} empresas fornecedoras")
     if rel.lista_sancoes:
-        print(f"   empresas punidas (CEIS/CNEP, CGU): lista de {rel.lista_sancoes:%d/%m/%Y}\n")
+        print(f"   empresas punidas (CEIS/CNEP, CGU): lista de {rel.lista_sancoes:%d/%m/%Y}")
     else:
-        print("   ⚠️  lista de empresas punidas (CEIS/CNEP) não consultada\n")
+        print("   ⚠️  lista de empresas punidas (CEIS/CNEP) não consultada")
+    if rel.lista_cmed:
+        print(f"   preços de remédios: {rel.lista_cmed}")
+    print()
     if aviso := aviso_termos(len(rel.termos_nao_verificados), rel.termos_fora_do_limite):
         print(f"⚠️  {aviso}\n")
     if rel.cnpjs_nao_verificados:
@@ -197,7 +200,9 @@ def _parser() -> argparse.ArgumentParser:
     r.add_argument(
         "--regras",
         nargs="*",
-        choices=sorted([*REGRAS, "empresa_punida", "aditivo_acima_do_limite"]),
+        choices=sorted(
+            [*REGRAS, "empresa_punida", "aditivo_acima_do_limite", "remedio_acima_do_teto_cmed"]
+        ),
         help="padrão: todas",
     )
     r.add_argument(
