@@ -311,6 +311,18 @@ def _parser() -> argparse.ArgumentParser:
         help='lista [{"slug": "sao-paulo", "titulo": "São Paulo (SP)"}, ...]',
     )
 
+    lai = sub.add_parser(
+        "lai",
+        help="escreve o pedido de acesso à informação (LAI) para conferir um alerta",
+        description="Sem --alerta, lista os alertas numerados da análise. Com --alerta N, "
+        "escreve o pedido à prefeitura (Lei 12.527/2011) com os documentos que confirmam ou "
+        "derrubam aquele indício, pronto para protocolar no e-SIC. O texto é neutro: pede "
+        "documentos, não acusa ninguém. Não é orientação jurídica.",
+    )
+    lai.add_argument("analise", metavar="ANALISE.json", help="análise salva com --json")
+    lai.add_argument("--alerta", type=int, metavar="N", help="número do alerta (veja a lista)")
+    lai.add_argument("--saida", metavar="ARQUIVO", help="salva o pedido num arquivo de texto")
+
     av = sub.add_parser(
         "avisar",
         help="manda os indícios novos de uma análise para o Telegram, um webhook ou e-mail",
@@ -583,6 +595,41 @@ def _avisar(p: argparse.ArgumentParser, args) -> None:
         raise ErroAviso("\n".join(erros))
 
 
+def _lai(args) -> None:
+    from holofote.lai import alertas_numerados, pedido, resumo_para_quem_pede
+    from holofote.radar.novidades import carregar_relatorio
+
+    rel = carregar_relatorio(args.analise)
+    if args.alerta is None:
+        lista = alertas_numerados(rel)
+        if not lista:
+            print("A análise não tem alertas.")
+            return
+        for n, _, alerta in lista:
+            print(f"{n:>3}. {resumo_para_quem_pede(alerta)}")
+        print("\nEscolha um e rode de novo com --alerta N (ex.: --alerta 1 --saida pedido.txt).")
+        return
+    try:
+        texto = pedido(rel, args.alerta)
+    except ValueError as e:
+        raise SystemExit(f"Erro: {e}") from None
+    if args.saida:
+        _salvar(args.saida, texto)
+    else:
+        print(texto)
+    if alertas_numerados(rel)[args.alerta - 1][1] == "rede":
+        print(
+            "Este alerta envolve vários órgãos: o pedido foi para o órgão do primeiro contrato. "
+            "Faça um pedido para cada órgão.",
+            file=sys.stderr,
+        )
+    print(
+        "Protocole no e-SIC (Serviço de Informação ao Cidadão) do órgão. Indício não é prova: "
+        "o pedido serve justamente para conferir.",
+        file=sys.stderr,
+    )
+
+
 def main() -> None:
     p = _parser()
     args = p.parse_args()
@@ -606,6 +653,9 @@ def main() -> None:
             resumo = resumir(carregar_relatorio(args.analise))
             historico = registrar(Path(args.historico), resumo) if args.historico else [resumo]
             _salvar(args.html, gerar_vitrine(args.titulo, historico))
+
+        elif args.comando == "lai":
+            _lai(args)
 
         elif args.comando == "avisar":
             _avisar(p, args)
