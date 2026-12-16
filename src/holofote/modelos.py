@@ -272,6 +272,11 @@ class Relatorio(BaseModel):
         description="Data da lista de empresas punidas (CEIS/CNEP, CGU) usada; None = não "
         "foi possível verificar",
     )
+    lista_cmed: str | None = Field(
+        default=None,
+        description="Lista de preços de remédios da CMED usada (mês e coluna de ICMS); None = "
+        "regra de remédios não rodou",
+    )
     aviso: str = (
         "Alertas são indícios estatísticos e cadastrais, não provas de irregularidade. "
         "Sempre confira os documentos originais antes de tirar conclusões."
