@@ -21,9 +21,9 @@ nunca expor pessoas ou empresas reais como "suspeitas" em material público.
 - [x] Workflow de release: pelo botão "Run workflow" ou ao criar uma tag `v*`, roda os testes, publica no PyPI
       (trusted publishing, sem senha guardada) e cria a release no GitHub
 - [x] Conferir o pacote: build, instalação limpa e `holofote demo` a partir do wheel
-- [ ] 👤 Tópicos do repositório no GitHub (engrenagem ao lado de "About"): `dados-abertos`, `transparencia`, `licitacoes`, `pncp`, `mcp`, `brasil`, `controle-social`
+- [x] 👤 Tópicos do repositório no GitHub (engrenagem ao lado de "About"): `dados-abertos`, `transparencia`, `licitacoes`, `pncp`, `mcp`, `brasil`, `controle-social`
 - [x] 👤 Cadastrar o "publicador confiável" no PyPI (passo a passo no fim deste arquivo)
-- [ ] 👤 Ligar a proteção da `main` e fazer o merge do PR do Dependabot
+- [x] 👤 Ligar a proteção da `main` e fazer o merge do PR do Dependabot
 - [x] Publicar a v0.1.0 e conferir (PyPI + release no GitHub, `uvx holofote demo` funcionando)
 
 **Pronto quando:** `uvx holofote demo` funciona numa máquina qualquer.
@@ -32,8 +32,8 @@ nunca expor pessoas ou empresas reais como "suspeitas" em material público.
 
 **Objetivo:** chegar em quem usa: jornalistas, conselheiros, pesquisadores e devs.
 
-- [ ] Post no TabNews contando a história dos falsos positivos (rascunho revisado juntos)
-- [ ] Versão curta para LinkedIn; r/brdev e grupos de Python Brasil
+- [x] Post no TabNews contando a história dos falsos positivos (rascunho revisado juntos)
+- [x] Versão curta para LinkedIn; r/brdev e grupos de Python Brasil
 - [ ] PR na awesome-mcp-servers; cadastro em mcp.so, Glama e Smithery
 - [ ] Comunidades de transparência: Open Knowledge Brasil, Abraji, Escola de Dados,
       Base dos Dados, Fiquem Sabendo, Transparência Brasil
@@ -91,22 +91,22 @@ público. Diferente das outras regras, é irregularidade de fato, não só indí
 
 **Pronto quando:** um repositório de exemplo recebe uma issue automática por semana.
 
-## Etapa 6: v0.5, mais indícios e uma vitrine mais viva (quase pronta)
+## Etapa 6: v0.5, mais indícios e uma vitrine mais viva ✅ (v0.5.0)
 
 Desenvolvida em paralelo: cada frente numa branch própria, revisada e testada com dados reais
 antes de entrar na `main`.
 
 | Frente | Branch | O que entrega | Pronto quando |
 |---|---|---|---|
-| A. Aditivos acima do limite | `feat/aditivos` | Regra `aditivo_acima_do_limite`: acréscimos que passam de 25% do valor original (50% em reforma), lidos dos termos aditivos do PNCP. Prorrogação de prazo e reajuste não contam. | Regra com testes, documentada e conferida em Uberlândia sem falso positivo de prorrogação |
-| B. Evolução na vitrine | `feat/vitrine-evolucao` | Gráfico semana a semana na página de cada cidade e um mini-gráfico nos cartões da entrada | Funciona com 1 semana ou com muitas, no claro e no escuro, sem nomes |
-| C. Preço entre cidades | `feat/preco-entre-cidades` | Investigação dos itens das compras no PNCP (preço unitário e código do catálogo) e, se der, regra que compara o preço do mesmo item entre órgãos | Relatório da investigação e, se viável, regra com testes |
+| A. Aditivos acima do limite ✅ | `feat/aditivos` | Regra `aditivo_acima_do_limite`: acréscimos que passam de 25% do valor original (50% em reforma), lidos dos termos aditivos do PNCP. Prorrogação de prazo e reajuste não contam. | Regra com testes, documentada e conferida em Uberlândia sem falso positivo de prorrogação |
+| B. Evolução na vitrine ✅ | `feat/vitrine-evolucao` | Gráfico semana a semana na página de cada cidade e um mini-gráfico nos cartões da entrada | Funciona com 1 semana ou com muitas, no claro e no escuro, sem nomes |
+| C. Preço entre cidades ✅ (inviável só com o PNCP; virou a Etapa 7) | `feat/preco-entre-cidades` | Investigação dos itens das compras no PNCP (preço unitário e código do catálogo) e, se der, regra que compara o preço do mesmo item entre órgãos | Relatório da investigação e, se viável, regra com testes |
 | D. Cidades vizinhas ✅ | `feat/vizinhos` | `holofote rede --municipios "Uberlândia MG" --vizinhos`: inclui as cidades da mesma região (IBGE), na CLI e no MCP | Uberlândia acha a sua região sozinha |
-| E. Mais cidades na vitrine | `main` | Novas entradas em `site/cidades.json` | 👤 Escolher as cidades |
+| E. Mais cidades na vitrine ✅ | `main` | SP, Rio, BH, Curitiba e Uberlândia em `site/cidades.json`, atualizadas toda segunda pelo `vitrine.yml` | Feito |
 
 ---
 
-## Etapa 7: v0.6, preço contra referência oficial e avisos fora do GitHub (em andamento)
+## Etapa 7: v0.6, preço contra referência oficial e avisos fora do GitHub ✅ (v0.5.0 e v0.6.0)
 
 A investigação da frente C ([investigacao-precos.md](investigacao-precos.md)) mostrou que
 comparar preço entre prefeituras só com o PNCP não é justo. O caminho é comparar com tabelas
@@ -114,18 +114,39 @@ oficiais, produto por produto.
 
 | Frente | Branch | O que entrega |
 |---|---|---|
-| F. Combustível × ANP | `feat/preco-combustivel-anp` | Regra `combustivel_acima_da_anp`: litro pago bem acima do preço que a ANP levantou na cidade (ou no estado) na mesma época |
-| G. Remédio × CMED | `feat/preco-remedios-cmed` | Regra `remedio_acima_do_teto_cmed`: unidade comprada acima do teto de venda ao governo (PMVG/PF), só quando dá para casar a apresentação com segurança |
-| H. Avisos | `feat/avisos` | `holofote avisar`: manda os indícios novos para Telegram ou webhook (Discord/Slack), e o vigia avisa sozinho quando há segredos configurados |
-| I. Diário oficial | `feat/querido-diario` | Investigação com o Querido Diário e, se der, regra `contrato_fora_do_pncp`: extrato no diário oficial que não aparece no PNCP |
+| F. Combustível × ANP ✅ | `feat/preco-combustivel-anp` | Regra `combustivel_acima_da_anp`: litro pago bem acima do preço que a ANP levantou na cidade (ou no estado) na mesma época |
+| G. Remédio × CMED ✅ | `feat/preco-remedios-cmed` | Regra `remedio_acima_do_teto_cmed`: unidade comprada acima do teto de venda ao governo (PMVG/PF), só quando dá para casar a apresentação com segurança |
+| H. Avisos ✅ | `feat/avisos` | `holofote avisar`: manda os indícios novos para Telegram ou webhook (Discord/Slack), e o vigia avisa sozinho quando há segredos configurados |
+| I. Diário oficial ✅ | `feat/querido-diario` | Investigação com o Querido Diário e, se der, regra `contrato_fora_do_pncp`: extrato no diário oficial que não aparece no PNCP |
 
 ---
+
+## Etapa 8: v0.7, tração e confiança
+
+Com 15 regras e 9 fontes, o gargalo deixou de ser detecção: é gente usando e confiando no que
+o radar diz. Esta etapa troca regra nova por uso real.
+
+- [x] `holofote lai`: pedido de acesso à informação a partir de um alerta (do indício ao documento)
+- [ ] Divulgar a v0.6 depois da rodada da vitrine com o Rio (textos prontos)
+- [ ] README em inglês (issue #5) e listas de servidores MCP (awesome-mcp-servers, mcp.so, Glama)
+- [ ] Conversar com 5 a 10 possíveis usuários (jornalistas de dados, observatórios sociais,
+      escritórios de licitação, empresas que vendem ao governo): o que é útil, o que é ruído,
+      e se pagariam por uma versão hospedada
+- [ ] Medir a precisão de cada regra: alertas conferidos x confirmados, publicados só como agregados
+- [ ] Dívida técnica: `radar/analise.py` dividido por fonte; não consultar a Receita para todas
+      as empresas quando `--regras` não precisa dela; vitrine das capitais mais rápida
+- [ ] Página de explicação por alerta (caminho dos dados, links oficiais, o que conferir)
+
+**Pronto quando:** pelo menos uma pessoa de fora usa o Holofote numa pauta, pesquisa ou
+fiscalização, e sabemos a precisão de cada regra.
 
 ## Depois
 
 - Validar a regra com IA (CNAE x objeto) em órgãos reais e calibrar o prompt
 - Comparar preços por **objeto semelhante** (embeddings), não só por categoria
-- Fonte: **Querido Diário** (diários oficiais) para aditivos e nomeações
+- Querido Diário também para aditivos e nomeações (hoje só extratos de contrato)
+- Seguir o dinheiro depois do contrato: empenhos e pagamentos (portais municipais, dados dos TCEs)
+- Remédios injetáveis e soluções na regra da CMED, quando a unidade de compra trouxer o volume
 - Análise regional com a regra de IA e com sanções
 
 ---
