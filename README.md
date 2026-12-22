@@ -166,6 +166,23 @@ inclui alertas de cada órgão e da rede. Um relatório sem alertas gera só o c
 O arquivo existente é substituído; as saídas de texto, JSON e HTML continuam disponíveis.
 Alertas são indícios para análise humana, não provas de irregularidade.
 
+## Achou um indício? Peça os documentos (LAI)
+
+Indício não é prova: quem confirma ou derruba um alerta são os documentos do próprio órgão.
+O `holofote lai` escreve o pedido de acesso à informação (Lei 12.527/2011) com exatamente os
+documentos que conferem aquele alerta (o termo aditivo, a pesquisa de preços, as notas
+fiscais...), pronto para protocolar no e-SIC da prefeitura. O texto é neutro: pede
+documentos, não acusa ninguém, e não precisa dizer por que você quer a informação.
+
+```bash
+uvx holofote radar --municipio "Sua Cidade UF" --de 2026-01-01 --ate 2026-03-31 --json > analise.json
+uvx holofote lai analise.json                                # lista os alertas numerados
+uvx holofote lai analise.json --alerta 3 --saida pedido.txt  # escreve o pedido do alerta 3
+```
+
+Complete seu nome e contato no fim e protocole no Serviço de Informação ao Cidadão do órgão.
+O órgão tem 20 dias para responder, prorrogáveis por mais 10. Não é orientação jurídica.
+
 ## Usando com IA (MCP)
 
 Adicione o Holofote ao Claude Code:
