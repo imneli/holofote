@@ -6,6 +6,12 @@ Todas as mudanças relevantes do Holofote. O formato segue o
 
 ## [Não lançado]
 
+### Corrigido
+- O IBGE às vezes barra os servidores do GitHub com 403 por vários minutos seguidos, e o vigia
+  de São Paulo caiu em 21/12 mesmo com as 5 tentativas. Agora a lista de municípios fica em
+  cache no disco e, se o IBGE não responder, o Holofote usa a cópia guardada (mesmo vencida)
+  ou, em último caso, uma cópia da lista que vem junto com o pacote (5.571 municípios).
+
 ## [0.6.0] - 2026-12-16
 
 ### Adicionado

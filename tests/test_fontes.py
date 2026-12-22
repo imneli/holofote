@@ -279,3 +279,37 @@ def test_ibge_trata_403_como_passageiro():
     from holofote.fontes.ibge import IBGE
 
     assert 403 in IBGE().http._retentaveis
+
+
+@respx.mock
+async def test_http_usa_copia_vencida_quando_a_fonte_cai(monkeypatch, tmp_path):
+    import os
+
+    monkeypatch.setattr("holofote.http.asyncio.sleep", _sem_espera)
+    rota = respx.get("https://x.test/a").respond(200, json={"v": 1})
+    c = ClienteHTTP(
+        "https://x.test", cache_disco=tmp_path, cache_ttl=1, usar_vencido_se_falhar=True
+    )
+    assert await c.get_json("/a") == {"v": 1}
+    for arq in tmp_path.iterdir():  # envelhece a cópia em disco
+        os.utime(arq, (0, 0))
+    rota.respond(403)
+    c2 = ClienteHTTP(
+        "https://x.test", cache_disco=tmp_path, cache_ttl=1, usar_vencido_se_falhar=True
+    )
+    assert await c2.get_json("/a") == {"v": 1}
+    c3 = ClienteHTTP("https://x.test", cache_disco=tmp_path, cache_ttl=1)
+    with pytest.raises(ErroFonte):
+        await c3.get_json("/a")
+
+
+@respx.mock
+async def test_ibge_cai_para_a_lista_do_pacote(monkeypatch):
+    from holofote.fontes.ibge import IBGE, municipios_embutidos
+
+    monkeypatch.setattr("holofote.http.asyncio.sleep", _sem_espera)
+    respx.get(url__regex=r".*/estados/SP/municipios").respond(403)
+    sp = await IBGE().municipios("sp")
+    assert len(sp) > 600 and all(m.uf == "SP" for m in sp)
+    assert any(m.nome == "São Paulo" and m.codigo_ibge == "3550308" for m in sp)
+    assert len(municipios_embutidos()) > 5500

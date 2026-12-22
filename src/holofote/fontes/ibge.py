@@ -5,9 +5,14 @@ Documentação: https://servicodados.ibge.gov.br/api/docs/localidades
 
 from __future__ import annotations
 
+import gzip
+import json
+import logging
+from functools import cache
+from importlib.resources import files
 from typing import Any
 
-from holofote.http import ClienteHTTP
+from holofote.http import ClienteHTTP, ErroFonte, pasta_cache
 from holofote.modelos import Municipio, RegiaoGeografica
 from holofote.util import normalizar
 
@@ -19,6 +24,22 @@ POPULACAO_URL = "https://servicodados.ibge.gov.br/api/v3/agregados/6579/periodos
 # Regiões geográficas do IBGE (divisão de 2017), da menor para a maior. A imediata é a área
 # de influência de uma cidade-polo: onde as pessoas vão trabalhar, estudar, comprar e se tratar.
 NIVEIS_REGIAO = {"imediata": "regioes-imediatas", "intermediaria": "regioes-intermediarias"}
+
+
+log = logging.getLogger(__name__)
+
+
+@cache
+def municipios_embutidos() -> tuple[Municipio, ...]:
+    """Cópia da lista de municípios do IBGE que vem junto com o pacote (dados/municipios.json.gz).
+
+    Só é usada quando o IBGE não responde e não há cópia em cache: municípios quase nunca
+    mudam, e sem a lista nenhuma busca por cidade funciona."""
+    bruto = gzip.decompress(files("holofote.dados").joinpath("municipios.json.gz").read_bytes())
+    return tuple(
+        Municipio(codigo_ibge=c, nome=n, uf=uf, regiao=r or None)
+        for c, n, uf, r in json.loads(bruto)
+    )
 
 
 def municipio_de_ibge(bruto: dict[str, Any]) -> Municipio:
@@ -43,11 +64,20 @@ class IBGE:
             repetir_tambem=frozenset({403}),
             tentativas=5,
             espera_base=2.0,
+            # municípios e regiões quase nunca mudam: guarda em disco e, se o IBGE barrar o
+            # runner por minutos seguidos, segue com a cópia guardada
+            cache_disco=pasta_cache() / "ibge",
+            usar_vencido_se_falhar=True,
         )
 
     async def municipios(self, uf: str | None = None) -> list[Municipio]:
         caminho = f"/estados/{uf.upper()}/municipios" if uf else "/municipios"
-        dados = await self.http.get_json(caminho) or []
+        try:
+            dados = await self.http.get_json(caminho) or []
+        except ErroFonte as e:
+            log.warning("IBGE indisponível (%s); usando a lista de municípios do pacote", e)
+            todos = municipios_embutidos()
+            return [m for m in todos if not uf or m.uf == uf.upper()]
         return [municipio_de_ibge(m) for m in dados]
 
     async def buscar_municipio(self, nome: str, uf: str | None = None) -> list[Municipio]:
