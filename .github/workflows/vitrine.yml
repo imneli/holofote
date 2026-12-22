@@ -23,7 +23,7 @@ jobs:
     outputs:
       lista: ${{ steps.ler.outputs.lista }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - id: ler
         run: echo "lista=$(jq -c . site/cidades.json)" >> "$GITHUB_OUTPUT"
 
@@ -42,10 +42,10 @@ jobs:
       CIDADE: ${{ matrix.cidade.cidade }}
       INTEIRA: ${{ matrix.cidade.cidade_inteira }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Histórico publicado até agora
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: gh-pages
           path: pages
@@ -53,7 +53,7 @@ jobs:
       - uses: astral-sh/setup-uv@v7
 
       # Consultas à Receita, base incremental de contratos e a análise da semana anterior.
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@v6
         with:
           path: ~/.cache/holofote
           key: vitrine-${{ matrix.cidade.slug }}-${{ github.run_id }}
@@ -77,7 +77,7 @@ jobs:
 
       - name: Guarda o cache
         if: always()
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: ~/.cache/holofote
           key: vitrine-${{ matrix.cidade.slug }}-${{ github.run_id }}
@@ -91,7 +91,7 @@ jobs:
           uv run holofote vitrine "$RUNNER_TEMP/analise.json" --titulo "$TITULO" \
             --historico "saida/$SLUG/historico.jsonl" --html "saida/$SLUG/index.html"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: vitrine-${{ matrix.cidade.slug }}
           path: saida/
@@ -105,16 +105,16 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           path: codigo
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: gh-pages
           path: pages
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: vitrine-*
           merge-multiple: true
