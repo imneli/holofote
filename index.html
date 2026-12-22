@@ -130,6 +130,8 @@ print-color-adjust:exact}.filtros{display:none}.oculto{display:flex}.alerta,.des
 break-inside:avoid}.grafo{overflow:visible}.grafo svg{width:100%!important}a{color:inherit}}
 @media (prefers-reduced-motion:no-preference){.barra i{transition:width .3s}}
 
+:root{--serie:#1f5fa8;--grave:#c62828}
+@media (prefers-color-scheme:dark){:root{--serie:#5a9be0;--grave:#f0605a}}
 .barras{display:flex;flex-direction:column;gap:14px;background:var(--cartao);
 border:1px solid var(--borda);border-radius:14px;padding:20px}
 .linha{display:grid;grid-template-columns:minmax(180px,2fr) 3fr 56px;gap:14px;align-items:center}
@@ -138,12 +140,48 @@ border:1px solid var(--borda);border-radius:14px;padding:20px}
 .trilho i{display:block;height:100%;background:var(--luz);border-radius:4px}
 .qtd{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
 @media (max-width:640px){.linha{grid-template-columns:1fr 48px}.trilho{grid-column:1/-1;order:3}}
-.semanas{width:100%;height:260px;background:var(--cartao);border:1px solid var(--borda);
-border-radius:14px;padding:12px}
-.semanas text{font-size:11px;fill:var(--suave)}.semanas .eixo{stroke:var(--borda)}
-@media (max-width:640px){.semanas{height:auto}}
-.semanas .novo,.legenda .novo{fill:var(--luz);background:var(--luz)}
-.semanas .conhecido,.legenda .conhecido{fill:var(--suave);background:var(--suave);opacity:.45}
+.evolucao{background:var(--cartao);border:1px solid var(--borda);border-radius:14px;
+padding:18px 20px 12px}
+.evol{position:relative;margin:0;height:236px}
+.evol .eixo-y{position:absolute;left:0;top:8px;width:36px;height:200px}
+.evol .eixo-y span,.evol .eixo-x .d{position:absolute;font-size:12px;color:var(--suave);
+font-variant-numeric:tabular-nums;white-space:nowrap;line-height:1}
+.evol .eixo-y span{right:0;transform:translateY(-50%)}
+.evol .plano{position:absolute;left:46px;right:52px;top:8px;height:200px}
+.evol svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.evol .grade{stroke:var(--borda);stroke-width:1;vector-effect:non-scaling-stroke}
+.evol .area{fill:var(--serie);opacity:.1}
+.evol .linha{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round;
+vector-effect:non-scaling-stroke}
+.evol .linha.total{stroke:var(--serie)}.evol .linha.grave{stroke:var(--grave)}
+.evol .sem rect{fill:transparent}
+.evol .guia{stroke:var(--suave);stroke-width:1;vector-effect:non-scaling-stroke;opacity:0}
+.evol .sem:hover .guia{opacity:.7}
+.evol .fim{position:absolute;left:100%;top:0;height:100%;pointer-events:none}
+.evol .ponto{position:absolute;left:0;width:10px;height:10px;border-radius:50%;
+transform:translate(-50%,-50%);box-shadow:0 0 0 2px var(--cartao)}
+.evol .ponto.total{background:var(--serie)}.evol .ponto.grave{background:var(--grave)}
+.evol .valor{position:absolute;left:11px;transform:translateY(-50%);font-weight:700;
+font-size:14px;line-height:1;font-variant-numeric:tabular-nums;color:var(--tinta)}
+.evol .eixo-x{position:absolute;left:46px;right:52px;top:218px;height:16px}
+.evol .eixo-x .d{top:0;transform:translateX(-50%)}
+.evol .eixo-x .ini{transform:none}.evol .eixo-x .ult{transform:translateX(-100%)}
+.evol .so-estr{display:none}
+@media (max-width:640px){.evolucao{padding:14px 12px 10px}.evol .so-largo{display:none}
+.evol .so-estr{display:block}}
+.legenda .chave{width:16px;height:3px;border-radius:2px;vertical-align:4px}
+.legenda .chave.total{background:var(--serie)}.legenda .chave.grave{background:var(--grave)}
+.nota{color:var(--suave);font-size:13px;margin:6px 0 0}
+.numeros{margin-top:12px}.numeros summary{cursor:pointer;color:var(--link);min-height:32px;
+display:flex;align-items:center;font-size:15px}.numeros .tabela{margin-top:8px}
+th.num{text-align:right}
+.vazio{background:var(--cartao);border:1px solid var(--borda);border-radius:14px;padding:18px 20px}
+.vazio b{display:block;font-size:17px}.vazio p{margin:4px 0 0;color:var(--suave);max-width:70ch}
+.tendencia{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--suave)}
+.mini{flex:none;overflow:visible}
+.mini polyline{fill:none;stroke:var(--suave);stroke-width:2;stroke-linejoin:round;
+stroke-linecap:round;opacity:.7}
+.mini circle{fill:var(--serie);stroke:var(--cartao);stroke-width:2}
 .legenda{display:flex;gap:18px;font-size:14px;color:var(--suave);margin:0 0 10px}
 .legenda i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;
 vertical-align:-1px}
@@ -162,12 +200,12 @@ border-radius:10px;padding:14px 18px;color:var(--suave)}
 <div class="marca"><svg viewBox="0 0 128 128" aria-hidden="true"><rect width="128" height="128" rx="28" fill="#132a47"/><path d="M42 80L27 113M42 80L57 113M42 80V113" stroke="#9fb0c3" stroke-width="5" stroke-linecap="round"/><g transform="translate(42 80) rotate(-38)"><polygon points="16,-15 112,-44 112,44 16,15" fill="#f5b301" opacity=".55"/><rect x="-18" y="-16" width="32" height="32" rx="7" fill="#e8edf3"/><ellipse cx="14" cy="0" rx="5" ry="16" fill="#ffe08a"/><path d="M74-11L77.5-3.5L85 0L77.5 3.5L74 11L70.5 3.5L63 0L70.5-3.5Z" fill="#fff"/></g></svg><span>Holofote <small>· radar de contratos públicos</small></span></div>
 <h1>Um robô lê os contratos da sua prefeitura toda semana. <em>E avisa o que merece conferência.</em></h1>
 <p class="sub">Open source e gratuito: cruza o Portal Nacional de Contratações Públicas com a Receita Federal e explica cada indício.</p>
-<div class="kpis"><div class="kpi"><b>4</b><span>cidades vigiadas toda semana</span></div><div class="kpi"><b>4.431</b><span>contratos analisados</span></div><div class="kpi"><b>R$ 3,6 bi</b><span>em contratos públicos</span></div><div class="kpi luz"><b>347</b><span>pontos para conferir</span></div></div>
+<div class="kpis"><div class="kpi"><b>5</b><span>cidades vigiadas toda semana</span></div><div class="kpi"><b>5.032</b><span>contratos analisados</span></div><div class="kpi"><b>R$ 5,8 bi</b><span>em contratos públicos</span></div><div class="kpi luz"><b>413</b><span>pontos para conferir</span></div></div>
 </div></header>
 <main class="faixa"><div class="miolo">
 <section><h2>Cidades vigiadas</h2>
 <p class="expl">Cada vigia roda sozinho toda segunda-feira. As vitrines mostram só números: nomes de empresas e pessoas ficam de fora de propósito.</p>
-<div class="destaques"><a class="destaque vigia" href="sao-paulo/"><span class="pos">Vigia semanal · até 15/12/2026</span><h3>São Paulo (SP)</h3><div class="pts"><b>180</b><span>pontos para conferir</span></div><span class="valor">1.330 contratos · R$ 1,4 bi · 52 graves</span><span class="ver">Ver a vitrine →</span></a><a class="destaque vigia" href="uberlandia/"><span class="pos">Vigia semanal · até 15/12/2026</span><h3>Uberlândia (MG)</h3><div class="pts"><b>34</b><span>pontos para conferir</span></div><span class="valor">752 contratos · R$ 207,3 mi · 11 graves</span><span class="ver">Ver a vitrine →</span></a><a class="destaque vigia" href="belo-horizonte/"><span class="pos">Vigia semanal · até 15/12/2026</span><h3>Belo Horizonte (MG)</h3><div class="pts"><b>89</b><span>pontos para conferir</span></div><span class="valor">1.921 contratos · R$ 1,5 bi · 21 graves</span><span class="ver">Ver a vitrine →</span></a><a class="destaque vigia" href="curitiba/"><span class="pos">Vigia semanal · até 15/12/2026</span><h3>Curitiba (PR)</h3><div class="pts"><b>44</b><span>pontos para conferir</span></div><span class="valor">428 contratos · R$ 493,2 mi · 16 graves</span><span class="ver">Ver a vitrine →</span></a></div></section>
+<div class="destaques"><a class="destaque vigia" href="sao-paulo/"><span class="pos">Vigia semanal · até 21/12/2026</span><h3>São Paulo (SP)</h3><div class="pts"><b>174</b><span>pontos para conferir</span></div><div class="tendencia"><svg class="mini" viewBox="0 0 104 36" width="104" height="36" role="img" aria-label="Pontos para conferir nas últimas 3 semanas: de 178 para 174"><title>Pontos para conferir nas últimas 3 semanas: de 178 para 174</title><polyline points="5.0,5.3 52.0,5.0 99.0,5.9"/><circle cx="99.0" cy="5.9" r="4"/></svg><span>últimas 3 semanas</span></div><span class="valor">1.333 contratos · R$ 1,4 bi · 51 graves</span><span class="ver">Ver a vitrine →</span></a><a class="destaque vigia" href="uberlandia/"><span class="pos">Vigia semanal · até 21/12/2026</span><h3>Uberlândia (MG)</h3><div class="pts"><b>34</b><span>pontos para conferir</span></div><div class="tendencia"><svg class="mini" viewBox="0 0 104 36" width="104" height="36" role="img" aria-label="Pontos para conferir nas últimas 3 semanas: de 29 para 34"><title>Pontos para conferir nas últimas 3 semanas: de 29 para 34</title><polyline points="5.0,8.8 52.0,5.0 99.0,5.0"/><circle cx="99.0" cy="5.0" r="4"/></svg><span>últimas 3 semanas</span></div><span class="valor">662 contratos · R$ 202,5 mi · 10 graves</span><span class="ver">Ver a vitrine →</span></a><a class="destaque vigia" href="belo-horizonte/"><span class="pos">Vigia semanal · até 21/12/2026</span><h3>Belo Horizonte (MG)</h3><div class="pts"><b>81</b><span>pontos para conferir</span></div><div class="tendencia"><svg class="mini" viewBox="0 0 104 36" width="104" height="36" role="img" aria-label="Pontos para conferir nas últimas 2 semanas: de 89 para 81"><title>Pontos para conferir nas últimas 2 semanas: de 89 para 81</title><polyline points="5.0,5.0 99.0,7.3"/><circle cx="99.0" cy="7.3" r="4"/></svg><span>últimas 2 semanas</span></div><span class="valor">1.823 contratos · R$ 1,4 bi · 19 graves</span><span class="ver">Ver a vitrine →</span></a><a class="destaque vigia" href="rio-de-janeiro/"><span class="pos">Vigia semanal · até 21/12/2026</span><h3>Rio de Janeiro (RJ)</h3><div class="pts"><b>81</b><span>pontos para conferir</span></div><span class="valor">800 contratos · R$ 2,2 bi · 33 graves</span><span class="ver">Ver a vitrine →</span></a><a class="destaque vigia" href="curitiba/"><span class="pos">Vigia semanal · até 22/12/2026</span><h3>Curitiba (PR)</h3><div class="pts"><b>43</b><span>pontos para conferir</span></div><div class="tendencia"><svg class="mini" viewBox="0 0 104 36" width="104" height="36" role="img" aria-label="Pontos para conferir nas últimas 2 semanas: de 44 para 43"><title>Pontos para conferir nas últimas 2 semanas: de 44 para 43</title><polyline points="5.0,5.0 99.0,5.6"/><circle cx="99.0" cy="5.6" r="4"/></svg><span>últimas 2 semanas</span></div><span class="valor">414 contratos · R$ 539,3 mi · 15 graves</span><span class="ver">Ver a vitrine →</span></a></div></section>
 <section><h2>Vigie a sua cidade</h2>
 <p class="expl">Leva 5 minutos e não custa nada: um arquivo num repositório do GitHub, e o vigia passa a abrir uma issue para você sempre que aparecer um indício novo.</p>
 <a class="cta" href="https://github.com/imneli/holofote/blob/main/docs/vigia.md">Monte o vigia da sua cidade →</a>
@@ -175,5 +213,5 @@ border-radius:10px;padding:14px 18px;color:var(--suave)}
 <section><p class="aviso">Indício não é prova: cada ponto é um convite para conferir os documentos originais, e muitos têm explicação perfeitamente legal.</p></section>
 </div></main>
 <footer class="faixa"><div class="miolo"><small>
-<a href="https://github.com/imneli/holofote">Holofote</a> 0.4.1 · open source (MIT) · dados: PNCP e Receita Federal (via BrasilAPI).</small></div></footer>
+<a href="https://github.com/imneli/holofote">Holofote</a> 0.6.0 · open source (MIT) · dados: PNCP e Receita Federal (via BrasilAPI).</small></div></footer>
 </body></html>
