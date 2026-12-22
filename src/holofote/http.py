@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import logging
 import random
 import time
 from pathlib import Path
@@ -19,6 +20,7 @@ import httpx
 from holofote import __version__
 
 USER_AGENT = f"holofote/{__version__} (projeto open source de dados publicos)"
+log = logging.getLogger(__name__)
 _RETENTAVEIS = {429, 500, 502, 503, 504}
 
 
@@ -56,6 +58,7 @@ class ClienteHTTP:
         cache_disco: Path | None = None,
         client: httpx.AsyncClient | None = None,
         repetir_tambem: frozenset[int] = frozenset(),
+        usar_vencido_se_falhar: bool = False,
     ) -> None:
         # Códigos que, NESTA fonte, costumam ser passageiros (ex.: o IBGE às vezes responde
         # 403 para os IPs compartilhados do GitHub Actions e libera logo depois).
@@ -76,6 +79,9 @@ class ClienteHTTP:
         self._cache: dict[str, tuple[float, Any]] = {}
         self._espera_base = espera_base
         self._cache_disco = cache_disco
+        # Dados que quase não mudam (lista de municípios): se a fonte cair, a cópia vencida do
+        # disco vale mais que derrubar a análise inteira.
+        self._usar_vencido = usar_vencido_se_falhar
 
     async def get_json(self, caminho: str, params: dict[str, Any] | None = None) -> Any:
         """GET que devolve JSON. Retorna None para 204/404 (sem dados)."""
@@ -105,7 +111,8 @@ class ClienteHTTP:
                     return dados
                 if resp.status_code not in self._retentaveis:
                     if resp.is_error:
-                        raise ErroFonte(f"{resp.request.url} -> HTTP {resp.status_code}")
+                        erro = ErroFonte(f"{resp.request.url} -> HTTP {resp.status_code}")
+                        return self._vencido_ou_erro(chave, caminho, erro)
                     dados = resp.json()
                     self._cache[chave] = (time.monotonic(), dados)
                     self._gravar_disco(chave, dados)
@@ -127,16 +134,27 @@ class ClienteHTTP:
             if tentativa >= self._tentativas:
                 break
             await asyncio.sleep(self._espera_base * 2 ** (tentativa - 1))
-        raise ErroFonte(f"Fonte indisponível após {self._tentativas} tentativas: {ultimo_erro}")
+        erro = ErroFonte(f"Fonte indisponível após {self._tentativas} tentativas: {ultimo_erro}")
+        return self._vencido_ou_erro(chave, caminho, erro)
+
+    def _vencido_ou_erro(self, chave: str, caminho: str, erro: ErroFonte) -> Any:
+        """Com usar_vencido_se_falhar, devolve a cópia em disco mesmo vencida; senão, levanta."""
+        if self._usar_vencido and (dados := self._ler_disco(chave, vencido=True)) is not None:
+            log.warning("%s indisponível (%s); usando a cópia guardada em cache", caminho, erro)
+            self._cache[chave] = (time.monotonic(), dados)
+            return dados
+        raise erro
 
     def _arquivo(self, chave: str) -> Path | None:
         if not self._cache_disco:
             return None
         return self._cache_disco / f"{hashlib.sha256(chave.encode()).hexdigest()[:32]}.json"
 
-    def _ler_disco(self, chave: str) -> Any:
+    def _ler_disco(self, chave: str, *, vencido: bool = False) -> Any:
         arq = self._arquivo(chave)
-        if not arq or not arq.exists() or time.time() - arq.stat().st_mtime > self._cache_ttl:
+        if not arq or not arq.exists():
+            return None
+        if not vencido and time.time() - arq.stat().st_mtime > self._cache_ttl:
             return None
         try:
             return json.loads(arq.read_text(encoding="utf-8"))
