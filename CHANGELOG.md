@@ -7,6 +7,16 @@ Todas as mudanças relevantes do Holofote. O formato segue o
 ## [Não lançado]
 
 ### Adicionado
+- **Precisão de cada regra.** `holofote precisao ANALISE.json --rotulos ROTULOS` cruza os
+  alertas de uma ou mais análises com um arquivo de rótulos de conferência manual (JSON Lines
+  ou a planilha CSV preenchida) e mostra, por regra, alertas, conferidos, confirmados, falsos
+  positivos, inconclusivos e a precisão com o intervalo de Wilson de 95%, avisando quando a
+  amostra tem menos de 20 casos. `--para-conferir ARQUIVO.csv` gera a planilha dos alertas
+  ainda sem rótulo, sorteados por regra com semente fixa (`--semente`, `--por-regra`,
+  `--regras`), com os links oficiais e o que conferir em cada um; `--markdown` salva a tabela
+  agregada. Cada alerta tem um id determinístico (órgão, regra, fornecedores, contratos e
+  compra), que não muda entre rodadas com os mesmos dados. O método e a primeira medição
+  estão em `docs/precisao.md`; os rótulos com dados reais ficam fora do repositório.
 - **Explicação por alerta.** Cada alerta do relatório HTML ganhou um bloco "Como conferir"
   com o que a regra verifica e por que merece atenção, de que fonte pública veio cada dado
   (PNCP, Receita/BrasilAPI, CGU, Anvisa/CMED, ANP, Querido Diário), os números de referência
@@ -45,6 +55,9 @@ Todas as mudanças relevantes do Holofote. O formato segue o
 
 ### Corrigido
 
+- `empresa_recente` ignora filiais: a data de abertura de uma filial é a do estabelecimento,
+  não a da empresa. Na primeira medição de precisão, uma empresa aberta havia anos aparecia
+  como recém-aberta porque contratou pela filial nova.
 - Quando uma fonte não respondia por timeout, o erro saía vazio ("Fonte indisponível após 3
   tentativas: "), sem dizer qual fonte. Agora ele traz o endereço e o tipo do erro.
 - Um diário oficial cujo texto não baixava fazia a análise ignorar todos os outros do período;

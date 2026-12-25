@@ -9,6 +9,7 @@ holofote radar --municipio "Uberlândia MG" --de 2024-01-01 --ate 2024-06-30
 holofote rede --municipios "Uberlândia MG" "Araguari MG" --de 2024-01-01 --ate 2024-06-30
 holofote rede --municipios "Uberlândia MG" --vizinhos --de 2024-01-01 --ate 2024-06-30
 holofote vizinhos "Uberlândia MG"
+holofote precisao analise.json --rotulos rotulos.jsonl --para-conferir conferir.csv
 holofote explicar analise.json --alerta 3
 holofote avisar analise.json --telegram --link https://github.com/voce/vigia/issues/7
 """
@@ -328,6 +329,44 @@ def _parser() -> argparse.ArgumentParser:
     lai.add_argument("analise", metavar="ANALISE.json", help="análise salva com --json")
     lai.add_argument("--alerta", type=int, metavar="N", help="número do alerta (veja a lista)")
     lai.add_argument("--saida", metavar="ARQUIVO", help="salva o pedido num arquivo de texto")
+
+    pre = sub.add_parser(
+        "precisao",
+        help="mede a precisão de cada regra cruzando alertas com rótulos de conferência manual",
+        description="Cruza os alertas de uma ou mais análises (salvas com --json) com um "
+        "arquivo de rótulos (JSON Lines ou a planilha CSV preenchida) e mostra, por regra, "
+        "quantos alertas foram conferidos e quantos se confirmaram, com o intervalo de Wilson "
+        "de 95%. 'Confirmado' quer dizer que o fato apontado existe nos documentos, não que "
+        "houve irregularidade. Com --para-conferir, gera a planilha dos alertas ainda sem "
+        "rótulo, numa ordem sorteada por regra. Veja docs/precisao.md.",
+    )
+    pre.add_argument(
+        "analises", nargs="+", metavar="ANALISE.json", help="análises salvas com --json"
+    )
+    pre.add_argument(
+        "--rotulos",
+        metavar="ARQUIVO",
+        help="rótulos em .jsonl ou .csv (sem ele, só lista os alertas e seus ids)",
+    )
+    pre.add_argument(
+        "--para-conferir",
+        metavar="ARQUIVO.csv",
+        help="salva a planilha dos alertas ainda sem rótulo, em ordem sorteada por regra",
+    )
+    pre.add_argument(
+        "--por-regra", type=int, metavar="N", help="com --para-conferir: até N alertas por regra"
+    )
+    pre.add_argument("--semente", type=int, default=2026, help="semente do sorteio (padrão: 2026)")
+    pre.add_argument(
+        "--regras",
+        nargs="+",
+        metavar="REGRA",
+        help="com --para-conferir: só estas regras (ex.: empresa_punida aditivo_acima_do_limite)",
+    )
+    pre.add_argument("--json", action="store_true", help="saída em JSON")
+    pre.add_argument(
+        "--markdown", metavar="ARQUIVO", help="salva a tabela agregada em Markdown (só números)"
+    )
 
     exp = sub.add_parser(
         "explicar",
@@ -669,6 +708,63 @@ def _lai(args) -> None:
     )
 
 
+def _precisao(args) -> None:
+    from holofote import precisao as pr
+    from holofote.radar.novidades import carregar_relatorio
+
+    alertas = pr.identificar([carregar_relatorio(a) for a in args.analises])
+    rotulos = pr.carregar_rotulos(args.rotulos) if args.rotulos else []
+    if args.para_conferir:
+        if args.por_regra is not None and args.por_regra < 1:
+            raise ValueError("--por-regra precisa ser pelo menos 1")
+        amostra = pr.amostra_para_conferir(
+            alertas, rotulos, semente=args.semente, por_regra=args.por_regra, regras=args.regras
+        )
+        _criar_pasta(args.para_conferir)
+        Path(args.para_conferir).write_text(pr.planilha_para_conferir(amostra), encoding="utf-8")
+        _progresso(
+            f"📝 {len(amostra)} alerta(s) para conferir salvos em {args.para_conferir} "
+            f"(semente {args.semente}). Preencha veredito ({', '.join(pr.Veredito)}) e nota, "
+            "de cima para baixo dentro de cada regra, e passe o arquivo em --rotulos."
+        )
+    m = pr.medir(alertas, rotulos)
+    if args.markdown:
+        _salvar(args.markdown, pr.tabela_markdown(m))
+    if args.json:
+        print(
+            json.dumps(
+                {
+                    "regras": [r.como_dict() for r in m.regras],
+                    "total": m.total.como_dict(),
+                    "rotulos_sem_alerta": m.sem_alerta,
+                    "amostra_minima": pr.AMOSTRA_MINIMA,
+                },
+                ensure_ascii=False,
+                indent=2,
+            )
+        )
+        return
+    print(f"\n🎯 Precisão por regra ({len(alertas)} alertas, {len(rotulos)} rótulos)\n")
+    print(pr.tabela_texto(m))
+    print(
+        "\nPrecisão = confirmados / (confirmados + falsos positivos); inconclusivos ficam fora."
+        "\n'Confirmado' quer dizer que o fato apontado existe nos documentos, não que houve "
+        "irregularidade."
+    )
+    if any(r.conferidos and r.amostra_pequena for r in m.regras):
+        print(
+            f"* amostra pequena (menos de {pr.AMOSTRA_MINIMA} conferidos com resposta): "
+            "o intervalo é largo, leia com cuidado."
+        )
+    if m.sem_alerta:
+        print(
+            f"⚠️  {len(m.sem_alerta)} rótulo(s) de alertas que não estão nestas análises "
+            "ficaram fora da conta."
+        )
+    if not rotulos and not args.para_conferir:
+        print("\nNenhum rótulo ainda: gere a planilha com --para-conferir conferir.csv.")
+
+
 def main() -> None:
     p = _parser()
     args = p.parse_args()
@@ -696,6 +792,8 @@ def main() -> None:
         elif args.comando == "lai":
             _lai(args)
 
+        elif args.comando == "precisao":
+            _precisao(args)
         elif args.comando == "explicar":
             _explicar(args)
 

@@ -105,6 +105,11 @@ def _e_socio_de_fato(qualificacao: str | None) -> bool:
 # =========================================================================== cadastrais
 
 
+def _filial(cnpj: str) -> bool:
+    """CNPJ de filial: a ordem do estabelecimento (dígitos 9 a 12) não é 0001."""
+    return len(cnpj) == 14 and cnpj.isdigit() and cnpj[8:12] != "0001"
+
+
 @regra("empresa_recente", cadastro=True)
 def empresa_recente(
     contratos: list[Contrato], empresas: dict[str, Empresa], dias: int = 180
@@ -113,11 +118,15 @@ def empresa_recente(
 
     Para MEI a severidade é baixa: é comum (e legítimo) abrir um MEI para prestar um
     serviço pontual, como artistas contratados para eventos.
+
+    Filiais ficam de fora: a data de abertura de uma filial é a do estabelecimento, não a da
+    empresa (na medição de precisão, uma empresa aberta havia anos apareceu como recém-aberta
+    porque contratou pela filial nova).
     """
     alertas = []
     for doc, cs in _por_fornecedor(contratos).items():
         emp = empresas.get(doc)
-        if not emp or not emp.data_inicio_atividade:
+        if not emp or not emp.data_inicio_atividade or _filial(doc):
             continue
         recentes = [
             c
