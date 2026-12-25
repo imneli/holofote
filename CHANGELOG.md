@@ -6,6 +6,19 @@ Todas as mudanças relevantes do Holofote. O formato segue o
 
 ## [Não lançado]
 
+### Adicionado
+
+- **Precisão de cada regra.** `holofote precisao ANALISE.json --rotulos ROTULOS` cruza os
+  alertas de uma ou mais análises com um arquivo de rótulos de conferência manual (JSON Lines
+  ou a planilha CSV preenchida) e mostra, por regra, alertas, conferidos, confirmados, falsos
+  positivos, inconclusivos e a precisão com o intervalo de Wilson de 95%, avisando quando a
+  amostra tem menos de 20 casos. `--para-conferir ARQUIVO.csv` gera a planilha dos alertas
+  ainda sem rótulo, sorteados por regra com semente fixa (`--semente`, `--por-regra`,
+  `--regras`), com os links oficiais e o que conferir em cada um; `--markdown` salva a tabela
+  agregada. Cada alerta tem um id determinístico (órgão, regra, fornecedores, contratos e
+  compra), que não muda entre rodadas com os mesmos dados. O método e a primeira medição
+  estão em `docs/precisao.md`; os rótulos com dados reais ficam fora do repositório.
+
 ## [0.6.1] - 2026-12-22
 
 ### Adicionado

@@ -132,7 +132,8 @@ o radar diz. Esta etapa troca regra nova por uso real.
 - [ ] Conversar com 5 a 10 possíveis usuários (jornalistas de dados, observatórios sociais,
       escritórios de licitação, empresas que vendem ao governo): o que é útil, o que é ruído,
       e se pagariam por uma versão hospedada
-- [ ] Medir a precisão de cada regra: alertas conferidos x confirmados, publicados só como agregados
+- [x] Medir a precisão de cada regra: alertas conferidos x confirmados, publicados só como agregados
+      (`holofote precisao`, método e primeira medição em [precisao.md](precisao.md))
 - [ ] Dívida técnica: `radar/analise.py` dividido por fonte; não consultar a Receita para todas
       as empresas quando `--regras` não precisa dela; vitrine das capitais mais rápida
 - [ ] Página de explicação por alerta (caminho dos dados, links oficiais, o que conferir)

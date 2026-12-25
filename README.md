@@ -254,9 +254,19 @@ Ela avalia até 150 fornecedores por análise (os de maior valor), agrupa vário
 
 O raciocínio, os limites e os falsos positivos conhecidos de cada regra estão em [docs/regras-do-radar.md](https://github.com/imneli/holofote/blob/main/docs/regras-do-radar.md).
 
+Quanto cada regra acerta: dos alertas conferidos à mão nos documentos oficiais, quantos se
+confirmaram. O método, a tabela (só números agregados) e como contribuir com conferências
+estão em [docs/precisao.md](https://github.com/imneli/holofote/blob/main/docs/precisao.md).
+O mesmo cálculo roda na sua máquina:
+
+```bash
+uv run holofote precisao analise.json --para-conferir conferir.csv --por-regra 10
+uv run holofote precisao analise.json --rotulos conferir.csv
+```
+
 ## Uso responsável
 
-- **Indício não é prova.** Toda regra tem explicações legítimas possíveis. Confira os documentos originais antes de qualquer conclusão.
+- **Indício não é prova.** Toda regra tem explicações legítimas possíveis. Confira os documentos originais antes de qualquer conclusão. A [precisão medida de cada regra](https://github.com/imneli/holofote/blob/main/docs/precisao.md) diz o quanto o radar costuma ler certo, não se houve irregularidade.
 - **Não publique acusações** com base apenas nos alertas. Para denúncias, use os canais oficiais: Ministério Público, Tribunal de Contas, CGU e ouvidorias.
 - Os dados são públicos (PNCP e Receita Federal), mas envolvem pessoas reais. Trate-os com o cuidado que você gostaria que tivessem com os seus.
 
