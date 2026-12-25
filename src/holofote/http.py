@@ -103,7 +103,10 @@ class ClienteHTTP:
             try:
                 resp = await self._client.get(caminho, params=params)
             except httpx.TransportError as e:
-                ultimo_erro = e
+                # timeouts do httpx vêm com mensagem vazia: guarda o tipo e o endereço, senão
+                # o log diz só "Fonte indisponível após 3 tentativas: " e não dá para saber qual
+                url = self._client.base_url.join(caminho)
+                ultimo_erro = ErroFonte(f"{url} -> {type(e).__name__}{f': {e}' if str(e) else ''}")
             else:
                 if resp.status_code in (204, 404):
                     dados = None

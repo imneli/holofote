@@ -313,3 +313,14 @@ async def test_ibge_cai_para_a_lista_do_pacote(monkeypatch):
     assert len(sp) > 600 and all(m.uf == "SP" for m in sp)
     assert any(m.nome == "São Paulo" and m.codigo_ibge == "3550308" for m in sp)
     assert len(municipios_embutidos()) > 5500
+
+
+@respx.mock
+async def test_timeout_diz_endereco_e_tipo_do_erro(monkeypatch):
+    import httpx
+
+    monkeypatch.setattr("holofote.http.asyncio.sleep", _sem_espera)
+    respx.get("https://x.test/lento").mock(side_effect=httpx.ReadTimeout(""))
+    with pytest.raises(ErroFonte) as e:
+        await ClienteHTTP("https://x.test").get_json("/lento")
+    assert "https://x.test/lento" in str(e.value) and "ReadTimeout" in str(e.value)
