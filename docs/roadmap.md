@@ -128,15 +128,17 @@ o radar diz. Esta etapa troca regra nova por uso real.
 
 - [x] `holofote lai`: pedido de acesso à informação a partir de um alerta (do indício ao documento)
 - [ ] Divulgar a v0.6 depois da rodada da vitrine com o Rio (textos prontos)
-- [ ] README em inglês (issue #5) e listas de servidores MCP (awesome-mcp-servers, mcp.so, Glama)
+- [x] README em inglês (issue #5)
+- [ ] Listas de servidores MCP (awesome-mcp-servers, mcp.so, Glama)
 - [ ] Conversar com 5 a 10 possíveis usuários (jornalistas de dados, observatórios sociais,
       escritórios de licitação, empresas que vendem ao governo): o que é útil, o que é ruído,
       e se pagariam por uma versão hospedada
 - [x] Medir a precisão de cada regra: alertas conferidos x confirmados, publicados só como agregados
       (`holofote precisao`, método e primeira medição em [precisao.md](precisao.md))
-- [ ] Dívida técnica: `radar/analise.py` dividido por fonte; não consultar a Receita para todas
+- [x] Dívida técnica: `radar/analise.py` dividido por fonte; não consultar a Receita para todas
       as empresas quando `--regras` não precisa dela; vitrine das capitais mais rápida
-- [ ] Página de explicação por alerta (caminho dos dados, links oficiais, o que conferir)
+- [x] Página de explicação por alerta (caminho dos dados, links oficiais, o que conferir):
+      bloco "Como conferir" com âncora `#alerta-N` no HTML, `holofote explicar` e `explicar_alerta` no MCP
 
 **Pronto quando:** pelo menos uma pessoa de fora usa o Holofote numa pauta, pesquisa ou
 fiscalização, e sabemos a precisão de cada regra.

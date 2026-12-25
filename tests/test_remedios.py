@@ -302,7 +302,8 @@ class _ItensFalsos:
 
 
 async def test_analise_busca_so_compras_de_remedio_e_itens_casados():
-    from holofote.radar.analise import Coleta, _remedios, montar_relatorio
+    from holofote.radar.analise import Coleta, montar_relatorio
+    from holofote.radar.coleta import coletar_remedios as _remedios
 
     obra = contrato().model_copy(
         update={"objeto": "Reforma da praça", "compra_id": "99888777000166-1-000077/2026"}
@@ -320,7 +321,8 @@ async def test_analise_busca_so_compras_de_remedio_e_itens_casados():
 
 
 async def test_analise_segue_sem_a_cmed():
-    from holofote.radar.analise import Coleta, _remedios, montar_relatorio
+    from holofote.radar.analise import Coleta, montar_relatorio
+    from holofote.radar.coleta import coletar_remedios as _remedios
 
     coleta = Coleta("99888777000166", [contrato()], {}, [])
     avisos: list[str] = []

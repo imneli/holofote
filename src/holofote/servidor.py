@@ -23,6 +23,7 @@ from holofote.localizar import (
     prefeitura,
 )
 from holofote.modelos import (
+    Alerta,
     Empresa,
     Municipio,
     Relatorio,
@@ -40,7 +41,9 @@ mcp = MCPServer(
         "Ferramentas de dados públicos brasileiros: contratos públicos (PNCP), cadastro de "
         "empresas (Receita Federal via BrasilAPI) e municípios (IBGE), além de um radar que "
         "aponta indícios em contratações de um órgão. Alertas do radar são indícios, não "
-        "provas: ao apresentá-los, deixe isso claro e cite os links dos contratos."
+        "provas: ao apresentá-los, deixe isso claro e cite os links dos contratos. Para "
+        "explicar um alerta ao usuário (o que a regra verifica, de onde vieram os dados, o "
+        "que conferir), use explicar_alerta."
     ),
 )
 
@@ -273,6 +276,31 @@ async def analisar_rede_de_orgaos(
     return await analisar_regiao(
         cnpjs_orgaos, data_inicial, data_final, pncp=_pncp, cnpj=_cnpj, sancoes=_sancoes
     )
+
+
+@mcp.tool()
+def explicar_alerta(
+    alerta: Annotated[
+        Alerta,
+        Field(description="Um alerta como veio de analisar_orgao_publico ou da análise regional"),
+    ],
+    numero: Annotated[
+        int | None,
+        Field(
+            description="Posição do alerta na análise, se conhecida (a mesma do comando "
+            "holofote lai e da âncora #alerta-N do relatório HTML)"
+        ),
+    ] = None,
+) -> dict:
+    """Explica um alerta do radar para quem vai conferir: o que a regra verifica e por que
+    isso merece atenção, de que fonte pública veio cada dado, links oficiais (contrato no
+    PNCP, CNPJ na Receita, sanção na CGU, tabela CMED, série da ANP, diário oficial), o que
+    conferir, as explicações alternativas comuns e os documentos a pedir pela Lei de Acesso
+    à Informação. Use para apresentar um alerta sem acusar ninguém.
+    """
+    from holofote.explicacao import explicar_alerta as explicar
+
+    return explicar(alerta, numero).como_dict()
 
 
 @mcp.resource("holofote://regras")

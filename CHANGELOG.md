@@ -7,7 +7,6 @@ Todas as mudanças relevantes do Holofote. O formato segue o
 ## [Não lançado]
 
 ### Adicionado
-
 - **Precisão de cada regra.** `holofote precisao ANALISE.json --rotulos ROTULOS` cruza os
   alertas de uma ou mais análises com um arquivo de rótulos de conferência manual (JSON Lines
   ou a planilha CSV preenchida) e mostra, por regra, alertas, conferidos, confirmados, falsos
@@ -18,12 +17,53 @@ Todas as mudanças relevantes do Holofote. O formato segue o
   agregada. Cada alerta tem um id determinístico (órgão, regra, fornecedores, contratos e
   compra), que não muda entre rodadas com os mesmos dados. O método e a primeira medição
   estão em `docs/precisao.md`; os rótulos com dados reais ficam fora do repositório.
+- **Explicação por alerta.** Cada alerta do relatório HTML ganhou um bloco "Como conferir"
+  com o que a regra verifica e por que merece atenção, de que fonte pública veio cada dado
+  (PNCP, Receita/BrasilAPI, CGU, Anvisa/CMED, ANP, Querido Diário), os números de referência
+  para procurar na fonte (código e período da sanção, mês e lugar da ANP, lista da CMED),
+  links oficiais (CNPJ na Receita, sanção no Portal da Transparência, tabela CMED, série da
+  ANP, diário oficial), o que conferir, as explicações alternativas comuns e o comando
+  `holofote lai` com o número do alerta. Cada alerta tem âncora própria (`#alerta-N`, a mesma
+  numeração do `lai`) para linkar um alerta específico. No terminal,
+  `holofote explicar ANALISE.json --alerta N`; no MCP, a ferramenta `explicar_alerta`.
+  O conteúdo de cada regra fica em `src/holofote/explicacao.py`, e um teste garante que
+  nenhuma regra fica sem explicação.
+- README em inglês (`README.en.md`), com link nos dois sentidos.
+
+### Mudado
+
+- O link "Abrir o diário (PDF)" do relatório só aparece para endereços do Querido Diário ou
+  de sites gov.br (o relatório só leva a sites oficiais).
+- **Análise mais rápida.** Depois de baixar os contratos, as fontes rodam ao mesmo tempo
+  (Receita, CGU, Anvisa, ANP, Querido Diário e PNCP); as etapas do PNCP entram numa fila, uma
+  por vez e com a concorrência de sempre, para não somar requisições. Na análise regional
+  (`holofote rede`, usada pela vitrine e pelos vigias), os órgãos são coletados juntos, e a
+  Receita de um órgão anda enquanto o PNCP baixa os contratos do seguinte. As janelas e
+  páginas de contratos do PNCP são pedidas juntas (até 3 por vez), e um pedido igual a outro
+  ainda em andamento espera a mesma resposta. O resultado é o mesmo; o tempo passa de soma para
+  o da fonte mais lenta (numa rede de 5 órgãos de uma cidade média, o PNCP caiu de ~100 s para
+  ~20 s, e a Receita, limitada pela BrasilAPI, virou o caminho crítico). Medições em
+  [docs/arquitetura.md](docs/arquitetura.md).
+- **`--regras` não consulta a Receita à toa.** Cada regra declara se lê o cadastro
+  (`@regra(..., cadastro=True)`); com `--regras` só de regras que não leem (ex.:
+  `valor_atipico`, `fracionamento`, `concentracao_fornecedor`, `aditivo_acima_do_limite`),
+  a análise não chama a BrasilAPI e o relatório diz "cadastro da Receita não consultado"
+  (o ranking usa o nome que está no contrato e o grafo fica sem ligações).
+  Sem `empresa_punida` na lista, a lista da CGU também não é baixada.
+- `radar/analise.py` ficou só com a orquestração; a coleta de cada fonte foi para
+  `radar/coleta/` (um módulo por fonte).
 
 ### Corrigido
 
 - `empresa_recente` ignora filiais: a data de abertura de uma filial é a do estabelecimento,
   não a da empresa. Na primeira medição de precisão, uma empresa aberta havia anos aparecia
   como recém-aberta porque contratou pela filial nova.
+- Quando uma fonte não respondia por timeout, o erro saía vazio ("Fonte indisponível após 3
+  tentativas: "), sem dizer qual fonte. Agora ele traz o endereço e o tipo do erro.
+- Um diário oficial cujo texto não baixava fazia a análise ignorar todos os outros do período;
+  agora só aquela edição fica de fora (e o relatório diz quantas).
+- Fonte opcional que escapasse com erro (ex.: arquivo da CGU corrompido) derrubava a análise;
+  agora vira aviso e a análise segue sem ela.
 
 ## [0.6.1] - 2026-12-22
 

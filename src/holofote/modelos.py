@@ -304,6 +304,11 @@ class Relatorio(BaseModel):
         description="Fornecedores cujo cadastro não pôde ser consultado: regras cadastrais "
         "não foram aplicadas a eles",
     )
+    cadastro_consultado: bool = Field(
+        default=True,
+        description="False quando nenhuma regra escolhida usa o cadastro da Receita e ele não "
+        "foi consultado (o ranking usa então o nome que está no contrato)",
+    )
     lista_sancoes: date | None = Field(
         default=None,
         description="Data da lista de empresas punidas (CEIS/CNEP, CGU) usada; None = não "
