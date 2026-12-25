@@ -6,6 +6,8 @@ Todas as mudanças relevantes do Holofote. O formato segue o
 
 ## [Não lançado]
 
+## [0.7.0] - 2026-12-25
+
 ### Adicionado
 - **Precisão de cada regra.** `holofote precisao ANALISE.json --rotulos ROTULOS` cruza os
   alertas de uma ou mais análises com um arquivo de rótulos de conferência manual (JSON Lines
@@ -299,7 +301,8 @@ Primeira versão pública.
 - Servidor MCP com 5 ferramentas para Claude e outros agentes.
 - Cache em disco das consultas à Receita.
 
-[Não lançado]: https://github.com/imneli/holofote/compare/v0.6.1...HEAD
+[Não lançado]: https://github.com/imneli/holofote/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/imneli/holofote/compare/v0.6.1...v0.7.0
 [0.6.1]: https://github.com/imneli/holofote/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/imneli/holofote/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/imneli/holofote/compare/v0.4.1...v0.5.0
