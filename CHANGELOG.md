@@ -22,8 +22,8 @@ Todas as mudanças relevantes do Holofote. O formato segue o
 ### Corrigido
 
 - `empresa_recente` ignora filiais: a data de abertura de uma filial é a do estabelecimento,
-  não a da empresa. Na primeira medição de precisão, um laboratório aberto em 2016 aparecia
-  como "aberto há 34 dias" porque contratou pela filial nova.
+  não a da empresa. Na primeira medição de precisão, uma empresa aberta havia anos aparecia
+  como recém-aberta porque contratou pela filial nova.
 
 ## [0.6.1] - 2026-12-22
 

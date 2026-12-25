@@ -105,7 +105,7 @@ def empresa_recente(
     serviço pontual, como artistas contratados para eventos.
 
     Filiais ficam de fora: a data de abertura de uma filial é a do estabelecimento, não a da
-    empresa (na medição de precisão, um laboratório de 2016 apareceu como "aberto há 34 dias"
+    empresa (na medição de precisão, uma empresa aberta havia anos apareceu como recém-aberta
     porque contratou pela filial nova).
     """
     alertas = []

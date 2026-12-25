@@ -149,6 +149,10 @@ fiscalização, e sabemos a precisão de cada regra.
 - Seguir o dinheiro depois do contrato: empenhos e pagamentos (portais municipais, dados dos TCEs)
 - Remédios injetáveis e soluções na regra da CMED, quando a unidade de compra trouxer o volume
 - Análise regional com a regra de IA e com sanções
+- Regras de capital social e de MEI cientes de credenciamento (valor dividido entre
+  credenciados) e da vigência (contrato de vários anos), os dois padrões de falso positivo
+  da primeira [medição de precisão](precisao.md)
+- Conferir uma amostra das regras relacionais e do valor atípico para a tabela de precisão
 
 ---
 
