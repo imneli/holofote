@@ -39,12 +39,18 @@ visível do CPF, para reduzir homônimos). Pode indicar concorrência simulada.
 e seguradoras.
 
 ## `contato_em_comum` (alta com endereço, ou com 2+ tipos de contato em comum; média caso contrário)
-Mesmo endereço (CEP + logradouro + número), telefone ou e-mail na Receita.
+Mesmo endereço (CEP + logradouro + número), telefone ou e-mail na Receita. Quando, no
+mesmo número, as empresas informam complementos diferentes (salas 101 e 202, torres
+diferentes de um centro empresarial), o complemento entra na comparação e as salas
+diferentes não contam como mesmo endereço; complemento de um lado só não separa (pode ser
+o mesmo imóvel). "Sala 01" e "Sala 1" são a mesma sala.
 
 **Ignora:** endereços "S/N"; telefones de preenchimento como `(00) 0000-0000`;
 contatos compartilhados por mais de 4 fornecedores, que quase sempre são escritórios de
 contabilidade; telefone ou e-mail entre empresas de ramos (CNAE) diferentes; matriz e filial.
-**Falsos positivos conhecidos:** empresas no mesmo prédio comercial ou galpão.
+**Falsos positivos conhecidos:** empresas no mesmo galpão ou imóvel sem sala informada.
+Na segunda medição de precisão, 3 dos 10 alertas conferidos eram salas diferentes do mesmo
+prédio: foi o que levou a comparar o complemento.
 
 ## `fracionamento` (alta / média / baixa)
 Duas ou mais **dispensas** separadas com o mesmo fornecedor, mesma categoria e mesmo
@@ -54,11 +60,17 @@ do limite.
 Como o endpoint de contratos não traz a modalidade, o Holofote consulta a compra de
 origem **só dos casos suspeitos**:
 - pregão, concorrência etc. → descartado (ex.: empenhos de registro de preços);
+- dispensa que não é por valor (amparo legal diferente do art. 75, I ou II, como a
+  emergência do inciso VIII) → descartada: não tem o limite de valor e não entra na soma do
+  §1º;
 - dispensa confirmada → média, ou alta com 3+ dispensas somando mais de 2× o limite;
 - modalidade não verificada → baixa.
 
 **Limites:** os valores de cada ano ficam em `radar/limites.py`. A categoria do PNCP
 ("Compras", "Serviços") é ampla, então confira se os objetos são de fato da mesma natureza.
+A lei soma por **unidade gestora** (art. 75, §1º, I) e a regra soma pelo CNPJ do órgão:
+dispensas de fundos ou secretarias que são unidades gestoras próprias podem não passar do
+limite cada uma.
 
 ## `mei_acima_do_limite` (média, ou alta acima de 2× o limite)
 MEI com contratos de um único órgão, num único ano, acima do faturamento máximo do MEI

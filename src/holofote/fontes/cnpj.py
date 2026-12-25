@@ -70,6 +70,7 @@ def empresa_de_brasilapi(bruto: dict[str, Any]) -> Empresa:
         ],
         logradouro=bruto.get("logradouro") or None,
         numero=bruto.get("numero") or None,
+        complemento=(bruto.get("complemento") or "").strip() or None,
         cep=so_digitos(bruto.get("cep") or "") or None,
         municipio=bruto.get("municipio"),
         uf=bruto.get("uf"),

@@ -352,6 +352,29 @@ class TestFracionamento:
         assert alerta.severidade == Severidade.BAIXA
         assert alerta.evidencias["modalidade_verificada"] is False
 
+    def test_dispensa_emergencial_nao_e_fracionamento(self, contrato):
+        cs = [
+            contrato(
+                valor_global=40_000.0,
+                compra_id=f"c{i}",
+                modalidade_id=8,
+                amparo_legal="Lei 14.133/2021, Art. 75, VIII",
+            )
+            for i in range(3)
+        ]
+        assert fracionamento(cs, {}) == []
+        assert candidatos_fracionamento(cs) == set()
+
+    def test_dispensa_por_valor_continua_contando(self, contrato):
+        amparos = ["Lei 14.133/2021, Art. 75, II", "Lei 14.133/2021, Art. 75, VIII", None]
+        cs = [
+            contrato(valor_global=40_000.0, compra_id=f"c{i}", modalidade_id=8, amparo_legal=a)
+            for i, a in enumerate(amparos)
+        ]
+        [alerta] = fracionamento(cs, {})
+        assert alerta.evidencias["processos"] == 2
+        assert alerta.contratos == [cs[0].id, cs[2].id]
+
     def test_empenhos_de_pregao_nao_sao_fracionamento(self, contrato):
         cs = [contrato(valor_global=40_000.0, compra_id=f"c{i}", modalidade_id=6) for i in range(3)]
         assert fracionamento(cs, {}) == []
@@ -404,6 +427,32 @@ class TestRamoDeAtividade:
         }
         [alerta] = contato_em_comum(cs, emps)
         assert alerta.fornecedores == [A, B]
+
+    def test_salas_diferentes_do_mesmo_predio_nao_sao_mesmo_endereco(self, contrato, empresa):
+        cs = [contrato(fornecedor_documento=d) for d in (A, B)]
+        end = dict(cep="73820000", logradouro="Av Central", numero="100")
+        emps = {
+            A: empresa(A, complemento="SALA 101 TORRE 2", **end),
+            B: empresa(B, complemento="SALA 202 TORRE 2", **end),
+        }
+        assert contato_em_comum(cs, emps) == []
+
+    def test_mesma_sala_escrita_diferente_e_mesmo_endereco(self, contrato, empresa):
+        cs = [contrato(fornecedor_documento=d) for d in (A, B, C)]
+        end = dict(cep="73820000", logradouro="Av Central", numero="100")
+        emps = {
+            A: empresa(A, complemento="Sala 01", **end),
+            B: empresa(B, complemento="SALA 1", **end),
+            C: empresa(C, complemento="SALA 2", **end),
+        }
+        [alerta] = contato_em_comum(cs, emps)
+        assert alerta.fornecedores == [A, B]
+
+    def test_complemento_so_de_um_lado_continua_mesmo_endereco(self, contrato, empresa):
+        cs = [contrato(fornecedor_documento=d) for d in (A, B)]
+        end = dict(cep="73820000", logradouro="Rua 1", numero="10")
+        emps = {A: empresa(A, complemento="SALA 01", **end), B: empresa(B, **end)}
+        assert len(contato_em_comum(cs, emps)) == 1
 
     def test_endereco_vale_entre_ramos_diferentes(self, contrato, empresa):
         cs = [contrato(fornecedor_documento=A), contrato(fornecedor_documento=B)]

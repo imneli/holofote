@@ -144,6 +144,22 @@ o radar diz. Esta etapa troca regra nova por uso real.
       bloco "Como conferir" com âncora `#alerta-N` no HTML, `holofote explicar` e `explicar_alerta` no MCP
 - [x] `socio_recente` avisa quando a entrada do sócio é provável mudança de tipo societário
       (empresário individual ou MEI que virou sociedade limitada), os inconclusivos da medição
+- [x] Segunda medição de precisão numa amostra independente (6 prefeituras de 6 estados, 1º
+      semestre de 2026, 61 alertas conferidos), agora o número de referência em
+      [precisao.md](precisao.md); primeira medida de contato em comum, sócios em comum, valor
+      atípico e fracionamento
+- [x] `contato_em_comum` separa salas diferentes do mesmo prédio e `fracionamento` descarta
+      dispensas que não são por valor (emergência etc.), os dois falsos positivos corrigíveis
+      da segunda medição
+- [ ] Valor atípico (e capital/MEI): quando vários empenhos da mesma compra e do mesmo
+      fornecedor repetem o total da compra, usar o valor inicial de cada um (falso positivo
+      da segunda medição)
+- [ ] Fracionamento por unidade gestora (art. 75, §1º, I), não só pelo CNPJ do órgão
+- [ ] Sócios em comum: considerar a data de entrada no quadro (vínculo formado depois dos
+      contratos) e separar administradores e dirigentes de sócios
+- [ ] Avisar quando a análise para no limite de 2.000 contratos (hoje é silencioso)
+- [ ] Medir remédios (CMED), combustível (ANP), MEI, aditivos e contrato fora do PNCP, que
+      não apareceram nas duas amostras
 
 **Pronto quando:** pelo menos uma pessoa de fora usa o Holofote numa pauta, pesquisa ou
 fiscalização, e sabemos a precisão de cada regra.
@@ -156,7 +172,6 @@ fiscalização, e sabemos a precisão de cada regra.
 - Seguir o dinheiro depois do contrato: empenhos e pagamentos (portais municipais, dados dos TCEs)
 - Remédios injetáveis e soluções na regra da CMED, quando a unidade de compra trouxer o volume
 - Análise regional com a regra de IA e com sanções
-- Conferir uma amostra das regras relacionais e do valor atípico para a tabela de precisão
 
 ---
 

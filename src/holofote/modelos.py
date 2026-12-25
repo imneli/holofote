@@ -111,6 +111,9 @@ class Empresa(BaseModel):
     )
     logradouro: str | None = None
     numero: str | None = None
+    complemento: str | None = Field(
+        default=None, description="Sala, loja, bloco... (separa salas do mesmo prédio)"
+    )
     cep: str | None = None
     municipio: str | None = None
     uf: str | None = None
