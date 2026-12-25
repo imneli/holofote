@@ -6,6 +6,8 @@ Todas as mudanças relevantes do Holofote. O formato segue o
 
 ## [Não lançado]
 
+## [0.8.2] - 2026-12-25
+
 ### Adicionado
 - **Segunda medição de precisão, numa amostra independente**: 6 prefeituras de 6 estados,
   janeiro a junho de 2026, 61 alertas sorteados com `holofote precisao --para-conferir`
@@ -389,7 +391,8 @@ Primeira versão pública.
 - Servidor MCP com 5 ferramentas para Claude e outros agentes.
 - Cache em disco das consultas à Receita.
 
-[Não lançado]: https://github.com/imneli/holofote/compare/v0.8.1...HEAD
+[Não lançado]: https://github.com/imneli/holofote/compare/v0.8.2...HEAD
+[0.8.2]: https://github.com/imneli/holofote/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/imneli/holofote/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/imneli/holofote/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/imneli/holofote/compare/v0.6.1...v0.7.0

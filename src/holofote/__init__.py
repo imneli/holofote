@@ -1,3 +1,3 @@
 """Holofote: dados públicos brasileiros para IAs e um radar de indícios em contratações públicas."""
 
-__version__ = "0.8.1"
+__version__ = "0.8.2"
