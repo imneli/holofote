@@ -128,7 +128,8 @@ o radar diz. Esta etapa troca regra nova por uso real.
 
 - [x] `holofote lai`: pedido de acesso à informação a partir de um alerta (do indício ao documento)
 - [ ] Divulgar a v0.6 depois da rodada da vitrine com o Rio (textos prontos)
-- [ ] README em inglês (issue #5) e listas de servidores MCP (awesome-mcp-servers, mcp.so, Glama)
+- [x] README em inglês (issue #5)
+- [ ] Listas de servidores MCP (awesome-mcp-servers, mcp.so, Glama)
 - [ ] Conversar com 5 a 10 possíveis usuários (jornalistas de dados, observatórios sociais,
       escritórios de licitação, empresas que vendem ao governo): o que é útil, o que é ruído,
       e se pagariam por uma versão hospedada

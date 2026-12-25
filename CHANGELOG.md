@@ -6,6 +6,9 @@ Todas as mudanças relevantes do Holofote. O formato segue o
 
 ## [Não lançado]
 
+### Adicionado
+- README em inglês (`README.en.md`), com link nos dois sentidos.
+
 ### Mudado
 
 - **Análise mais rápida.** Depois de baixar os contratos, as fontes rodam ao mesmo tempo
@@ -28,7 +31,8 @@ Todas as mudanças relevantes do Holofote. O formato segue o
   `radar/coleta/` (um módulo por fonte).
 
 ### Corrigido
-
+- Quando uma fonte não respondia por timeout, o erro saía vazio ("Fonte indisponível após 3
+  tentativas: "), sem dizer qual fonte. Agora ele traz o endereço e o tipo do erro.
 - Um diário oficial cujo texto não baixava fazia a análise ignorar todos os outros do período;
   agora só aquela edição fica de fora (e o relatório diz quantas).
 - Fonte opcional que escapasse com erro (ex.: arquivo da CGU corrompido) derrubava a análise;

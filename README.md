@@ -8,6 +8,7 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/imneli/holofote/blob/main/README.en.md">🇬🇧 English</a> ·
   <a href="https://github.com/imneli/holofote/blob/main/LICENSE"><img alt="Licença MIT" src="https://img.shields.io/badge/licen%C3%A7a-MIT-f5b301"></a>
   <img alt="Python 3.11+" src="https://img.shields.io/badge/python-3.11%2B-0b1d33">
   <img alt="MCP" src="https://img.shields.io/badge/MCP-servidor-0b1d33">

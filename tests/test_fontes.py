@@ -328,3 +328,14 @@ async def test_pedido_igual_em_andamento_vai_a_rede_uma_vez():
     )
     assert a == b and a.razao_social == "EMPRESA A LTDA"
     assert rota.call_count == 1
+
+
+@respx.mock
+async def test_timeout_diz_endereco_e_tipo_do_erro(monkeypatch):
+    import httpx
+
+    monkeypatch.setattr("holofote.http.asyncio.sleep", _sem_espera)
+    respx.get("https://x.test/lento").mock(side_effect=httpx.ReadTimeout(""))
+    with pytest.raises(ErroFonte) as e:
+        await ClienteHTTP("https://x.test").get_json("/lento")
+    assert "https://x.test/lento" in str(e.value) and "ReadTimeout" in str(e.value)
