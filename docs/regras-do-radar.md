@@ -409,3 +409,6 @@ depois do contrato; objetos genéricos que o modelo interpretou de forma estreit
    `radar/coleta/`.
 3. Escreva testes: **um caso que dispara e um caso parecido que não deve disparar**.
 4. Documente aqui.
+5. Escreva a explicação para quem vai conferir em `src/holofote/explicacao.py` (`GUIAS`): o
+   que a regra verifica, de que fonte vem cada dado, o que conferir e as explicações
+   alternativas. Ela aparece no relatório ("Como conferir"), no `holofote explicar` e no MCP.

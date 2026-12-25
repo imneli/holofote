@@ -10,6 +10,7 @@ from __future__ import annotations
 from datetime import datetime
 from html import escape
 
+from holofote.explicacao import FONTES, explicar_alerta, numeros, oficial
 from holofote.modelos import Alerta, Grafo, GrupoRegional, Relatorio, RelatorioRegional
 from holofote.radar.aditivos import aviso_termos
 from holofote.radar.regras import nome_regra
@@ -95,6 +96,17 @@ padding:16px 18px;margin-bottom:12px;display:grid;grid-template-columns:6px 1fr;
 .alerta p{margin:0 0 6px;color:var(--suave);max-width:80ch}
 .alerta details{font-size:14px}
 .alerta summary{cursor:pointer;color:var(--link);min-height:32px;display:flex;align-items:center}
+.alerta:target{outline:3px solid var(--luz);outline-offset:2px}
+.alerta .num{color:var(--suave);font-size:13px;text-decoration:none;margin-left:auto;
+align-self:center}
+.como>div{border-left:3px solid var(--borda);padding:2px 0 4px 14px;margin:4px 0 8px}
+.como h4{font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--suave);
+margin:12px 0 4px}
+.como h4:first-child{margin-top:4px}
+.como ul{margin:0;padding-left:20px}.como li{margin:2px 0;max-width:80ch}
+.como p{color:var(--tinta)}
+.como code{font-size:13px;background:var(--trilho);padding:2px 6px;border-radius:6px;
+overflow-wrap:anywhere}
 .contratos{display:flex;flex-wrap:wrap;gap:6px 14px;padding:4px 0}
 .contratos a{font-size:13px;font-variant-numeric:tabular-nums}
 .oculto{display:none}
@@ -171,6 +183,10 @@ sev=b.dataset.filtro;for(const o of document.querySelectorAll('[data-filtro]'))
 o.setAttribute('aria-pressed',o===b);aplicar()});
 if(sel)sel.addEventListener('change',aplicar);
 document.getElementById('filtros')?.removeAttribute('hidden');aplicar();
+function abrir(){const a=location.hash&&document.getElementById(location.hash.slice(1));if(!a)return;
+let p=a.parentElement;while(p){if(p.tagName==='DETAILS')p.open=true;p=p.parentElement}
+a.classList.remove('oculto');a.scrollIntoView()}
+addEventListener('hashchange',abrir);abrir();
 }</script>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])'))
 {let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;
@@ -311,7 +327,59 @@ def _chips_regras(regras: list[str]) -> str:
     return "".join(f"<span class=chip>{escape(nome_regra(r))}</span>" for r in regras)
 
 
-def _cartao(a: Alerta, max_links: int) -> str:
+def _como_conferir(a: Alerta, numero: int | None) -> str:
+    """Bloco expansível com a explicação do alerta (explicacao.py): o que a regra verifica,
+    de onde vieram os dados, links oficiais, o que conferir e o próximo passo."""
+    exp = explicar_alerta(a, numero)
+    g = exp.guia
+
+    def lista(itens) -> str:
+        return "<ul>" + "".join(f"<li>{i}</li>" for i in itens) + "</ul>"
+
+    caminho = lista(
+        f'{escape(d)}: <a href="{FONTES[f].url}" target="_blank" rel="noopener">'
+        f"{escape(FONTES[f].nome)}</a>"
+        for d, f in g.caminho
+    )
+    outros = [x for x in exp.links if x.fonte != "pncp" or not x.rotulo.startswith("Contrato ")]
+    links = (
+        "<h4>Links oficiais</h4>"
+        + lista(
+            f'<a href="{escape(x.url)}" target="_blank" rel="noopener">{escape(x.rotulo)}</a>'
+            for x in outros
+        )
+        if outros
+        else ""
+    )
+    numeros_fonte = (
+        "<h4>Números para procurar na fonte</h4>" + lista(escape(d) for d in exp.detalhes)
+        if exp.detalhes
+        else ""
+    )
+    alternativas = (
+        "<h4>Explicações alternativas comuns</h4>" + lista(escape(x) for x in g.alternativas)
+        if g.alternativas
+        else ""
+    )
+    passo = (
+        "<h4>Próximo passo</h4><p>Peça os documentos ao órgão pela Lei de Acesso à Informação. "
+        f"Com a análise salva em JSON (<code>--json &gt; ANALISE.json</code>), rode "
+        f"<code>{escape(exp.comando)}</code>.</p>"
+        if numero is not None
+        else ""
+    )
+    return (
+        '<details class="como"><summary>Como conferir</summary><div>'
+        f"<h4>O que a regra verifica</h4><p>{escape(g.verifica)} {escape(g.por_que)}</p>"
+        f"<h4>De onde vieram os dados</h4>{caminho}"
+        + ("<p>Os links dos contratos no PNCP estão logo acima.</p>" if a.contratos else "")
+        + f"{numeros_fonte}{links}"
+        f"<h4>O que conferir</h4>{lista(escape(c) for c in g.conferir)}"
+        f"{alternativas}{passo}</div></details>"
+    )
+
+
+def _cartao(a: Alerta, max_links: int, numero: int | None = None) -> str:
     links = "".join(
         f'<a href="{_link_contrato(c)}" target="_blank" rel="noopener">{escape(c)}</a>'
         for c in a.contratos[:max_links]
@@ -324,29 +392,44 @@ def _cartao(a: Alerta, max_links: int) -> str:
         if a.contratos
         else ""
     )
-    contratos += _extrato_do_diario(a)
+    contratos += _extrato_do_diario(a) + _como_conferir(a, numero)
+    ancora = f' id="alerta-{numero}"' if numero is not None else ""
+    marca = (
+        f'<a class=num href="#alerta-{numero}" title="Link para este alerta">#{numero}</a>'
+        if numero is not None
+        else ""
+    )
     return (
-        f'<article class="alerta {a.severidade}" data-sev="{a.severidade}" '
+        f'<article{ancora} class="alerta {a.severidade}" data-sev="{a.severidade}" '
         f'data-regra="{escape(a.regra)}"><div class=chips><span class="chip sev {a.severidade}">'
         f"{_ROTULO[a.severidade]}</span><span class=chip>{escape(nome_regra(a.regra))}</span>"
-        f"</div><h3>{escape(a.titulo)}</h3><p>{escape(a.descricao)}</p>{contratos}</article>"
+        f"{marca}</div><h3>{escape(a.titulo)}</h3><p>{escape(a.descricao)}</p>{contratos}"
+        "</article>"
     )
 
 
 def _extrato_do_diario(a: Alerta) -> str:
     """Alerta que vem do diário oficial: o extrato como saiu e o link para o diário."""
     diario, extrato = a.evidencias.get("diario"), a.evidencias.get("extrato")
-    if not (diario and extrato and str(diario).startswith("https://")):
+    if not extrato:
         return ""
+    link = (
+        f'<a href="{escape(diario)}" target="_blank" rel="noopener">Abrir o diário (PDF)</a>'
+        if diario and oficial(str(diario))  # só o acervo do Querido Diário ou sites gov.br
+        else ""
+    )
     return (
         f"<details><summary>Ver o extrato no diário oficial</summary><p>{escape(extrato)}</p>"
-        f'<a href="{escape(diario)}" target="_blank" rel="noopener">Abrir o diário (PDF)</a>'
-        "</details>"
+        f"{link}</details>"
     )
 
 
-def _cartoes(alertas: list[Alerta], max_links: int = 8) -> str:
-    return "".join(_cartao(a, max_links) for a in alertas) or (
+def _cartoes(
+    alertas: list[Alerta], max_links: int = 8, numeracao: dict[int, int] | None = None
+) -> str:
+    """`numeracao`: id(alerta) -> número do `holofote lai` (âncora #alerta-N)."""
+    numeracao = numeracao or {}
+    return "".join(_cartao(a, max_links, numeracao.get(id(a))) for a in alertas) or (
         "<p class=vazio>Nenhum indício encontrado pelas regras atuais.</p>"
     )
 
@@ -600,7 +683,7 @@ def gerar_html(rel: Relatorio, max_links: int = 8) -> str:
         + "<section><h2>Todos os alertas</h2><p class=expl>Cada alerta diz qual regra disparou, "
         "por quê, e leva aos contratos originais no PNCP.</p>"
         + _filtros(rel.alertas)
-        + _cartoes(rel.alertas, max_links)
+        + _cartoes(rel.alertas, max_links, numeros(rel))
         + "</section>"
     )
     kpis = _kpis(
@@ -656,11 +739,12 @@ def gerar_html_regional(rel: RelatorioRegional, max_links: int = 8) -> str:
         f"<td class=num>{formatar_reais(r.valor_contratado)}</td></tr>"
         for i, r in enumerate(rel.ranking[:20], start=1)
     )
+    numeracao = numeros(rel)
     por_orgao = "".join(
         f'<details class="orgao"><summary>{escape(r.orgao_nome or r.orgao_cnpj)}'
         f"<small><span data-vis>{len(r.alertas)}</span> de "
         f"{_plural(len(r.alertas), 'alerta', 'alertas')}</small></summary>"
-        f"<div>{_cartoes(r.alertas, max_links)}</div></details>"
+        f"<div>{_cartoes(r.alertas, max_links, numeracao)}</div></details>"
         for r in rel.relatorios
     )
     todos = rel.alertas_rede + [a for r in rel.relatorios for a in r.alertas]
@@ -693,7 +777,7 @@ def gerar_html_regional(rel: RelatorioRegional, max_links: int = 8) -> str:
         "aparecem em mais de um órgão. Depois, os alertas de cada órgão.</p>"
         + _filtros(todos)
         + "<h3>Grupos atuando em vários órgãos</h3>"
-        + _cartoes(rel.alertas_rede, max_links)
+        + _cartoes(rel.alertas_rede, max_links, numeracao)
         + f"<h3>Por órgão</h3>{por_orgao}</section>"
     )
     kpis = _kpis(

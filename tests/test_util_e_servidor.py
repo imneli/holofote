@@ -29,6 +29,7 @@ async def test_servidor_expoe_ferramentas():
         "analisar_rede_de_orgaos",
         "listar_cidades_vizinhas",
         "analisar_cidade_e_vizinhas",
+        "explicar_alerta",
     }
 
 

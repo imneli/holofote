@@ -9,6 +9,7 @@ holofote radar --municipio "Uberlândia MG" --de 2024-01-01 --ate 2024-06-30
 holofote rede --municipios "Uberlândia MG" "Araguari MG" --de 2024-01-01 --ate 2024-06-30
 holofote rede --municipios "Uberlândia MG" --vizinhos --de 2024-01-01 --ate 2024-06-30
 holofote vizinhos "Uberlândia MG"
+holofote explicar analise.json --alerta 3
 holofote avisar analise.json --telegram --link https://github.com/voce/vigia/issues/7
 """
 
@@ -328,6 +329,17 @@ def _parser() -> argparse.ArgumentParser:
     lai.add_argument("--alerta", type=int, metavar="N", help="número do alerta (veja a lista)")
     lai.add_argument("--saida", metavar="ARQUIVO", help="salva o pedido num arquivo de texto")
 
+    exp = sub.add_parser(
+        "explicar",
+        help="explica um alerta: o que a regra verifica, de onde vieram os dados e o que conferir",
+        description="Sem --alerta, lista os alertas numerados da análise (a mesma numeração do "
+        "lai e das âncoras #alerta-N do relatório HTML). Com --alerta N, mostra o que a regra "
+        "verifica, a fonte de cada dado, os links oficiais, o que conferir, as explicações "
+        "alternativas comuns e o comando do pedido de acesso à informação.",
+    )
+    exp.add_argument("analise", metavar="ANALISE.json", help="análise salva com --json")
+    exp.add_argument("--alerta", type=int, metavar="N", help="número do alerta (veja a lista)")
+
     av = sub.add_parser(
         "avisar",
         help="manda os indícios novos de uma análise para o Telegram, um webhook ou e-mail",
@@ -600,19 +612,41 @@ def _avisar(p: argparse.ArgumentParser, args) -> None:
         raise ErroAviso("\n".join(erros))
 
 
-def _lai(args) -> None:
-    from holofote.lai import alertas_numerados, pedido, resumo_para_quem_pede
+def _listar_alertas(rel, exemplo: str) -> bool:
+    """Lista os alertas numerados; devolve False se não houver nenhum."""
+    from holofote.lai import alertas_numerados, resumo_para_quem_pede
+
+    lista = alertas_numerados(rel)
+    if not lista:
+        print("A análise não tem alertas.")
+        return False
+    for n, _, alerta in lista:
+        print(f"{n:>3}. {resumo_para_quem_pede(alerta)}")
+    print(f"\nEscolha um e rode de novo com --alerta N (ex.: {exemplo}).")
+    return True
+
+
+def _explicar(args) -> None:
+    from holofote.explicacao import explicar, texto
     from holofote.radar.novidades import carregar_relatorio
 
     rel = carregar_relatorio(args.analise)
     if args.alerta is None:
-        lista = alertas_numerados(rel)
-        if not lista:
-            print("A análise não tem alertas.")
-            return
-        for n, _, alerta in lista:
-            print(f"{n:>3}. {resumo_para_quem_pede(alerta)}")
-        print("\nEscolha um e rode de novo com --alerta N (ex.: --alerta 1 --saida pedido.txt).")
+        _listar_alertas(rel, "--alerta 1")
+        return
+    try:
+        print(texto(explicar(rel, args.alerta, arquivo=args.analise)), end="")
+    except ValueError as e:
+        raise SystemExit(f"Erro: {e}") from None
+
+
+def _lai(args) -> None:
+    from holofote.lai import alertas_numerados, pedido
+    from holofote.radar.novidades import carregar_relatorio
+
+    rel = carregar_relatorio(args.analise)
+    if args.alerta is None:
+        _listar_alertas(rel, "--alerta 1 --saida pedido.txt")
         return
     try:
         texto = pedido(rel, args.alerta)
@@ -661,6 +695,9 @@ def main() -> None:
 
         elif args.comando == "lai":
             _lai(args)
+
+        elif args.comando == "explicar":
+            _explicar(args)
 
         elif args.comando == "avisar":
             _avisar(p, args)
