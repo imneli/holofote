@@ -6,6 +6,16 @@ Todas as mudanças relevantes do Holofote. O formato segue o
 
 ## [Não lançado]
 
+### Adicionado
+
+- **"Como conferir" no resumo em Markdown** (o corpo das issues do vigia). Cada indício traz
+  o número do `holofote lai`/`explicar` e um bloco recolhido com os números para procurar na
+  fonte, o que conferir, os links oficiais, as explicações comuns e o comando do pedido de
+  acesso à informação. Se a issue passar do limite do GitHub, os indícios menos graves perdem
+  primeiro o bloco e só depois ficam de fora. `--analise-salva ARQUIVO.json` diz onde a
+  análise fica salva, para o comando sair certo (o modelo do vigia já passa
+  `dados/ultima-analise.json`).
+
 ### Mudado
 - **Credenciamentos não inflam mais o valor por empresa.** Quando os dados da compra no PNCP
   mostram que o valor de um contrato é o do credenciamento inteiro (compra de credenciamento,

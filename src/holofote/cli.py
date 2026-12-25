@@ -162,6 +162,13 @@ def _saidas(cmd: argparse.ArgumentParser) -> None:
         help="salva um resumo em Markdown (ex.: corpo de uma issue no GitHub)",
     )
     cmd.add_argument(
+        "--analise-salva",
+        metavar="ARQUIVO.json",
+        default="ANALISE.json",
+        help="com --markdown: onde a análise em JSON fica salva, para o comando do pedido de "
+        "acesso à informação de cada indício (padrão: ANALISE.json)",
+    )
+    cmd.add_argument(
         "--novos-desde",
         metavar="ANTERIOR.json",
         help="compara com uma análise anterior salva com --json e destaca só os indícios novos",
@@ -604,7 +611,7 @@ def _resultado(args, rel: Relatorio | None = None, reg: RelatorioRegional | None
     if args.csv:
         _salvar_csv(args.csv, modelo)
     if args.markdown:
-        _salvar(args.markdown, gerar_markdown(modelo))
+        _salvar(args.markdown, gerar_markdown(modelo, arquivo=args.analise_salva))
 
 
 def _avisar(p: argparse.ArgumentParser, args) -> None:
