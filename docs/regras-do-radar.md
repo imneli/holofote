@@ -64,10 +64,17 @@ origem **só dos casos suspeitos**:
 MEI com contratos de um único órgão, num único ano, acima do faturamento máximo do MEI
 (LC 123/2006, art. 18-A). Pode indicar enquadramento errado ou CNPJ "emprestado".
 
+**Vários anos:** o limite é anual, então um contrato com vigência de mais de 12 meses entra
+só com o valor de um ano (valor ÷ anos de vigência, pelas datas de início e fim do PNCP; sem
+o início, conta da assinatura). Um contrato de 5 anos e R$ 345 mil conta R$ 69 mil. Contratos
+de até 12 meses contam inteiros no ano da assinatura, mesmo se atravessarem a virada do ano:
+é o faturamento de 12 meses com o mesmo órgão. Sem a data de fim, conta inteiro.
+**Credenciamentos:** o valor do credenciamento inteiro fica fora da soma (veja
+[Credenciamentos](#credenciamentos-valor-dividido-entre-os-credenciados)).
 **Atenção:** valor contratado não é igual a valor pago. Confira os pagamentos.
-**Falsos positivos medidos** ([precisao.md](precisao.md)): credenciamentos em que o valor do
-contrato é o montante de todos os credenciados, e contratos de vários anos (a regra soma o
-valor inteiro no ano da assinatura).
+**Falsos positivos conhecidos** ([precisao.md](precisao.md)): credenciamento com o valor de
+todos os credenciados em cada contrato quando os dados estruturados do PNCP não mostram isso
+(o alerta avisa que o contrato é de credenciamento); vigência errada no PNCP.
 
 ## `empresa_punida` (alta / média / baixa)
 Contrato assinado **enquanto** o fornecedor cumpria uma punição que impede contratar com o
@@ -366,12 +373,15 @@ por isso a severidade é baixa nesse caso.
 ## `capital_incompativel` (média ≥ 20×; alta ≥ 100×)
 Soma dos contratos muito maior que o capital social declarado.
 
-**Ignora:** MEI e valores abaixo de R$ 50 mil.
+**Ignora:** MEI, valores abaixo de R$ 50 mil e contratos com o valor do credenciamento
+inteiro (veja [Credenciamentos](#credenciamentos-valor-dividido-entre-os-credenciados)). O
+capital não é anual: contratos de vários anos contam inteiros.
 **Falsos positivos conhecidos:** prestadoras de serviço com capital social baixo e
 faturamento legítimo alto; credenciamentos em que o valor registrado no PNCP é o do
-credenciamento inteiro, dividido entre os credenciados conforme a demanda (o contrato costuma
-dizer isso numa cláusula de valor). Cooperativas têm capital variável: o número da Receita
-confere, mas pede contexto.
+credenciamento inteiro, mas cada credenciado tem a sua própria inexigibilidade com esse valor
+(só o arquivo do contrato mostra; o alerta avisa que o contrato é de credenciamento); valor
+errado no PNCP. Cooperativas têm capital variável: o número da Receita confere, mas pede
+contexto.
 
 ## `socio_recente` (baixa)
 Sócio de fato (não diretor ou conselheiro) que entrou numa empresa com mais de 1 ano de
@@ -381,6 +391,8 @@ existência menos de 90 dias antes do contrato. Sozinho é fraco, mas pesa no ra
 Z-score robusto (mediana e MAD sobre log do valor) dentro da mesma categoria. Exige pelo
 menos 8 contratos na categoria.
 
+Contratos com o valor do credenciamento inteiro não viram alerta.
+
 **Falsos positivos conhecidos:** categorias amplas misturam itens baratos e caros. Uma
 evolução natural é comparar por objeto semelhante (ver roadmap).
 Comparar o preço unitário do mesmo item entre órgãos foi investigado e, por ora, não é
@@ -388,6 +400,35 @@ viável com os dados do PNCP: veja [investigacao-precos.md](investigacao-precos.
 
 ## `concentracao_fornecedor` (média)
 Um fornecedor com 50% ou mais do valor contratado no período (com pelo menos 10 contratos).
+O valor de um credenciamento repetido em cada contrato entra uma vez no total do órgão e não
+entra na conta de nenhum fornecedor.
+
+## Credenciamentos: valor dividido entre os credenciados
+Num credenciamento (Lei 14.133/2021, art. 79; contratação por inexigibilidade, art. 74, IV), o
+órgão habilita todos os interessados e divide a demanda entre eles. Alguns órgãos registram
+no PNCP, em cada contrato, o valor do credenciamento inteiro, e uma cláusula do contrato diz
+que o montante é repartido. Foi a maior fonte de falsos positivos da primeira
+[medição de precisão](precisao.md). Outros órgãos publicam o teto de cada credenciado, e aí o
+valor é da empresa: os dois casos têm o mesmo texto de objeto, por isso o radar **não decide
+pelo texto**.
+
+O radar consulta a compra de origem dos contratos que as regras de valor apontariam (uma
+requisição por compra) e trata como **valor do credenciamento inteiro** só o que os dados
+estruturados mostram:
+
+1. a compra é um credenciamento: modalidade "Credenciamento" (12) ou amparo legal no art. 79
+   ou no art. 74, IV; **e**
+2. o contrato tem exatamente o valor total da compra (estimado ou homologado); **e**
+3. outros credenciados receberam o mesmo valor: outro fornecedor com o mesmo valor na mesma
+   compra, ou valor homologado de pelo menos duas vezes o do contrato.
+
+Esses contratos ficam fora da soma em `capital_incompativel`, `mei_acima_do_limite` e
+`concentracao_fornecedor`, não viram `valor_atipico` e não entram no valor contratado do
+ranking: a fatia de cada empresa não é publicada, e o valor cheio não é dela. Quando a empresa
+tem outros contratos e o alerta sai mesmo assim, a descrição diz quantos credenciamentos
+ficaram fora (`credenciamentos_fora` nas evidências). Contratos de credenciamento que não
+passam no filtro continuam na conta, e a descrição avisa para conferir a cláusula de valor.
+O total de contratos do relatório continua sendo a soma dos valores publicados.
 
 ---
 

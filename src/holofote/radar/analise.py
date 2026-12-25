@@ -43,6 +43,7 @@ from holofote.radar.coleta import (
     coletar_combustivel,
     coletar_remedios,
     coletar_sancoes,
+    com_credenciamentos,
     com_modalidades,
     compras_de_remedio,
     conferir_termos,
@@ -51,6 +52,7 @@ from holofote.radar.coleta import (
 from holofote.radar.coleta.diario import MAXIMO_DIARIOS, MAXIMO_FORNECEDORES_DIARIO
 from holofote.radar.coleta.remedios import MAXIMO_COMPRAS_REMEDIOS
 from holofote.radar.combustivel import combustivel_acima_da_anp
+from holofote.radar.credenciamento import REGRAS_DE_VALOR, valores_compartilhados
 from holofote.radar.diario_oficial import contrato_fora_do_pncp
 from holofote.radar.grafo import montar_grafo
 from holofote.radar.regras import REGRAS, precisa_cadastro
@@ -117,6 +119,9 @@ def ranquear(
     pontos = soma dos pesos das severidades + bônus por regra distinta.
     Um fornecedor com 3 indícios médios de naturezas diferentes fica acima de um com
     um único indício alto — é o acúmulo que diferencia acaso de padrão.
+
+    O valor contratado não soma contratos com o valor do credenciamento inteiro
+    (radar/credenciamento.py): a fatia da empresa não é publicada.
     """
     pontos: dict[str, int] = defaultdict(int)
     regras: dict[str, set[str]] = defaultdict(set)
@@ -129,8 +134,10 @@ def ranquear(
 
     valor: dict[str, float] = defaultdict(float)
     nomes: dict[str, str] = {}
+    repartidos = valores_compartilhados(contratos)  # valor do credenciamento inteiro
     for c in contratos:
-        valor[c.fornecedor_documento] += c.valor_global
+        if c.id not in repartidos:
+            valor[c.fornecedor_documento] += c.valor_global
         nomes.setdefault(c.fornecedor_documento, c.fornecedor_nome)
 
     ranking = [
@@ -163,6 +170,7 @@ async def coletar(
     limite_contratos: int = 2000,
     verificar_fracionamento: bool = True,
     verificar_aditivos: bool = True,
+    verificar_credenciamentos: bool = True,
     consultar_cadastro: bool = True,
     recarregar: bool = False,
     avisar: Callable[[str], None] = lambda _msg: None,
@@ -245,6 +253,11 @@ async def coletar(
         etapas.append(("diário oficial", diario()))
     await _ao_mesmo_tempo(etapas, avisar)
     coleta.contratos = com_modalidade
+    if verificar_credenciamentos:
+        # Depois do cadastro: capital e MEI só apontam alguém sabendo quem é a empresa.
+        coleta.contratos = await com_credenciamentos(
+            pncp, coleta.contratos, coleta.empresas, avisar, fila=fila
+        )
     return coleta
 
 
@@ -374,6 +387,7 @@ async def analisar_orgao(
         limite_contratos=limite_contratos,
         verificar_fracionamento=not regras or "fracionamento" in regras,
         verificar_aditivos=not regras or "aditivo_acima_do_limite" in regras,
+        verificar_credenciamentos=not regras or bool(set(regras) & set(REGRAS_DE_VALOR)),
         consultar_cadastro=usar_ia or precisa_cadastro(regras),
         avisar=progresso or (lambda _msg: None),
     )
