@@ -180,6 +180,12 @@ uvx holofote lai analise.json                                # lista os alertas 
 uvx holofote lai analise.json --alerta 3 --saida pedido.txt  # escreve o pedido do alerta 3
 ```
 
+Antes de pedir, veja como conferir sozinho: `holofote explicar analise.json --alerta 3` mostra o
+que a regra verifica, de onde veio cada dado, os links oficiais (contrato no PNCP, CNPJ na
+Receita, sanção na CGU, tabelas da CMED e da ANP, diário oficial), o que conferir e as
+explicações alternativas mais comuns. No relatório HTML, o mesmo conteúdo fica no botão
+"Como conferir" de cada alerta, e `relatorio.html#alerta-3` leva direto ao alerta 3.
+
 Complete seu nome e contato no fim e protocole no Serviço de Informação ao Cidadão do órgão.
 O órgão tem 20 dias para responder, prorrogáveis por mais 10. Não é orientação jurídica.
 
@@ -211,6 +217,7 @@ Aí é só perguntar: *"Analise os contratos da prefeitura de Exemplo no último
 | `analisar_orgao_publico` | Roda o radar completo e devolve alertas + ranking |
 | `analisar_rede_de_orgaos` | Cruza 2 a 15 órgãos atrás de grupos de empresas ligadas |
 | `analisar_cidade_e_vizinhas` | O mesmo, a partir do nome da cidade: a prefeitura dela e as das vizinhas |
+| `explicar_alerta` | Explica um alerta: o que a regra verifica, fonte de cada dado, links oficiais, o que conferir |
 | `buscar_contratos` | Lista contratos do PNCP por período e órgão |
 | `consultar_empresa` | Cadastro de um CNPJ: abertura, capital, situação, sócios |
 | `consultar_sancoes` | Punições de um CNPJ/CPF no CEIS e no CNEP (CGU) |

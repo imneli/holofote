@@ -135,7 +135,8 @@ o radar diz. Esta etapa troca regra nova por uso real.
 - [ ] Medir a precisão de cada regra: alertas conferidos x confirmados, publicados só como agregados
 - [ ] Dívida técnica: `radar/analise.py` dividido por fonte; não consultar a Receita para todas
       as empresas quando `--regras` não precisa dela; vitrine das capitais mais rápida
-- [ ] Página de explicação por alerta (caminho dos dados, links oficiais, o que conferir)
+- [x] Página de explicação por alerta (caminho dos dados, links oficiais, o que conferir):
+      bloco "Como conferir" com âncora `#alerta-N` no HTML, `holofote explicar` e `explicar_alerta` no MCP
 
 **Pronto quando:** pelo menos uma pessoa de fora usa o Holofote numa pauta, pesquisa ou
 fiscalização, e sabemos a precisão de cada regra.

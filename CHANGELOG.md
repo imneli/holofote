@@ -6,6 +6,25 @@ Todas as mudanças relevantes do Holofote. O formato segue o
 
 ## [Não lançado]
 
+### Adicionado
+
+- **Explicação por alerta.** Cada alerta do relatório HTML ganhou um bloco "Como conferir"
+  com o que a regra verifica e por que merece atenção, de que fonte pública veio cada dado
+  (PNCP, Receita/BrasilAPI, CGU, Anvisa/CMED, ANP, Querido Diário), os números de referência
+  para procurar na fonte (código e período da sanção, mês e lugar da ANP, lista da CMED),
+  links oficiais (CNPJ na Receita, sanção no Portal da Transparência, tabela CMED, série da
+  ANP, diário oficial), o que conferir, as explicações alternativas comuns e o comando
+  `holofote lai` com o número do alerta. Cada alerta tem âncora própria (`#alerta-N`, a mesma
+  numeração do `lai`) para linkar um alerta específico. No terminal,
+  `holofote explicar ANALISE.json --alerta N`; no MCP, a ferramenta `explicar_alerta`.
+  O conteúdo de cada regra fica em `src/holofote/explicacao.py`, e um teste garante que
+  nenhuma regra fica sem explicação.
+
+### Mudado
+
+- O link "Abrir o diário (PDF)" do relatório só aparece para endereços do Querido Diário ou
+  de sites gov.br (o relatório só leva a sites oficiais).
+
 ## [0.6.1] - 2026-12-22
 
 ### Adicionado
