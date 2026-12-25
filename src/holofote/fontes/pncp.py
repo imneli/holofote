@@ -198,7 +198,9 @@ class PNCP:
     def __init__(
         self, http: ClienteHTTP | None = None, http_integracao: ClienteHTTP | None = None
     ) -> None:
-        self.http = http or ClienteHTTP(BASE_URL)
+        # O PNCP é a fonte principal (sem ele não há análise) e fica lento em picos: mais
+        # paciência que as fontes opcionais, para um dia ruim não derrubar a rodada inteira.
+        self.http = http or ClienteHTTP(BASE_URL, timeout=60.0, tentativas=5)
         self._http_integracao = http_integracao
 
     @property

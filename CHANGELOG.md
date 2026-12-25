@@ -6,6 +6,28 @@ Todas as mudanças relevantes do Holofote. O formato segue o
 
 ## [Não lançado]
 
+### Corrigido
+
+- **Um dia de PNCP lento não derruba mais a vitrine.** Depois de timeout ou conexão recusada,
+  o Holofote espera até 10 vezes mais entre as tentativas, com jitter (antes voltava em meio
+  segundo). O PNCP, a fonte principal, ganhou 5 tentativas e 60 s de timeout. A vitrine dá uma
+  segunda chance a cada cidade, aproveitando o cache. Em 25/12/2026, São Paulo, Rio e Curitiba
+  ficaram de fora por timeout no PNCP.
+
+### Mudado
+
+- **`socio_recente` reconhece a provável mudança de tipo societário.** O empresário
+  individual e o MEI não têm quadro de sócios na Receita; quando viram sociedade limitada, o
+  dono aparece como sócio "novo" na data da mudança. Quando o único sócio dá nome à empresa
+  (ignorando acentos e os sufixos LTDA, ME, EPP, SLU e EIRELI), o alerta continua com
+  severidade baixa, mas o título diz "provável mudança de tipo", a descrição explica e manda
+  conferir na Junta Comercial, e as evidências ganham `provavel_mudanca_de_tipo`. Quando a
+  empresa já foi MEI e o único sócio entrou depois de ela sair do MEI, a descrição avisa da
+  possível mudança de tipo (`mei_ate`). O alerta não some porque a Receita mostra só o
+  quadro atual: na conferência, uma empresa nesse padrão tinha sido vendida e renomeada com
+  o nome do comprador. O cadastro guarda a data de saída do MEI (`data_exclusao_mei`). O
+  "Como conferir" e o pedido de LAI da regra foram atualizados.
+
 ## [0.8.0] - 2026-12-25
 
 ### Adicionado
@@ -19,17 +41,7 @@ Todas as mudanças relevantes do Holofote. O formato segue o
   `dados/ultima-analise.json`).
 
 ### Mudado
-- **`socio_recente` reconhece a provável mudança de tipo societário.** O empresário
-  individual e o MEI não têm quadro de sócios na Receita; quando viram sociedade limitada, o
-  dono aparece como sócio "novo" na data da mudança. Quando o único sócio dá nome à empresa
-  (ignorando acentos e os sufixos LTDA, ME, EPP, SLU e EIRELI), o alerta continua com
-  severidade baixa, mas o título diz "provável mudança de tipo", a descrição explica e manda
-  conferir na Junta Comercial, e as evidências ganham `provavel_mudanca_de_tipo`. Quando a
-  empresa já foi MEI e o único sócio entrou depois de ela sair do MEI, a descrição avisa da
-  possível mudança de tipo (`mei_ate`). O alerta não some porque a Receita mostra só o
-  quadro atual: na conferência, uma empresa nesse padrão tinha sido vendida e renomeada com
-  o nome do comprador. O cadastro guarda a data de saída do MEI (`data_exclusao_mei`). O
-  "Como conferir" e o pedido de LAI da regra foram atualizados.
+
 - **Credenciamentos não inflam mais o valor por empresa.** Quando os dados da compra no PNCP
   mostram que o valor de um contrato é o do credenciamento inteiro (compra de credenciamento,
   art. 79 ou art. 74, IV da Lei 14.133; contrato com o valor total da compra; e outro
