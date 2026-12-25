@@ -135,6 +135,9 @@ o radar diz. Esta etapa troca regra nova por uso real.
       e se pagariam por uma versão hospedada
 - [x] Medir a precisão de cada regra: alertas conferidos x confirmados, publicados só como agregados
       (`holofote precisao`, método e primeira medição em [precisao.md](precisao.md))
+- [x] Regras de capital social e de MEI cientes de credenciamento (valor dividido entre
+      credenciados, pelos dados estruturados da compra) e da vigência (contrato de vários
+      anos conta um ano para o MEI), os dois padrões de falso positivo da primeira medição
 - [x] Dívida técnica: `radar/analise.py` dividido por fonte; não consultar a Receita para todas
       as empresas quando `--regras` não precisa dela; vitrine das capitais mais rápida
 - [x] Página de explicação por alerta (caminho dos dados, links oficiais, o que conferir):
@@ -151,9 +154,6 @@ fiscalização, e sabemos a precisão de cada regra.
 - Seguir o dinheiro depois do contrato: empenhos e pagamentos (portais municipais, dados dos TCEs)
 - Remédios injetáveis e soluções na regra da CMED, quando a unidade de compra trouxer o volume
 - Análise regional com a regra de IA e com sanções
-- Regras de capital social e de MEI cientes de credenciamento (valor dividido entre
-  credenciados) e da vigência (contrato de vários anos), os dois padrões de falso positivo
-  da primeira [medição de precisão](precisao.md)
 - Conferir uma amostra das regras relacionais e do valor atípico para a tabela de precisão
 
 ---

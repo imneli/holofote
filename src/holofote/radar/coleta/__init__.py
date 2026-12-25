@@ -1,6 +1,7 @@
 """Coleta dos dados de um órgão, uma fonte por módulo.
 
-- `receita`: cadastro dos fornecedores (BrasilAPI) e modalidade das compras (PNCP);
+- `receita`: cadastro dos fornecedores (BrasilAPI) e modalidade das compras (PNCP), também
+  para saber se o valor de um contrato é o de um credenciamento inteiro;
 - `sancoes`: empresas punidas (CEIS/CNEP, CGU);
 - `termos`: termos aditivos dos contratos (PNCP);
 - `remedios`: lista CMED (Anvisa) e itens das compras de remédio (PNCP);
@@ -15,7 +16,11 @@ from holofote.radar.coleta.combustivel import coletar_combustivel
 from holofote.radar.coleta.diario import diario_oficial
 from holofote.radar.coleta.fila import Fila
 from holofote.radar.coleta.modelo import Coleta, DiarioOficial
-from holofote.radar.coleta.receita import cadastro_dos_fornecedores, com_modalidades
+from holofote.radar.coleta.receita import (
+    cadastro_dos_fornecedores,
+    com_credenciamentos,
+    com_modalidades,
+)
 from holofote.radar.coleta.remedios import coletar_remedios, compras_de_remedio
 from holofote.radar.coleta.sancoes import coletar_sancoes
 from holofote.radar.coleta.termos import conferir_termos
@@ -28,6 +33,7 @@ __all__ = [
     "coletar_combustivel",
     "coletar_remedios",
     "coletar_sancoes",
+    "com_credenciamentos",
     "com_modalidades",
     "compras_de_remedio",
     "conferir_termos",

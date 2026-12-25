@@ -7,7 +7,23 @@ Todas as mudanças relevantes do Holofote. O formato segue o
 ## [Não lançado]
 
 ### Mudado
-
+- **Credenciamentos não inflam mais o valor por empresa.** Quando os dados da compra no PNCP
+  mostram que o valor de um contrato é o do credenciamento inteiro (compra de credenciamento,
+  art. 79 ou art. 74, IV da Lei 14.133; contrato com o valor total da compra; e outro
+  credenciado com o mesmo valor, ou homologado de pelo menos 2× o contrato), esse contrato
+  fica fora da soma em `capital_incompativel`, `mei_acima_do_limite` e
+  `concentracao_fornecedor`, não vira `valor_atipico` e não entra no valor contratado do
+  ranking. A descrição do alerta diz quantos credenciamentos ficaram fora e avisa quando um
+  contrato somado é de credenciamento (para conferir a cláusula de valor). A análise consulta
+  a compra só dos contratos que essas regras apontariam. Detalhes em
+  `docs/regras-do-radar.md`; a remedição está em `docs/precisao.md`.
+- **MEI: contrato de vários anos conta um ano.** O limite do MEI é anual: um contrato com
+  vigência de mais de 12 meses entra em `mei_acima_do_limite` com o valor de um ano (valor ÷
+  anos de vigência); a descrição e as evidências (`valor_publicado`, `vigencia_anos`) mostram
+  a conta. Contratos de até 12 meses continuam inteiros.
+- O contrato guarda o início da vigência (`vigencia_inicio`) e, quando a compra é consultada,
+  o amparo legal e os valores estimado e homologado da compra. A base local de contratos
+  passa para a versão 3 e é refeita na primeira análise.
 - O cadastro da Receita fica 10 dias no cache (eram 7). A vitrine e os vigias rodam a cada 7
   dias e encontravam o cache recém-vencido toda semana, consultando a Receita de novo quase
   inteira; agora a consulta acontece a cada duas rodadas. Uma mudança no cadastro da última

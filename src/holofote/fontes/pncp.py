@@ -88,6 +88,7 @@ def contrato_de_pncp(bruto: dict[str, Any]) -> Contrato:
         valor_global=float(valor),
         valor_inicial=float(v) if (v := bruto.get("valorInicial")) is not None else None,
         data_assinatura=_data(bruto.get("dataAssinatura")),
+        vigencia_inicio=_data(bruto.get("dataVigenciaInicio")),
         vigencia_fim=_data(bruto.get("dataVigenciaFim")),
         data_publicacao=_data(bruto.get("dataPublicacaoPncp")),
         atualizado_em=_momento(bruto.get("dataAtualizacaoGlobal") or bruto.get("dataAtualizacao")),
@@ -289,8 +290,9 @@ class PNCP:
         )
         return contratos, int(dados.get("totalPaginas") or 0)
 
-    async def modalidade_da_compra(self, compra_id: str) -> tuple[int, str] | None:
-        """Modalidade (id, nome) da compra que originou um contrato."""
+    async def dados_da_compra(self, compra_id: str) -> dict[str, Any] | None:
+        """O que a compra de origem acrescenta ao contrato: modalidade, amparo legal e valores
+        totais (campos de `Contrato`). None se a compra não existir ou não tiver modalidade."""
         partes = _partes_compra(compra_id)
         if not partes:
             return None
@@ -298,26 +300,37 @@ class PNCP:
         dados = await self.http.get_json(f"/v1/orgaos/{cnpj}/compras/{ano}/{seq}")
         if not dados or dados.get("modalidadeId") is None:
             return None
-        return int(dados["modalidadeId"]), dados.get("modalidadeNome") or ""
+        amparo = dados.get("amparoLegal") or {}
+        return {
+            "modalidade_id": int(dados["modalidadeId"]),
+            "modalidade": dados.get("modalidadeNome") or "",
+            "amparo_legal": (amparo.get("nome") or "").strip() or None,
+            "compra_valor_estimado": _numero(dados.get("valorTotalEstimado")),
+            "compra_valor_homologado": _numero(dados.get("valorTotalHomologado")),
+        }
+
+    async def modalidade_da_compra(self, compra_id: str) -> tuple[int, str] | None:
+        """Modalidade (id, nome) da compra que originou um contrato."""
+        dados = await self.dados_da_compra(compra_id)
+        return (dados["modalidade_id"], dados["modalidade"]) if dados else None
 
     async def com_modalidades(
         self, contratos: list[Contrato], compra_ids: set[str], concorrencia: int = 5
     ) -> list[Contrato]:
-        """Preenche a modalidade dos contratos cujas compras estão em `compra_ids`."""
+        """Preenche modalidade, amparo legal e valores da compra dos contratos cujas compras
+        estão em `compra_ids`."""
         sem = asyncio.Semaphore(concorrencia)
 
-        async def uma(cid: str) -> tuple[str, tuple[int, str] | None]:
+        async def uma(cid: str) -> tuple[str, dict[str, Any] | None]:
             async with sem:
                 try:
-                    return cid, await self.modalidade_da_compra(cid)
+                    return cid, await self.dados_da_compra(cid)
                 except Exception:
                     return cid, None
 
-        mods = dict(await asyncio.gather(*(uma(c) for c in sorted(compra_ids))))
+        compras = dict(await asyncio.gather(*(uma(c) for c in sorted(compra_ids))))
         return [
-            c.model_copy(update={"modalidade_id": m[0], "modalidade": m[1]})
-            if c.compra_id and (m := mods.get(c.compra_id))
-            else c
+            c.model_copy(update=d) if c.compra_id and (d := compras.get(c.compra_id)) else c
             for c in contratos
         ]
 

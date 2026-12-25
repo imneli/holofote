@@ -40,6 +40,9 @@ class Contrato(BaseModel):
         default=None, description="Valor na assinatura (valorInicial), antes de termos aditivos"
     )
     data_assinatura: date | None = None
+    vigencia_inicio: date | None = Field(
+        default=None, description="Início da vigência (dataVigenciaInicio)"
+    )
     vigencia_fim: date | None = Field(
         default=None, description="Fim da vigência original (dataVigenciaFim)"
     )
@@ -54,6 +57,16 @@ class Contrato(BaseModel):
         default=None, description="Modalidade da compra de origem (8 = dispensa de licitação)"
     )
     modalidade: str | None = None
+    amparo_legal: str | None = Field(
+        default=None,
+        description="Amparo legal da compra de origem (ex.: 'Lei 14.133/2021, Art. 79, I')",
+    )
+    compra_valor_estimado: float | None = Field(
+        default=None, description="Valor total estimado da compra de origem"
+    )
+    compra_valor_homologado: float | None = Field(
+        default=None, description="Valor total homologado da compra de origem"
+    )
     url: str | None = None
 
     @property

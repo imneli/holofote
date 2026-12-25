@@ -24,6 +24,12 @@ from collections.abc import Callable
 from datetime import timedelta
 
 from holofote.modelos import Alerta, Contrato, Empresa, Severidade
+from holofote.radar.credenciamento import (
+    anos_de_vigencia,
+    e_credenciamento,
+    valor_por_ano,
+    valores_compartilhados,
+)
 from holofote.radar.limites import LIMITE_FATURAMENTO_MEI, limite_dispensa
 from holofote.util import formatar_reais
 
@@ -105,6 +111,39 @@ def _e_socio_de_fato(qualificacao: str | None) -> bool:
 # =========================================================================== cadastrais
 
 
+def _sem_credenciamento_inteiro(
+    contratos: list[Contrato],
+) -> tuple[list[Contrato], dict[str, list[Contrato]]]:
+    """Separa os contratos cujo valor é o do credenciamento inteiro (radar/credenciamento.py).
+
+    Retorna (contratos que entram na conta, contratos que ficaram fora, por fornecedor). O
+    valor desses contratos é dividido entre os credenciados e a fatia de cada um não é
+    publicada: somar o valor cheio para uma empresa só gera indício falso.
+    """
+    fora = valores_compartilhados(contratos)
+    por_fornecedor: dict[str, list[Contrato]] = defaultdict(list)
+    for c in contratos:
+        if c.id in fora:
+            por_fornecedor[c.fornecedor_documento].append(c)
+    return [c for c in contratos if c.id not in fora], por_fornecedor
+
+
+def _notas_credenciamento(contados: list[Contrato], fora: list[Contrato]) -> str:
+    """Frases para o fim da descrição do alerta, sobre credenciamentos na conta ou fora dela."""
+    notas = []
+    if fora:
+        notas.append(
+            f"{len(fora)} contrato(s) de credenciamento ficaram fora da conta: o valor "
+            "publicado é o do credenciamento inteiro, dividido entre os credenciados."
+        )
+    if somados := sum(1 for c in contados if e_credenciamento(c)):
+        notas.append(
+            f"{somados} contrato(s) somado(s) vêm de credenciamento: confira na cláusula de "
+            "valor se o valor é desta empresa ou de todos os credenciados."
+        )
+    return "".join(f" {nota}" for nota in notas)
+
+
 def _filial(cnpj: str) -> bool:
     """CNPJ de filial: a ordem do estabelecimento (dígitos 9 a 12) não é 0001."""
     return len(cnpj) == 14 and cnpj.isdigit() and cnpj[8:12] != "0001"
@@ -181,9 +220,13 @@ def capital_incompativel(
 
     Não se aplica a MEI, cujo capital social não tem significado prático (o limite
     relevante para MEI é o de faturamento — ver regra `mei_acima_do_limite`).
+
+    Contratos com o valor do credenciamento inteiro (radar/credenciamento.py) ficam fora da
+    soma: a parte da empresa não é publicada.
     """
+    contados, fora = _sem_credenciamento_inteiro(contratos)
     alertas = []
-    for doc, cs in _por_fornecedor(contratos).items():
+    for doc, cs in _por_fornecedor(contados).items():
         emp = empresas.get(doc)
         if not emp or emp.mei or not emp.capital_social or emp.capital_social <= 0:
             continue
@@ -200,6 +243,7 @@ def capital_incompativel(
                     f"{emp.razao_social} declara capital social de "
                     f"{formatar_reais(emp.capital_social)} e recebeu "
                     f"{formatar_reais(valor)} em contratos."
+                    + _notas_credenciamento(cs, fora.get(doc, []))
                 ),
                 contratos=[c.id for c in cs],
                 fornecedores=[doc],
@@ -208,6 +252,7 @@ def capital_incompativel(
                     "capital_social": emp.capital_social,
                     "valor_total": valor,
                     "razao": round(razao, 1),
+                    **_evidencia_fora(fora.get(doc, [])),
                 },
             )
         )
@@ -220,18 +265,36 @@ def mei_acima_do_limite(contratos: list[Contrato], empresas: dict[str, Empresa])
     permitido ao MEI (LC 123/2006, art. 18-A).
 
     Indica empresa enquadrada errado ou possível "laranja" emprestando o CNPJ.
+
+    O limite é anual: um contrato de mais de 12 meses conta só o valor de um ano
+    (proporcional à vigência). Contratos com o valor do credenciamento inteiro
+    (radar/credenciamento.py) ficam fora da soma.
     """
+    contados, fora = _sem_credenciamento_inteiro(contratos)
     por_ano: dict[tuple[str, int], list[Contrato]] = defaultdict(list)
-    for c in contratos:
+    for c in contados:
         emp = empresas.get(c.fornecedor_documento)
         if emp and emp.mei and c.data_assinatura:
             por_ano[(c.fornecedor_documento, c.data_assinatura.year)].append(c)
 
     alertas = []
     for (doc, ano), cs in por_ano.items():
-        valor = sum(c.valor_global for c in cs)
+        valor = sum(valor_por_ano(c) for c in cs)
         if valor <= LIMITE_FATURAMENTO_MEI:
             continue
+        fora_ano = [c for c in fora.get(doc, []) if _do_ano(c, ano)]
+        longos = [c for c in cs if valor_por_ano(c) != c.valor_global]
+        evidencias: dict = {"cnpj": doc, "ano": ano, "valor_total": valor}
+        nota_longos = ""
+        if longos:
+            nota_longos = (
+                f" {len(longos)} contrato(s) valem por mais de um ano e entram só com o valor "
+                f"de um ano ({formatar_reais(sum(c.valor_global for c in longos))} no total)."
+            )
+            evidencias["valor_publicado"] = sum(c.valor_global for c in cs)
+            evidencias["vigencia_anos"] = {
+                c.id: round(anos_de_vigencia(c) or 0.0, 1) for c in longos
+            }
         alertas.append(
             Alerta(
                 regra="mei_acima_do_limite",
@@ -243,13 +306,29 @@ def mei_acima_do_limite(contratos: list[Contrato], empresas: dict[str, Empresa])
                     f"{empresas[doc].razao_social} é MEI, cujo faturamento anual máximo é "
                     f"{formatar_reais(LIMITE_FATURAMENTO_MEI)}, mas assinou {len(cs)} contrato(s) "
                     f"somando {formatar_reais(valor)} só com este órgão em {ano}."
+                    + nota_longos
+                    + _notas_credenciamento(cs, fora_ano)
                 ),
                 contratos=[c.id for c in cs],
                 fornecedores=[doc],
-                evidencias={"cnpj": doc, "ano": ano, "valor_total": valor},
+                evidencias=evidencias | _evidencia_fora(fora_ano),
             )
         )
     return alertas
+
+
+def _do_ano(c: Contrato, ano: int) -> bool:
+    return bool(c.data_assinatura and c.data_assinatura.year == ano)
+
+
+def _evidencia_fora(fora: list[Contrato]) -> dict:
+    """Evidência dos contratos de credenciamento que ficaram fora da conta (se houver)."""
+    if not fora:
+        return {}
+    return {
+        "credenciamentos_fora": [c.id for c in fora],
+        "valor_credenciamentos_fora": sum(c.valor_global for c in fora),
+    }
 
 
 @regra("situacao_irregular", cadastro=True)
@@ -569,12 +648,19 @@ def concentracao_fornecedor(
     limite: float = 0.5,
     minimo_contratos: int = 10,
 ) -> list[Alerta]:
-    """Um único fornecedor fica com a maior parte do valor contratado pelo órgão."""
-    total = sum(c.valor_global for c in contratos)
+    """Um único fornecedor fica com a maior parte do valor contratado pelo órgão.
+
+    O valor de um credenciamento repetido em cada contrato (radar/credenciamento.py) entra uma
+    vez no total do órgão e não entra na conta de nenhum fornecedor: a fatia de cada
+    credenciado não é publicada.
+    """
+    contados, fora = _sem_credenciamento_inteiro(contratos)
+    repartidos = {(c.compra_id, round(c.valor_global, 2)) for cs in fora.values() for c in cs}
+    total = sum(c.valor_global for c in contados) + sum(v for _, v in repartidos)
     if len(contratos) < minimo_contratos or total <= 0:
         return []
     alertas = []
-    for doc, cs in _por_fornecedor(contratos).items():
+    for doc, cs in _por_fornecedor(contados).items():
         valor = sum(c.valor_global for c in cs)
         fatia = valor / total
         if fatia < limite:
@@ -607,7 +693,11 @@ def valor_atipico(
 
     Usa log(valor) e o desvio absoluto mediano (MAD), que não é distorcido pelos
     próprios outliers como a média e o desvio padrão seriam.
+
+    Um contrato com o valor do credenciamento inteiro (radar/credenciamento.py) não vira
+    alerta: o valor publicado não é o daquele contrato.
     """
+    fora = valores_compartilhados(contratos)
     grupos: dict[str, list[Contrato]] = defaultdict(list)
     for c in contratos:
         if c.valor_global > 0:
@@ -625,7 +715,7 @@ def valor_atipico(
         mediana_reais = math.exp(mediana)
         for c, x in zip(cs, logs, strict=True):
             z = 0.6745 * (x - mediana) / mad
-            if z < limiar:  # só valores acima do padrão
+            if z < limiar or c.id in fora:  # só valores acima do padrão
                 continue
             alertas.append(
                 Alerta(

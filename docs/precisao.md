@@ -129,6 +129,50 @@ Nenhum alerta de remédio acima do teto da CMED, combustível acima da ANP ou CN
 inapto apareceu nas quatro prefeituras, então essas regras ainda não têm precisão medida
 (não ter alerta não diz se a regra acerta).
 
+### Remedição depois das correções (25/12/2026)
+
+As mesmas quatro prefeituras, o mesmo período e as mesmas regras, analisados de novo com as
+regras de capital social e de MEI cientes de credenciamento e da vigência (veja
+[regras-do-radar.md](regras-do-radar.md#credenciamentos-valor-dividido-entre-os-credenciados))
+e com `empresa_recente` ignorando filiais. Os rótulos são os mesmos da primeira medição; um
+alerta que deixou de aparecer sai da conta.
+
+| Regra | Alertas | Conferidos | Confirmados | Falsos positivos | Inconclusivos | Precisão | IC 95% (Wilson) |
+|---|---:|---:|---:|---:|---:|---:|---|
+| Empresa recém-aberta | 14 | 14 | 14 | 0 | 0 | 100% ⚠️ | 78% a 100% |
+| Sócio recém-chegado | 12 | 12 | 10 | 0 | 2 | 100% ⚠️ | 72% a 100% |
+| Capital social baixo | 9 | 9 | 8 | 1 | 0 | 89% ⚠️ | 56% a 98% |
+| MEI acima do limite | 6 | 6 | 6 | 0 | 0 | 100% ⚠️ | 61% a 100% |
+| Empresa punida (CEIS/CNEP) | 2 | 2 | 2 | 0 | 0 | 100% ⚠️ | 34% a 100% |
+| Aditivos acima do limite | 1 | 1 | 0 | 0 | 1 | — ⚠️ | — |
+| Contato em comum | 8 | 0 | 0 | 0 | 0 | — | — |
+| Valor atípico | 6 | 0 | 0 | 0 | 0 | — | — |
+| Sócios em comum | 3 | 0 | 0 | 0 | 0 | — | — |
+| **Total** | 61 | 44 | 40 | 1 | 3 | 98% | 87% a 100% |
+
+| Regra | Antes | Depois |
+|---|---|---|
+| Capital social baixo | 12 alertas, 8 confirmados, 4 falsos positivos (67%, IC 39% a 86%) | 9 alertas, 8 confirmados, 1 falso positivo (89%, IC 56% a 98%) |
+| MEI acima do limite | 9 alertas, 6 confirmados, 3 falsos positivos (67%, IC 35% a 88%) | 6 alertas, 6 confirmados, nenhum falso positivo (100%, IC 61% a 100%) |
+
+Saíram 7 alertas, todos rotulados como falso positivo: 3 de capital social (valor do
+credenciamento inteiro, repetido para outro credenciado da mesma compra), 3 de MEI (contrato
+de credenciamento de 5 anos, que agora conta um ano) e o de filial em `empresa_recente`.
+**Nenhum alerta confirmado deixou de aparecer**, inclusive os 5 de credenciamentos em que o
+valor é mesmo o teto de cada credenciado (cada um com a sua inexigibilidade). Dois alertas de
+valor atípico, ainda não conferidos, saíram pelo mesmo motivo (valor do credenciamento
+inteiro). Sobra um falso positivo de credenciamento em capital social: o valor do
+credenciamento inteiro registrado numa inexigibilidade própria do credenciado, igual em tudo,
+nos dados estruturados, aos casos confirmados; só o arquivo do contrato diferencia, e o
+alerta agora avisa que o contrato é de credenciamento.
+
+**Leia esta remedição com cautela.** As correções foram desenhadas olhando para estes mesmos
+alertas, então medir de novo na mesma amostra mostra que elas resolvem os casos que as
+motivaram, não quanto o radar acerta em geral. O número que vale é o de uma amostra nova, de
+outras cidades e outro período, conferida depois das correções: até lá, a referência honesta
+para capital social e MEI continua sendo a faixa da primeira medição, com a expectativa de
+que melhore.
+
 ### O que a medição ensinou
 
 - **Credenciamentos inflam o valor por empresa.** Em vários credenciamentos o PNCP registra,
@@ -136,9 +180,11 @@ inapto apareceu nas quatro prefeituras, então essas regras ainda não têm prec
   esse montante é dividido entre todos os credenciados conforme a demanda. Isso respondeu por
   6 dos 8 falsos positivos (capital social baixo e MEI acima do limite). Em outros
   credenciamentos o valor é mesmo o teto de cada credenciado: só o arquivo do contrato
-  diferencia.
+  diferencia. As regras passaram a descontar o primeiro caso quando os dados da compra o
+  mostram (veja a remedição acima).
 - **Contrato de vários anos não é faturamento de um ano.** Um MEI com contrato de 5 anos
-  aparecia como se tivesse faturado tudo no ano da assinatura.
+  aparecia como se tivesse faturado tudo no ano da assinatura. Agora o contrato de mais de
+  12 meses conta o valor de um ano.
 - **Valor errado no PNCP.** Num contrato, o valor registrado no PNCP era centenas de vezes
   maior que o do contrato assinado.
 - **Filial não é empresa nova.** A data de abertura de uma filial é a do estabelecimento; a

@@ -120,11 +120,15 @@ GUIAS: dict[str, Guia] = {
             "Ver se o edital exigia capital mínimo, patrimônio líquido ou garantia, e o que a "
             "empresa apresentou.",
             "Somar os contratos no PNCP: o valor contratado pode não ter sido todo pago.",
+            "Em credenciamento, ler a cláusula de valor do contrato: o valor publicado pode ser "
+            "o de todos os credenciados juntos.",
         ),
         alternativas=(
             "Prestadoras de serviço costumam ter capital baixo e faturamento alto de forma "
             "legítima.",
             "Capital desatualizado na Receita: muitas empresas não registram aumentos.",
+            "Credenciamento publicado com o valor total, dividido entre os credenciados. A "
+            "regra já desconta quando os dados do PNCP mostram isso, mas nem sempre mostram.",
             "A regra já ignora MEI e somas abaixo de R$ 50 mil.",
         ),
     ),
@@ -138,10 +142,15 @@ GUIAS: dict[str, Guia] = {
             "Consultar o CNPJ na Receita e ver se continua como MEI.",
             "Conferir quanto foi de fato pago (empenhos e pagamentos), não só contratado.",
             "Ver se os contratos são do mesmo ano ou se o valor se estende por vários anos.",
+            "Em credenciamento, ler a cláusula de valor do contrato: o valor publicado pode ser "
+            "o de todos os credenciados juntos.",
         ),
         alternativas=(
             "Valor contratado não é valor pago: contratos podem ser executados só em parte.",
-            "Contrato que vale por vários anos, lançado todo num ano.",
+            "Contrato de vários anos com a vigência errada no PNCP (a regra já conta só um ano "
+            "quando a vigência passa de 12 meses).",
+            "Credenciamento publicado com o valor total, dividido entre os credenciados. A "
+            "regra já desconta quando os dados do PNCP mostram isso, mas nem sempre mostram.",
             "Empresa que já saiu do MEI e a base consultada ainda não atualizou.",
         ),
     ),
