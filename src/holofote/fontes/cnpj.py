@@ -82,7 +82,8 @@ class ConsultaCNPJ:
     def __init__(self, http: ClienteHTTP | None = None, concorrencia: int = 3) -> None:
         self.http = http or ClienteHTTP(
             BASE_URL,
-            cache_ttl=7 * 24 * 3600,  # cadastro muda devagar
+            cache_ttl=10 * 24 * 3600,  # cadastro muda devagar; acima de 7 dias para o vigia semanal
+            # não encontrar o cache recém-vencido toda segunda e consultar a Receita de novo
             tentativas=5,
             espera_base=2.0,  # a BrasilAPI limita requisições: esperar mais entre tentativas
             cache_disco=pasta_cache() / "cnpj",
