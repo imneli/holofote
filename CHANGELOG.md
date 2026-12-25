@@ -6,6 +6,13 @@ Todas as mudanças relevantes do Holofote. O formato segue o
 
 ## [Não lançado]
 
+### Mudado
+
+- O cadastro da Receita fica 10 dias no cache (eram 7). A vitrine e os vigias rodam a cada 7
+  dias e encontravam o cache recém-vencido toda semana, consultando a Receita de novo quase
+  inteira; agora a consulta acontece a cada duas rodadas. Uma mudança no cadastro da última
+  semana pode levar uma rodada a mais para aparecer.
+
 ## [0.7.0] - 2026-12-25
 
 ### Adicionado
