@@ -1,16 +1,20 @@
-"""Orquestra a análise: busca dados nas fontes, roda as regras e pontua os fornecedores."""
+"""Orquestra a análise: busca dados nas fontes, roda as regras e pontua os fornecedores.
+
+A coleta de cada fonte fica no seu módulo, em radar/coleta/; aqui se decide o que roda (pelas
+regras pedidas), o que roda ao mesmo tempo e como os resultados viram o relatório.
+"""
 
 from __future__ import annotations
 
 import asyncio
-import re
+import logging
+import zipfile
 from collections import defaultdict
-from collections.abc import Callable
-from dataclasses import dataclass, field
+from collections.abc import Callable, Coroutine
 from datetime import date
+from typing import Any, TypeVar
 
 from holofote.fontes import (
-    IBGE,
     PNCP,
     CadastroSancoes,
     ConsultaCNPJ,
@@ -18,11 +22,8 @@ from holofote.fontes import (
     ListaCMED,
     PrecosANP,
 )
-from holofote.fontes.anp import TabelaANP
 from holofote.fontes.base_contratos import contratos_do_orgao
-from holofote.fontes.extratos import ExtratoContrato, extratos_de_contrato
 from holofote.fontes.pncp_busca import BuscaPNCP
-from holofote.fontes.pncp_itens import ItemCompra
 from holofote.fontes.querido_diario import QueridoDiario
 from holofote.http import ErroFonte
 from holofote.modelos import (
@@ -32,23 +33,52 @@ from holofote.modelos import (
     Relatorio,
     ResumoIA,
     RiscoFornecedor,
-    Sancao,
-    TermoContrato,
 )
-from holofote.radar.aditivos import MAXIMO_CONTRATOS, aditivo_acima_do_limite, elegiveis_aditivos
-from holofote.radar.combustivel import (
-    anos_da_janela,
-    combustivel_acima_da_anp,
-    compras_de_combustivel,
-    itens_de_combustivel,
+from holofote.radar.aditivos import MAXIMO_CONTRATOS, aditivo_acima_do_limite
+from holofote.radar.coleta import (
+    Coleta,
+    DiarioOficial,
+    Fila,
+    cadastro_dos_fornecedores,
+    coletar_combustivel,
+    coletar_remedios,
+    coletar_sancoes,
+    com_modalidades,
+    compras_de_remedio,
+    conferir_termos,
+    diario_oficial,
 )
-from holofote.radar.diario_oficial import contrato_fora_do_pncp, elegivel, pode_so_no_diario
+from holofote.radar.coleta.diario import MAXIMO_DIARIOS, MAXIMO_FORNECEDORES_DIARIO
+from holofote.radar.coleta.remedios import MAXIMO_COMPRAS_REMEDIOS
+from holofote.radar.combustivel import combustivel_acima_da_anp
+from holofote.radar.diario_oficial import contrato_fora_do_pncp
 from holofote.radar.grafo import montar_grafo
-from holofote.radar.regras import REGRAS, candidatos_fracionamento
-from holofote.radar.remedios import IndiceCMED, casar, remedio_acima_do_teto_cmed
+from holofote.radar.regras import REGRAS, precisa_cadastro
+from holofote.radar.remedios import remedio_acima_do_teto_cmed
 from holofote.radar.sancoes import empresa_punida
 from holofote.util import so_digitos
 
+__all__ = [  # o que outros módulos (e quem usa o Holofote como biblioteca) importam daqui
+    "MAXIMO_COMPRAS_REMEDIOS",
+    "MAXIMO_DIARIOS",
+    "MAXIMO_FORNECEDORES_DIARIO",
+    "PESOS",
+    "REGRAS_COM_FONTE_PROPRIA",
+    "Coleta",
+    "DiarioOficial",
+    "analisar_orgao",
+    "aplicar_regras",
+    "coletar",
+    "compras_de_remedio",
+    "conferir_termos",
+    "diario_oficial",
+    "juntas",
+    "montar_relatorio",
+    "ranquear",
+]
+
+log = logging.getLogger("holofote.analise")
+T = TypeVar("T")
 _ORDEM = {"alta": 0, "media": 1, "baixa": 2}
 REGRAS_COM_FONTE_PROPRIA = {
     "empresa_punida",
@@ -60,15 +90,6 @@ REGRAS_COM_FONTE_PROPRIA = {
 """Regras que precisam de dados além de contratos + cadastro (o CEIS/CNEP da CGU, os termos
 aditivos do PNCP, a lista de preços da CMED, os preços de combustível da ANP, os itens das
 compras no PNCP e os diários oficiais do Querido Diário)."""
-MAXIMO_DIARIOS = 100
-"""Diários oficiais lidos por análise (1 download cada, guardado em cache): um trimestre de
-diário diário. Acima disso, ficam os mais recentes."""
-MAXIMO_FORNECEDORES_DIARIO = 100
-"""Fornecedores dos extratos procurados na busca do PNCP (1 chamada cada)."""
-MAXIMO_COMPRAS_REMEDIOS = 40
-"""Compras de remédio cujos itens são baixados por análise (1 chamada ao PNCP cada, mais 1 por
-item casado com a CMED): o PNCP limita requisições (HTTP 429)."""
-_OBJETO_REMEDIO = re.compile(r"medicament|f[aá]rmaco|farmac[eê]utic|rem[eé]dio", re.IGNORECASE)
 PESOS = {"alta": 5, "media": 3, "baixa": 1}
 # Indícios de naturezas diferentes se reforçam: cada regra distinta além da primeira soma isto.
 BONUS_REGRA_DISTINTA = 3
@@ -126,68 +147,6 @@ def ranquear(
     return sorted(ranking, key=lambda r: (-r.pontos, -r.valor_contratado))
 
 
-@dataclass
-class DiarioOficial:
-    """Extratos de contrato lidos no diário oficial da cidade e a busca deles no PNCP."""
-
-    cidade: str
-    codigo_ibge: str
-    diarios: int = 0
-    extratos: list[ExtratoContrato] = field(default_factory=list)
-    no_pncp: dict[str, list[Contrato]] = field(default_factory=dict)
-    """CNPJ do fornecedor -> contratos dele no PNCP na cidade (ausente = não consultado)."""
-    aviso: str | None = None
-
-    def resumo(self) -> str:
-        if self.aviso:
-            return self.aviso
-        completos = sum(1 for e in self.extratos if e.completo)
-        conferidos = sum(
-            1 for e in self.extratos if e.completo and e.fornecedor_documento in self.no_pncp
-        )
-        return (
-            f"diário oficial de {self.cidade} (Querido Diário): {self.diarios} edição(ões), "
-            f"{len(self.extratos)} extrato(s) de contrato, {completos} com CNPJ e valor, "
-            f"{conferidos} procurado(s) no PNCP"
-        )
-
-
-@dataclass
-class Coleta:
-    """Dados brutos de um órgão, antes das regras: base para análises individuais e regionais."""
-
-    cnpj_orgao: str
-    contratos: list[Contrato]
-    empresas: dict[str, Empresa]
-    falhas: list[str]
-    sancoes: dict[str, list[Sancao]] = field(default_factory=dict)
-    lista_sancoes: date | None = None
-    """Data da lista CEIS/CNEP consultada; None = não foi possível consultar."""
-    cmed: IndiceCMED | None = None
-    """Lista de preços da CMED; None = regra de remédios não rodou ou a lista falhou."""
-    itens_remedios: list[ItemCompra] = field(default_factory=list)
-    """Itens de remédio casados com a CMED, com o preço homologado."""
-    termos: dict[str, list[TermoContrato]] = field(default_factory=dict)
-    """Termos (aditivos, apostilamentos) dos contratos consultados, por id do contrato."""
-    termos_nao_verificados: list[str] = field(default_factory=list)
-    termos_fora_do_limite: int = 0
-    """Contratos elegíveis que ficaram sem os termos conferidos pelo limite de consultas."""
-    itens_combustivel: list[ItemCompra] = field(default_factory=list)
-    """Itens de combustível das compras do órgão, com o preço homologado."""
-    precos_anp: TabelaANP | None = None
-    """Preços de bomba da ANP; None = a regra de combustível não rodou."""
-    diario: DiarioOficial | None = None
-    """Extratos do diário oficial e o que foi achado no PNCP; None = regra não rodou."""
-
-    @property
-    def fornecedores_pj(self) -> list[str]:
-        return [c.fornecedor_documento for c in self.contratos if c.fornecedor_e_empresa]
-
-    @property
-    def orgao_nome(self) -> str | None:
-        return self.contratos[0].orgao_nome if self.contratos else None
-
-
 async def coletar(
     cnpj_orgao: str,
     data_inicial: date,
@@ -204,240 +163,118 @@ async def coletar(
     limite_contratos: int = 2000,
     verificar_fracionamento: bool = True,
     verificar_aditivos: bool = True,
+    consultar_cadastro: bool = True,
     recarregar: bool = False,
     avisar: Callable[[str], None] = lambda _msg: None,
+    fila: Fila | None = None,
 ) -> Coleta:
-    """Baixa contratos e cadastro dos fornecedores e enriquece o que for necessário."""
+    """Baixa os contratos e, com eles, o que cada fonte pedida tiver a acrescentar.
+
+    Depois dos contratos, as fontes rodam ao mesmo tempo (cada uma no seu módulo, em
+    radar/coleta/): enquanto o PNCP responde, Receita, CGU, Anvisa, ANP e Querido Diário
+    também respondem. As etapas que falam com o PNCP entram numa fila (uma por vez, cada uma
+    com a concorrência de sempre), para não somar requisições e levar HTTP 429. Na análise
+    regional, todos os órgãos dividem a mesma `fila`.
+    """
     cnpj_orgao = so_digitos(cnpj_orgao)
-    avisar("Baixando contratos do PNCP...")
-    contratos = await contratos_do_orgao(
-        pncp,
-        cnpj_orgao,
-        data_inicial,
-        data_final,
-        limite=limite_contratos,
-        recarregar=recarregar,
-        avisar=avisar,
-    )
-    fornecedores_pj = {c.fornecedor_documento for c in contratos if c.fornecedor_e_empresa}
-    avisar(
-        f"{len(contratos)} contratos. Consultando o cadastro de "
-        f"{len(fornecedores_pj)} empresas na Receita..."
-    )
-    empresas, falhas = await cnpj.varias(sorted(fornecedores_pj))
-    if verificar_fracionamento and (suspeitas := candidatos_fracionamento(contratos)):
-        avisar(f"Verificando a modalidade de {len(suspeitas)} compras suspeitas...")
-        contratos = await pncp.com_modalidades(contratos, suspeitas)
-    punidas: dict[str, list[Sancao]] = {}
-    lista: date | None = None
-    if sancoes is not None:
-        avisar("Conferindo a lista de empresas punidas (CEIS/CNEP, CGU)...")
-        try:
-            punidas = await sancoes.das_empresas({c.fornecedor_documento for c in contratos})
-            lista = sancoes.data_lista
-        except ErroFonte as e:
-            avisar(f"⚠️  Lista de empresas punidas indisponível ({e}); seguindo sem ela.")
-    coleta = Coleta(cnpj_orgao, contratos, empresas, falhas, punidas, lista)
-    if cmed is not None:
-        await _remedios(coleta, cmed, itens or ItensPNCP(), avisar)
-    if anp is not None:
-        await _coletar_combustivel(coleta, itens or ItensPNCP(), anp, avisar)
-    if verificar_aditivos:
-        await conferir_termos(pncp, [coleta], MAXIMO_CONTRATOS, avisar)
-    if diarios is not None:
-        coleta.diario = await diario_oficial(
-            coleta, data_inicial, data_final, diarios, busca or BuscaPNCP(), avisar
+    fila = fila or Fila()
+    async with fila:
+        avisar("Baixando contratos do PNCP...")
+        contratos = await contratos_do_orgao(
+            pncp,
+            cnpj_orgao,
+            data_inicial,
+            data_final,
+            limite=limite_contratos,
+            recarregar=recarregar,
+            avisar=avisar,
         )
+    coleta = Coleta(cnpj_orgao, contratos, {}, [], cadastro_consultado=consultar_cadastro)
+    com_modalidade = contratos
+
+    async def cadastro() -> None:
+        fornecedores = len({c.fornecedor_documento for c in contratos if c.fornecedor_e_empresa})
+        avisar(
+            f"{len(contratos)} contratos. Consultando o cadastro de "
+            f"{fornecedores} empresas na Receita..."
+        )
+        coleta.empresas, coleta.falhas = await cadastro_dos_fornecedores(contratos, cnpj)
+
+    async def modalidades() -> None:
+        nonlocal com_modalidade
+        com_modalidade = await com_modalidades(pncp, contratos, avisar, fila=fila)
+
+    async def diario() -> None:
+        assert diarios is not None
+        coleta.diario = await diario_oficial(
+            coleta, data_inicial, data_final, diarios, busca or BuscaPNCP(), avisar, fila=fila
+        )
+
+    if not consultar_cadastro:
+        avisar(
+            f"{len(contratos)} contratos. Cadastro da Receita não consultado: nenhuma regra "
+            "escolhida usa."
+        )
+    if itens is None and (cmed is not None or anp is not None):
+        itens = ItensPNCP()
+    etapas: list[tuple[str, Coroutine[Any, Any, None]]] = []
+    if consultar_cadastro:
+        etapas.append(("cadastro da Receita", cadastro()))
+    if verificar_fracionamento:
+        etapas.append(("modalidade das compras (PNCP)", modalidades()))
+    if sancoes is not None:
+        etapas.append(("lista de empresas punidas", coletar_sancoes(coleta, sancoes, avisar)))
+    if cmed is not None:
+        assert itens is not None
+        etapas.append(
+            ("preços de remédios", coletar_remedios(coleta, cmed, itens, avisar, fila=fila))
+        )
+    if anp is not None:
+        assert itens is not None
+        etapas.append(
+            ("preços de combustível", coletar_combustivel(coleta, itens, anp, avisar, fila=fila))
+        )
+    if verificar_aditivos:
+        etapas.append(
+            (
+                "termos aditivos",
+                conferir_termos(pncp, [coleta], MAXIMO_CONTRATOS, avisar, fila=fila),
+            )
+        )
+    if diarios is not None:
+        etapas.append(("diário oficial", diario()))
+    await _ao_mesmo_tempo(etapas, avisar)
+    coleta.contratos = com_modalidade
     return coleta
 
 
-async def _coletar_combustivel(
-    coleta: Coleta, itens: ItensPNCP, anp: PrecosANP, avisar: Callable[[str], None]
+async def _ao_mesmo_tempo(
+    etapas: list[tuple[str, Coroutine[Any, Any, None]]], avisar: Callable[[str], None]
 ) -> None:
-    """Itens de combustível (com preço homologado) e os preços da ANP da época.
+    """Roda as etapas juntas. Cada fonte já trata a própria indisponibilidade; se uma escapar
+    (ErroFonte ou arquivo corrompido), vira aviso e as outras seguem: fonte opcional não
+    derruba a análise. Erro de programação continua derrubando (e cancela as outras)."""
 
-    Poucas requisições: só as compras cujo contrato fala de combustível (uma chamada por
-    compra) e só os itens de combustível em litro (uma chamada por item)."""
-    compras = compras_de_combustivel(coleta.contratos)
-    if not compras:
-        return
-    avisar(f"Conferindo o preço do litro em {len(compras)} compras de combustível...")
-    achados, falhas = await itens_de_combustivel(itens, compras)
-    if falhas:
-        avisar(f"⚠️  {falhas} compra(s) de combustível sem itens no PNCP agora; ficaram de fora.")
-    if not achados:
-        return
+    async def protegida(nome: str, etapa: Coroutine[Any, Any, None]) -> None:
+        try:
+            await etapa
+        except (ErroFonte, zipfile.BadZipFile) as e:
+            log.warning("etapa %s falhou: %s", nome, e)
+            avisar(f"⚠️  {nome[0].upper()}{nome[1:]} indisponível ({e}); seguindo sem.")
+
+    await juntas(*(protegida(nome, etapa) for nome, etapa in etapas))
+
+
+async def juntas(*etapas: Coroutine[Any, Any, T]) -> list[T]:
+    """Roda as etapas ao mesmo tempo e devolve os resultados na ordem. Se uma falhar, as
+    outras são canceladas e o erro original sobe (não um ExceptionGroup), para quem chamou
+    tratar ErroFonte como antes."""
     try:
-        coleta.precos_anp = await anp.carregar(anos_da_janela(achados, coleta.contratos))
-    except ErroFonte as e:
-        avisar(f"⚠️  Preços da ANP indisponíveis ({e}); seguindo sem a regra de combustível.")
-        return
-    coleta.itens_combustivel = achados
-
-
-def _cidade(contratos: list[Contrato]) -> tuple[str, str] | None:
-    """(código IBGE, "Cidade (UF)") do órgão, pela unidade dos contratos dele."""
-    contagem: dict[tuple[str, str], int] = defaultdict(int)
-    for c in contratos:
-        if c.codigo_ibge and c.orgao_esfera == "M":
-            contagem[(c.codigo_ibge, f"{c.municipio} ({c.uf})")] += 1
-    return max(contagem, key=lambda k: contagem[k], default=None)
-
-
-async def diario_oficial(
-    coleta: Coleta,
-    data_inicial: date,
-    data_final: date,
-    diarios: QueridoDiario,
-    busca: BuscaPNCP,
-    avisar: Callable[[str], None] = lambda _msg: None,
-    *,
-    ibge: IBGE | None = None,
-) -> DiarioOficial | None:
-    """Lê os extratos de contrato do diário oficial da cidade do órgão (só órgãos municipais)
-    e procura cada fornecedor no PNCP. Falha de fonte vira aviso: a análise segue sem a regra."""
-    if not (cidade := _cidade(coleta.contratos)):
-        return None
-    codigo, nome = cidade
-    resultado = DiarioOficial(cidade=nome, codigo_ibge=codigo)
-    try:
-        populacao = (await (ibge or IBGE()).populacao([codigo])).get(codigo)
-    except ErroFonte:
-        populacao = None
-    if populacao is None or pode_so_no_diario(populacao, data_final):
-        resultado.aviso = (
-            f"diário oficial de {nome}: não conferido (população desconhecida)"
-            if populacao is None
-            else f"diário oficial de {nome}: não conferido, cidade com até 20 mil habitantes "
-            "(até 01/04/2027 a Lei 14.133, art. 176, permite publicar só no diário oficial)"
-        )
-        return resultado
-    avisar(f"Lendo os extratos de contrato do diário oficial de {nome} (Querido Diário)...")
-    try:
-        cobertura = await diarios.cobertura(codigo)
-        if not cobertura or not cobertura.coberta:
-            resultado.aviso = f"diário oficial de {nome}: cidade sem cobertura no Querido Diário"
-            return resultado
-        edicoes = await diarios.diarios(
-            codigo, data_inicial, data_final, busca="extrato | extratos"
-        )
-        if not edicoes:
-            resultado.aviso = (
-                f"diário oficial de {nome}: nenhuma edição no período no Querido Diário"
-            )
-            return resultado
-        edicoes = edicoes[-MAXIMO_DIARIOS:]
-        for d in edicoes:
-            texto = await diarios.texto(d)
-            resultado.extratos += extratos_de_contrato(
-                texto, d.data, d.url, ignorar={coleta.cnpj_orgao}
-            )
-        resultado.diarios = len(edicoes)
-    except ErroFonte as e:
-        avisar(f"⚠️  Querido Diário indisponível ({e}); seguindo sem o diário oficial.")
-        resultado.aviso = f"diário oficial de {nome}: Querido Diário indisponível"
-        return resultado
-    hoje = date.today()
-    elegiveis = {e.fornecedor_documento for e in resultado.extratos if elegivel(e, hoje)}
-    fornecedores = sorted(d for d in elegiveis if d)[:MAXIMO_FORNECEDORES_DIARIO]
-    if fornecedores:
-        avisar(
-            f"Procurando no PNCP os contratos de {len(fornecedores)} fornecedor(es) do diário..."
-        )
-    sem = asyncio.Semaphore(2)
-
-    async def um(doc: str) -> tuple[str, list[Contrato] | None]:
-        async with sem:
-            try:
-                return doc, await busca.contratos_do_fornecedor(doc, codigo)
-            except ErroFonte:
-                return doc, None
-
-    for doc, achados in await asyncio.gather(*(um(d) for d in fornecedores)):
-        if achados is not None:
-            resultado.no_pncp[doc] = achados
-    if falhas := len(fornecedores) - len(resultado.no_pncp):
-        avisar(f"⚠️  {falhas} fornecedor(es) do diário não puderam ser procurados no PNCP.")
-    return resultado
-
-
-async def conferir_termos(
-    pncp: PNCP,
-    coletas: list[Coleta],
-    orcamento: int,
-    avisar: Callable[[str], None] = lambda _msg: None,
-) -> None:
-    """Busca os termos aditivos dos contratos de maior valor, até `orcamento` contratos no
-    total (somando todos os órgãos), e guarda em cada coleta o que achou e o que faltou."""
-    elegiveis = sorted(
-        ((c, col) for col in coletas for c in elegiveis_aditivos(col.contratos)),
-        key=lambda par: (-(par[0].valor_inicial or par[0].valor_global), par[0].id),
-    )
-    escolhidos = elegiveis[:orcamento]
-    if not escolhidos:
-        return
-    avisar(f"Conferindo os termos aditivos de {len(escolhidos)} contratos...")
-    termos, sem_termos = await pncp.termos_dos_contratos({c.id for c, _ in escolhidos})
-    if sem_termos:
-        avisar(f"⚠️  Termos de {len(sem_termos)} contrato(s) indisponíveis; seguindo sem eles.")
-    if fora := len(elegiveis) - len(escolhidos):
-        avisar(f"⚠️  {fora} contrato(s) de menor valor ficaram sem os termos conferidos (limite).")
-    falhou = set(sem_termos)
-    for col in coletas:
-        ids = {c.id for c in col.contratos}
-        col.termos = {k: v for k, v in termos.items() if k in ids}
-        col.termos_nao_verificados = sorted(ids & falhou)
-        col.termos_fora_do_limite = sum(1 for _, dona in elegiveis[orcamento:] if dona is col)
-
-
-def compras_de_remedio(contratos: list[Contrato]) -> list[str]:
-    """Compras de origem de contratos de remédio, das que têm mais contratos para as que têm
-    menos (as primeiras são as atas de registro de preço com vários fornecedores)."""
-    contagem: dict[str, int] = defaultdict(int)
-    for c in contratos:
-        if c.compra_id and _OBJETO_REMEDIO.search(c.objeto):
-            contagem[c.compra_id] += 1
-    return sorted(contagem, key=lambda k: (-contagem[k], k))
-
-
-async def _remedios(
-    coleta: Coleta, cmed: ListaCMED, itens: ItensPNCP, avisar: Callable[[str], None]
-) -> None:
-    """Baixa a lista CMED e os itens das compras de remédio, e o preço homologado só dos itens
-    que casaram com a CMED. Falha de fonte vira aviso: a análise segue sem a regra."""
-    compras = compras_de_remedio(coleta.contratos)
-    if not compras:
-        return
-    try:
-        avisar("Baixando a lista de preços de remédios da CMED (Anvisa)...")
-        indice = IndiceCMED.montar(await cmed.carregar())
-    except ErroFonte as e:
-        avisar(f"⚠️  Lista de preços da CMED indisponível ({e}); seguindo sem ela.")
-        return
-    if len(compras) > MAXIMO_COMPRAS_REMEDIOS:
-        avisar(
-            f"⚠️  {len(compras)} compras de remédio; conferindo os itens das "
-            f"{MAXIMO_COMPRAS_REMEDIOS} com mais contratos."
-        )
-        compras = compras[:MAXIMO_COMPRAS_REMEDIOS]
-    avisar(f"Conferindo os itens de {len(compras)} compra(s) de remédio no PNCP...")
-    sem = asyncio.Semaphore(3)
-
-    async def da_compra(compra_id: str) -> list[ItemCompra]:
-        async with sem:
-            try:
-                return await itens.itens(compra_id)
-            except (ErroFonte, ValueError):
-                return []
-
-    lotes = await asyncio.gather(*(da_compra(c) for c in compras))
-    casados = [i for lote in lotes for i in lote if i.tem_resultado and casar(i, indice)]
-    try:
-        coleta.itens_remedios = await itens.com_resultados(casados, concorrencia=3)
-    except ErroFonte as e:
-        avisar(f"⚠️  Preços homologados indisponíveis no PNCP ({e}); seguindo sem eles.")
-        return
-    coleta.cmed = indice
+        async with asyncio.TaskGroup() as grupo:
+            tarefas = [grupo.create_task(e) for e in etapas]
+    except BaseExceptionGroup as grupo_de_erros:
+        raise grupo_de_erros.exceptions[0] from None
+    return [t.result() for t in tarefas]
 
 
 def montar_relatorio(
@@ -488,6 +325,7 @@ def montar_relatorio(
         termos_nao_verificados=coleta.termos_nao_verificados,
         termos_fora_do_limite=coleta.termos_fora_do_limite,
         diario_oficial=coleta.diario.resumo() if coleta.diario else None,
+        cadastro_consultado=coleta.cadastro_consultado,
     )
 
 
@@ -521,7 +359,9 @@ async def analisar_orgao(
         data_final,
         pncp=pncp or PNCP(),
         cnpj=cnpj or ConsultaCNPJ(),
-        sancoes=sancoes if sancoes is not None else CadastroSancoes(),
+        sancoes=(sancoes if sancoes is not None else CadastroSancoes())
+        if not regras or "empresa_punida" in regras
+        else None,
         cmed=(cmed or ListaCMED())
         if not regras or "remedio_acima_do_teto_cmed" in regras
         else None,
@@ -534,6 +374,7 @@ async def analisar_orgao(
         limite_contratos=limite_contratos,
         verificar_fracionamento=not regras or "fracionamento" in regras,
         verificar_aditivos=not regras or "aditivo_acima_do_limite" in regras,
+        consultar_cadastro=usar_ia or precisa_cadastro(regras),
         avisar=progresso or (lambda _msg: None),
     )
     alertas_ia: list[Alerta] = []

@@ -55,8 +55,13 @@ def imprimir(rel: Relatorio) -> None:
     print(f"\n🔦 Holofote — {rel.orgao_nome or rel.orgao_cnpj}")
     print(f"   {rel.data_inicial:%d/%m/%Y} a {rel.data_final:%d/%m/%Y}")
     print(f"   {rel.total_contratos} contratos, {formatar_reais(rel.valor_total)}")
-    verificados = rel.fornecedores_pj - len(rel.cnpjs_nao_verificados)
-    print(f"   cadastro verificado: {verificados} de {rel.fornecedores_pj} empresas fornecedoras")
+    if rel.cadastro_consultado:
+        verificados = rel.fornecedores_pj - len(rel.cnpjs_nao_verificados)
+        print(
+            f"   cadastro verificado: {verificados} de {rel.fornecedores_pj} empresas fornecedoras"
+        )
+    else:
+        print("   cadastro da Receita não consultado (nenhuma regra escolhida usa)")
     if rel.lista_sancoes:
         print(f"   empresas punidas (CEIS/CNEP, CGU): lista de {rel.lista_sancoes:%d/%m/%Y}")
     else:

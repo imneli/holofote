@@ -13,6 +13,7 @@ suspensão, inidoneidade, interdição). Multa, advertência e publicação da d
 
 from __future__ import annotations
 
+import asyncio
 import csv
 import io
 import time
@@ -107,6 +108,8 @@ class CadastroSancoes:
         self._hoje = hoje
         self._indice: dict[str, list[Sancao]] | None = None
         self.data_lista: date | None = None
+        # Vários órgãos de uma análise regional pedem a lista ao mesmo tempo: baixa uma vez.
+        self._carregando = asyncio.Lock()
 
     async def _baixar(self, client: httpx.AsyncClient, cadastro: str) -> tuple[date, bytes]:
         hoje = self._hoje or date.today()
@@ -134,6 +137,10 @@ class CadastroSancoes:
 
     async def carregar(self) -> dict[str, list[Sancao]]:
         """Índice documento -> sanções. Baixa só na primeira chamada."""
+        async with self._carregando:
+            return await self._carregar()
+
+    async def _carregar(self) -> dict[str, list[Sancao]]:
         if self._indice is not None:
             return self._indice
         client = self._client or httpx.AsyncClient(

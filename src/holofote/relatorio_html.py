@@ -691,7 +691,9 @@ def gerar_html(rel: Relatorio, max_links: int = 8) -> str:
             (_numero(rel.total_contratos), "contratos analisados", False),
             (_reais_curto(rel.valor_total), "valor total", False),
             (_numero(len(rel.ranking)), "fornecedores com indícios", True),
-            (f"{verificados}/{rel.fornecedores_pj}", "empresas com cadastro verificado", False),
+            (f"{verificados}/{rel.fornecedores_pj}", "empresas com cadastro verificado", False)
+            if rel.cadastro_consultado
+            else ("—", "cadastro da Receita não consultado", False),
         ]
     )
     subtitulo = (

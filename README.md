@@ -8,6 +8,7 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/imneli/holofote/blob/main/README.en.md">🇬🇧 English</a> ·
   <a href="https://github.com/imneli/holofote/blob/main/LICENSE"><img alt="Licença MIT" src="https://img.shields.io/badge/licen%C3%A7a-MIT-f5b301"></a>
   <img alt="Python 3.11+" src="https://img.shields.io/badge/python-3.11%2B-0b1d33">
   <img alt="MCP" src="https://img.shields.io/badge/MCP-servidor-0b1d33">
@@ -273,6 +274,7 @@ O raciocínio, os limites e os falsos positivos conhecidos de cada regra estão 
 src/holofote/
 ├── fontes/        conectores: PNCP, BrasilAPI (Receita), IBGE, CEIS/CNEP (CGU), CMED, preços da ANP, Querido Diário → modelos comuns
 ├── radar/         regras (funções puras), limites legais, ranking, grafo e análise regional
+│   └── coleta/    o que cada fonte acrescenta aos contratos (um módulo por fonte)
 ├── servidor.py    servidor MCP
 ├── cli.py         linha de comando
 ├── localizar.py   do nome da cidade aos órgãos públicos dela (IBGE + PNCP)
