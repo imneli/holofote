@@ -387,6 +387,34 @@ contexto.
 Sócio de fato (não diretor ou conselheiro) que entrou numa empresa com mais de 1 ano de
 existência menos de 90 dias antes do contrato. Sozinho é fraco, mas pesa no ranking.
 
+**Falsos positivos conhecidos: mudança de tipo societário.** O empresário individual (e o
+MEI, que é um empresário individual) não tem quadro de sócios na Receita: em todos os
+cadastros dessa natureza que o radar já consultou, o quadro vem vazio. Quando ele vira
+sociedade limitada (LTDA ou SLU, comum desde o fim da EIRELI e para quem sai do MEI), o dono
+passa a constar no quadro **com a data da mudança**, sem que ninguém novo tenha chegado. A
+BrasilAPI traz só o quadro e a natureza jurídica **atuais**: não diz qual era a natureza
+antes, nem quando mudou, nem quem saiu. O que dá para ver:
+
+- **o único sócio dá nome à empresa** ("FULANO DE TAL LTDA", "FULANO DE TAL COMERCIAL ME"),
+  ignorando acentos, pontuação e os sufixos LTDA, ME, EPP, SLU e EIRELI. É o nome que a lei
+  dá ao empresário individual (Código Civil, art. 1.156). O alerta continua, com o título
+  "provável mudança de tipo" e a explicação, e as evidências ganham
+  `provavel_mudanca_de_tipo`. Não contam: nome do sócio com uma palavra só, firma que anuncia
+  outros sócios ("E CIA", "& FILHOS"), firma com o nome de outra pessoa da família
+  ("FULANO FILHO" com o sócio "FULANO") e empresas com mais de um sócio;
+- **a empresa já foi MEI** (`data_exclusao_do_mei`) e o único sócio entrou depois de ela sair
+  do MEI: a descrição avisa que pode ser só a mudança de tipo, e as evidências ganham
+  `mei_ate`. Aqui o nome não ajuda (a empresa pode ter trocado de nome), por isso é só um
+  aviso.
+
+Por que o alerta não some: conferindo o histórico de nomes no PNCP de uma amostra de empresas
+com sócio único que dá nome à empresa, a maioria aparecia antes com nome de empresário
+individual ou de MEI ("FULANO ME", "12.345.678 FULANO"), o que confirma a mudança de tipo.
+Mas uma delas tinha sido vendida: o comprador entrou e trocou a razão social pelo próprio
+nome. Os dados da Receita não separam os dois casos; o contrato social e as alterações na
+Junta Comercial, sim. Os nomes antigos com que o CNPJ aparece em contratos do PNCP também
+ajudam: o mesmo nome sem "LTDA" indica mudança de tipo; o nome de outra pessoa indica venda.
+
 ## `valor_atipico` (média; alta acima de 2× o limiar)
 Z-score robusto (mediana e MAD sobre log do valor) dentro da mesma categoria. Exige pelo
 menos 8 contratos na categoria.

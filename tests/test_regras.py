@@ -13,12 +13,14 @@ from holofote.radar.regras import (
     fracionamento,
     mei_acima_do_limite,
     situacao_irregular,
+    socio_da_nome_a_empresa,
     socio_recente,
     socios_em_comum,
     valor_atipico,
 )
 
 A, B, C = "11222333000181", "44555666000181", "77888999000181"
+MAIO = date(2024, 5, 1)
 
 
 class TestEmpresaRecente:
@@ -196,6 +198,105 @@ class TestSocioRecente:
         emp = empresa(A, data_inicio_atividade=date(2024, 1, 1), socios=[("FUNDADOR", None)])
         emp.socios[0].data_entrada = date(2024, 1, 1)
         assert socio_recente([contrato(data_assinatura=date(2024, 3, 1))], {A: emp}) == []
+
+
+class TestSocioRecenteMudancaDeTipo:
+    """Empresário individual (e MEI) não tem quadro de sócios: ao virar sociedade limitada, o
+    dono entra no quadro na data da mudança. Casos fictícios."""
+
+    @pytest.fixture(autouse=True)
+    def _contratos(self, contrato):
+        self.cs = [contrato(data_assinatura=date(2024, 6, 1))]
+
+    def _emp(self, empresa, razao, socios, **kw):
+        emp = empresa(A, razao_social=razao, socios=[(n, "***123456**") for n, _ in socios], **kw)
+        for s, (_, entrada) in zip(emp.socios, socios, strict=True):
+            s.data_entrada = entrada
+            s.qualificacao = "Sócio-Administrador"
+        return emp
+
+    def _um(self, emp):
+        [alerta] = socio_recente(self.cs, {A: emp})
+        return alerta
+
+    def test_socio_unico_com_o_nome_da_empresa_e_provavel_mudanca_de_tipo(self, empresa):
+        emp = self._emp(empresa, "JOÃO DA SILVA PEREIRA LTDA", [("JOAO DA SILVA PEREIRA", MAIO)])
+        alerta = self._um(emp)
+        assert alerta.severidade == Severidade.BAIXA  # continua: pode ter havido venda
+        assert alerta.evidencias["provavel_mudanca_de_tipo"] is True
+        assert "provável mudança de tipo societário" in alerta.descricao
+        assert "Junta Comercial" in alerta.descricao
+
+    def test_nome_com_atividade_e_sufixo_me(self, empresa):
+        emp = self._emp(empresa, "Maria Souza Lima - Comercial - ME", [("MARIA SOUZA LIMA", MAIO)])
+        assert self._um(emp).evidencias.get("provavel_mudanca_de_tipo") is True
+
+    def test_troca_real_de_dono_continua_como_novo_socio(self, empresa):
+        emp = self._emp(empresa, "JOAO DA SILVA PEREIRA LTDA", [("CARLOS NOVO DONO", MAIO)])
+        alerta = self._um(emp)
+        assert alerta.titulo == "Novo sócio pouco antes do contrato"
+        assert "provavel_mudanca_de_tipo" not in alerta.evidencias
+        assert "mudança de tipo" not in alerta.descricao
+
+    def test_socio_unico_com_nome_diferente_da_empresa(self, empresa):
+        emp = self._emp(empresa, "SOLUCOES ALFA LTDA", [("CARLOS NOVO DONO", MAIO)])
+        assert "provavel_mudanca_de_tipo" not in self._um(emp).evidencias
+
+    def test_varios_socios_nao_contam_como_mudanca_de_tipo(self, empresa):
+        emp = self._emp(
+            empresa,
+            "JOAO DA SILVA PEREIRA LTDA",
+            [("JOAO DA SILVA PEREIRA", MAIO), ("CARLOS NOVO DONO", MAIO)],
+        )
+        alertas = socio_recente(self.cs, {A: emp})
+        assert len(alertas) == 2
+        assert not any("provavel_mudanca_de_tipo" in a.evidencias for a in alertas)
+
+    def test_firma_que_anuncia_outros_socios_nao_conta(self, empresa):
+        emp = self._emp(empresa, "JOAO DA SILVA E CIA LTDA", [("JOAO DA SILVA", MAIO)])
+        assert "provavel_mudanca_de_tipo" not in self._um(emp).evidencias
+
+    def test_ex_mei_com_socio_que_entrou_depois_ganha_aviso(self, empresa):
+        emp = self._emp(
+            empresa,
+            "ALFA SISTEMAS LTDA",
+            [("CARLOS NOVO DONO", MAIO)],
+            data_exclusao_mei=date(2023, 12, 31),
+        )
+        alerta = self._um(emp)
+        assert alerta.titulo == "Novo sócio pouco antes do contrato"
+        assert alerta.evidencias["mei_ate"] == "2023-12-31"
+        assert "foi MEI até 31/12/2023" in alerta.descricao
+
+    def test_ex_mei_com_socio_que_entrou_antes_de_sair_do_mei_nao_ganha_aviso(self, empresa):
+        emp = self._emp(
+            empresa,
+            "ALFA SISTEMAS LTDA",
+            [("CARLOS NOVO DONO", MAIO)],
+            data_exclusao_mei=date(2024, 5, 31),
+        )
+        assert "mei_ate" not in self._um(emp).evidencias
+
+
+class TestSocioDaNomeAEmpresa:
+    @pytest.mark.parametrize(
+        ("razao", "socio", "esperado"),
+        [
+            ("JOAO DA SILVA LTDA", "JOÃO DA SILVA", True),
+            ("JOAO DA SILVA SLU", "JOAO DA SILVA", True),
+            ("JOAO DA SILVA EIRELI", "JOAO DA SILVA", True),
+            ("12.345.678 JOAO DA SILVA", "JOAO DA SILVA", True),
+            ("JOAO DA SILVA TRANSPORTES EPP", "JOAO DA SILVA", True),
+            ("JOAO DA SILVA & FILHOS LTDA", "JOAO DA SILVA", False),
+            ("JOAO DA SILVA FILHO LTDA", "JOAO DA SILVA", False),
+            ("JOAO DA SILVA FILHO LTDA", "JOAO DA SILVA FILHO", True),
+            ("JOAO DA SILVA LTDA", "JOAO DA SILVA FILHO", False),
+            ("JOAO LTDA", "JOAO", False),
+            ("ALFA SISTEMAS LTDA", "JOAO DA SILVA", False),
+        ],
+    )
+    def test_casos(self, razao, socio, esperado):
+        assert socio_da_nome_a_empresa(razao, socio) is esperado
 
 
 class TestContatoEmComum:

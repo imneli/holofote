@@ -18,6 +18,7 @@ envolvido (campo `fornecedores`), que alimenta o ranking de risco.
 from __future__ import annotations
 
 import math
+import re
 import statistics
 from collections import defaultdict
 from collections.abc import Callable
@@ -31,7 +32,7 @@ from holofote.radar.credenciamento import (
     valores_compartilhados,
 )
 from holofote.radar.limites import LIMITE_FATURAMENTO_MEI, limite_dispensa
-from holofote.util import formatar_reais
+from holofote.util import formatar_reais, normalizar
 
 Regra = Callable[[list[Contrato], dict[str, Empresa]], list[Alerta]]
 REGRAS: dict[str, Regra] = {}
@@ -371,6 +372,40 @@ def situacao_irregular(contratos: list[Contrato], empresas: dict[str, Empresa]) 
     return alertas
 
 
+_SUFIXOS_SOCIETARIOS = {"ltda", "limitada", "me", "epp", "slu", "eireli", "ei", "mei", "unipessoal"}
+_SINAIS_DE_OUTROS_SOCIOS = {"cia", "companhia", "filhos", "irmaos", "socios"}
+"""'FULANO E CIA LTDA', 'FULANO & FILHOS LTDA': a firma já anuncia outros sócios."""
+_OUTRA_PESSOA = {"filho", "filha", "neto", "neta", "junior", "jr", "sobrinho", "segundo"}
+"""'JOAO DA SILVA FILHO LTDA' com o sócio 'JOAO DA SILVA': o nome é de outra pessoa."""
+
+
+def _nome_da_firma(razao_social: str) -> list[str]:
+    """Razão social sem pontuação, sem o CNPJ que abre o nome de MEI e sem sufixos de tipo."""
+    texto = re.sub(r"^\d{2}\.?\d{3}\.?\d{3}\s+", "", (razao_social or "").strip())
+    palavras = re.sub(r"[^a-z0-9 ]", " ", normalizar(texto)).split()
+    while palavras and palavras[-1] in _SUFIXOS_SOCIETARIOS:
+        palavras.pop()
+    return palavras
+
+
+def socio_da_nome_a_empresa(razao_social: str, nome_socio: str) -> bool:
+    """O sócio dá nome à empresa? ('FULANO DE TAL LTDA', 'FULANO DE TAL COMERCIAL ME'...)
+
+    É o nome que a lei dá ao empresário individual (Código Civil, art. 1.156: o nome civil,
+    com uma designação da atividade se quiser). Ignora acentos, pontuação e os sufixos de tipo
+    societário. Nome do sócio com uma palavra só não basta, e firma que anuncia outros sócios
+    ('E CIA', '& FILHOS') ou nome de outra pessoa da família ('... FILHO') não contam.
+    """
+    firma = _nome_da_firma(razao_social)
+    socio = re.sub(r"[^a-z0-9 ]", " ", normalizar(nome_socio)).split()
+    if len(socio) < 2 or firma[: len(socio)] != socio:
+        return False
+    resto = firma[len(socio) :]
+    if resto and resto[0] in _OUTRA_PESSOA:
+        return False
+    return not _SINAIS_DE_OUTROS_SOCIOS.intersection(resto)
+
+
 @regra("socio_recente", cadastro=True)
 def socio_recente(
     contratos: list[Contrato], empresas: dict[str, Empresa], dias: int = 90
@@ -382,15 +417,23 @@ def socio_recente(
 
     Só conta quem é sócio de fato: diretores e conselheiros de grandes empresas
     (ex.: bancos públicos) mudam o tempo todo e não significam troca de dono.
+
+    Mudança de tipo societário: o empresário individual (e o MEI, que é um empresário
+    individual) não tem quadro de sócios na Receita. Quando ele vira sociedade limitada, o
+    dono entra no quadro na data da mudança, sem que ninguém novo tenha chegado. O cadastro
+    mostra só o quadro atual e a natureza atual, não a anterior nem a data da mudança, então o
+    alerta continua, mas diz isso quando o único sócio dá nome à empresa (provável mudança de
+    tipo) ou quando a empresa já foi MEI e o sócio entrou depois (possível mudança de tipo).
+    Na medição de precisão, um caso com o nome do sócio era, de fato, uma venda seguida de
+    troca do nome da empresa: por isso não descartamos.
     """
     alertas = []
     for doc, cs in _por_fornecedor(contratos).items():
         emp = empresas.get(doc)
         if not emp or not emp.data_inicio_atividade:
             continue
-        for s in emp.socios:
-            if not _e_socio_de_fato(s.qualificacao):
-                continue
+        de_fato = [s for s in emp.socios if _e_socio_de_fato(s.qualificacao)]
+        for s in de_fato:
             if not s.data_entrada or (s.data_entrada - emp.data_inicio_atividade).days < 365:
                 continue  # sócio fundador ou empresa nova: não é "mudança"
             proximos = [
@@ -401,22 +444,42 @@ def socio_recente(
             ]
             if not proximos:
                 continue
+            titulo = "Novo sócio pouco antes do contrato"
+            descricao = (
+                f"{s.nome} entrou em {emp.razao_social} em {s.data_entrada:%d/%m/%Y}, "
+                f"menos de {dias} dias antes de {len(proximos)} contrato(s)."
+            )
+            evidencias: dict[str, object] = {
+                "cnpj": doc,
+                "socio": s.nome,
+                "entrada": s.data_entrada.isoformat(),
+            }
+            unico = len(de_fato) == 1
+            if unico and socio_da_nome_a_empresa(emp.razao_social, s.nome):
+                titulo = "Sócio único entrou pouco antes do contrato (provável mudança de tipo)"
+                descricao += (
+                    " É o único sócio e dá nome à empresa: provável mudança de tipo societário "
+                    "(empresário individual que virou sociedade limitada, quando o dono passa a "
+                    "constar no quadro de sócios), e não troca de dono. A Receita não mostra o "
+                    "tipo anterior: confira na Junta Comercial."
+                )
+                evidencias["provavel_mudanca_de_tipo"] = True
+            elif unico and emp.data_exclusao_mei and s.data_entrada >= emp.data_exclusao_mei:
+                descricao += (
+                    f" A empresa foi MEI até {emp.data_exclusao_mei:%d/%m/%Y}, e o MEI não tem "
+                    "quadro de sócios: se ele era o dono do MEI, a entrada pode ser só a "
+                    "mudança de tipo societário. Confira na Junta Comercial."
+                )
+                evidencias["mei_ate"] = emp.data_exclusao_mei.isoformat()
             alertas.append(
                 Alerta(
                     regra="socio_recente",
                     severidade=Severidade.BAIXA,
-                    titulo="Novo sócio pouco antes do contrato",
-                    descricao=(
-                        f"{s.nome} entrou em {emp.razao_social} em {s.data_entrada:%d/%m/%Y}, "
-                        f"menos de {dias} dias antes de {len(proximos)} contrato(s)."
-                    ),
+                    titulo=titulo,
+                    descricao=descricao,
                     contratos=[c.id for c in proximos],
                     fornecedores=[doc],
-                    evidencias={
-                        "cnpj": doc,
-                        "socio": s.nome,
-                        "entrada": s.data_entrada.isoformat(),
-                    },
+                    evidencias=evidencias,
                 )
             )
     return alertas

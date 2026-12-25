@@ -142,6 +142,8 @@ o radar diz. Esta etapa troca regra nova por uso real.
       as empresas quando `--regras` não precisa dela; vitrine das capitais mais rápida
 - [x] Página de explicação por alerta (caminho dos dados, links oficiais, o que conferir):
       bloco "Como conferir" com âncora `#alerta-N` no HTML, `holofote explicar` e `explicar_alerta` no MCP
+- [x] `socio_recente` avisa quando a entrada do sócio é provável mudança de tipo societário
+      (empresário individual ou MEI que virou sociedade limitada), os inconclusivos da medição
 
 **Pronto quando:** pelo menos uma pessoa de fora usa o Holofote numa pauta, pesquisa ou
 fiscalização, e sabemos a precisão de cada regra.

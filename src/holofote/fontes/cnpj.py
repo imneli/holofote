@@ -60,6 +60,7 @@ def empresa_de_brasilapi(bruto: dict[str, Any]) -> Empresa:
         porte=bruto.get("porte"),
         natureza_juridica=natureza,
         mei=mei,
+        data_exclusao_mei=_data(bruto.get("data_exclusao_do_mei")),
         cnae_principal=cnae,
         cnae_codigo=f"{int(bruto['cnae_fiscal']):07d}" if bruto.get("cnae_fiscal") else None,
         cnaes_secundarios=[

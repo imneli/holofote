@@ -81,6 +81,7 @@ def test_converte_empresa_brasilapi():
             "capital_social": 10000,
             "cnae_fiscal": 4644301,
             "descricao_situacao_cadastral": "ATIVA",
+            "data_exclusao_do_mei": "2023-12-31",
             "qsa": [{"nome_socio": "JOAO", "cnpj_cpf_do_socio": "***123456**"}],
             "cnaes_secundarios": [{"codigo": 4771701, "descricao": "Farmácia"}],
         }
@@ -93,6 +94,8 @@ def test_converte_empresa_brasilapi():
     assert e.data_inicio_atividade == date(2024, 5, 1)
     assert e.socios[0].chave == "JOAO|***123456**"
     assert e.cnae_codigo == "4644301"
+    assert e.data_exclusao_mei == date(2023, 12, 31)
+    assert sem_secundario.data_exclusao_mei is None
 
 
 async def test_cnpj_invalido_nem_chama_a_api():
