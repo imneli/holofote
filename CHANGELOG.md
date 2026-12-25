@@ -6,6 +6,9 @@ Todas as mudanças relevantes do Holofote. O formato segue o
 
 ## [Não lançado]
 
+### Adicionado
+- README em inglês (`README.en.md`), com link nos dois sentidos.
+
 ## [0.6.1] - 2026-12-22
 
 ### Adicionado
