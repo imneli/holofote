@@ -152,6 +152,7 @@ async def analisar_regiao(
     pncp: PNCP | None = None,
     cnpj: ConsultaCNPJ | None = None,
     sancoes: CadastroSancoes | None = None,
+    limite_contratos: int = 2000,
     progresso: Callable[[str], None] | None = None,
 ) -> RelatorioRegional:
     orgaos = list(dict.fromkeys(so_digitos(c) for c in cnpjs_orgaos))
@@ -177,6 +178,7 @@ async def analisar_regiao(
             pncp=pncp,
             cnpj=cnpj,
             sancoes=sancoes,
+            limite_contratos=limite_contratos,
             verificar_aditivos=False,  # depois, com um limite para a região toda
             avisar=avisar_orgao,
             fila=fila,

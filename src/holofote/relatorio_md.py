@@ -9,7 +9,13 @@ import re
 
 from holofote import __version__
 from holofote.explicacao import explicar_alerta, numeros
-from holofote.modelos import Alerta, Relatorio, RelatorioRegional, Severidade
+from holofote.modelos import (
+    Alerta,
+    Relatorio,
+    RelatorioRegional,
+    Severidade,
+    aviso_limite_contratos,
+)
 from holofote.radar.aditivos import aviso_termos
 from holofote.radar.novidades import alertas_por_orgao
 from holofote.radar.regras import nome_regra
@@ -137,6 +143,8 @@ def gerar_markdown(
             f"⚠️ {_plural(len(rel.cnpjs_nao_verificados), 'empresa', 'empresas')} sem "
             "cadastro verificado nesta rodada: alguns indícios podem aparecer só na próxima."
         )
+    if aviso := aviso_limite_contratos(rel):
+        partes.append(f"⚠️ {aviso}")
     if aviso := aviso_termos(len(rel.termos_nao_verificados), rel.termos_fora_do_limite):
         partes.append(f"⚠️ {aviso}")
     if not lista:

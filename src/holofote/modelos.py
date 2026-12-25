@@ -341,6 +341,11 @@ class Relatorio(BaseModel):
         description="Contratos cujos termos não puderam ser consultados: a regra de aditivos "
         "não foi aplicada a eles",
     )
+    contratos_no_limite: int | None = Field(
+        default=None,
+        description="Limite de contratos em que a análise parou (o período tinha mais, e os "
+        "que faltaram não foram analisados); None = o período inteiro foi analisado",
+    )
     termos_fora_do_limite: int = Field(
         default=0,
         description="Contratos que ficaram sem os termos conferidos pelo limite de consultas "
@@ -423,4 +428,23 @@ class RelatorioRegional(BaseModel):
         "Alertas são indícios estatísticos e cadastrais, não provas de irregularidade. "
         "Empresas do mesmo grupo econômico atuando em vários municípios é algo comum e "
         "legal; o que merece atenção é elas aparecerem como concorrentes."
+    )
+
+
+def aviso_limite_contratos(rel: Relatorio | RelatorioRegional) -> str | None:
+    """Aviso de que a análise não viu o período inteiro, ou None se viu."""
+    rels = rel.relatorios if isinstance(rel, RelatorioRegional) else [rel]
+    cortados = [r for r in rels if r.contratos_no_limite]
+    if not cortados:
+        return None
+    if isinstance(rel, Relatorio):
+        return (
+            f"A análise parou no limite de {rel.contratos_no_limite} contratos: o período tem "
+            "mais, e os que ficaram de fora não foram analisados. Use --max-contratos para "
+            "aumentar o limite ou analise um período menor."
+        )
+    return (
+        f"{len(cortados)} de {len(rels)} órgãos pararam no limite de contratos: o período tem "
+        "mais, e os que ficaram de fora não foram analisados. Use --max-contratos ou um "
+        "período menor."
     )
