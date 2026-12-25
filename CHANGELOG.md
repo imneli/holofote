@@ -6,6 +6,18 @@ Todas as mudanças relevantes do Holofote. O formato segue o
 
 ## [Não lançado]
 
+## [0.8.0] - 2026-12-25
+
+### Adicionado
+
+- **"Como conferir" no resumo em Markdown** (o corpo das issues do vigia). Cada indício traz
+  o número do `holofote lai`/`explicar` e um bloco recolhido com os números para procurar na
+  fonte, o que conferir, os links oficiais, as explicações comuns e o comando do pedido de
+  acesso à informação. Se a issue passar do limite do GitHub, os indícios menos graves perdem
+  primeiro o bloco e só depois ficam de fora. `--analise-salva ARQUIVO.json` diz onde a
+  análise fica salva, para o comando sair certo (o modelo do vigia já passa
+  `dados/ultima-analise.json`).
+
 ### Mudado
 - **`socio_recente` reconhece a provável mudança de tipo societário.** O empresário
   individual e o MEI não têm quadro de sócios na Receita; quando viram sociedade limitada, o
@@ -335,7 +347,8 @@ Primeira versão pública.
 - Servidor MCP com 5 ferramentas para Claude e outros agentes.
 - Cache em disco das consultas à Receita.
 
-[Não lançado]: https://github.com/imneli/holofote/compare/v0.7.0...HEAD
+[Não lançado]: https://github.com/imneli/holofote/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/imneli/holofote/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/imneli/holofote/compare/v0.6.1...v0.7.0
 [0.6.1]: https://github.com/imneli/holofote/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/imneli/holofote/compare/v0.5.0...v0.6.0

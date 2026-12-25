@@ -8,6 +8,7 @@ from __future__ import annotations
 import re
 
 from holofote import __version__
+from holofote.explicacao import explicar_alerta, numeros
 from holofote.modelos import Alerta, Relatorio, RelatorioRegional, Severidade
 from holofote.radar.aditivos import aviso_termos
 from holofote.radar.novidades import alertas_por_orgao
@@ -39,23 +40,63 @@ def _contratos(alerta: Alerta) -> str:
     return ", ".join(links) + (f" e mais {resto}" if resto > 0 else "")
 
 
-def _alerta(alerta: Alerta, orgao: str | None) -> str:
-    linhas = [f"- **{_texto(alerta.titulo)}** · _{nome_regra(alerta.regra)}_"]
+MAX_LINKS = 4
+
+
+def _como_conferir(alerta: Alerta, numero: int | None, arquivo: str) -> str:
+    """Bloco recolhido "Como conferir" (o mesmo conteúdo do relatório HTML, resumido)."""
+    exp = explicar_alerta(alerta, numero, arquivo)
+    g = exp.guia
+    # os contratos já estão listados no alerta; aqui entram as outras fontes oficiais
+    outros = [x for x in exp.links if "/app/contratos/" not in x.url][:MAX_LINKS]
+    linhas = ["", "  <details><summary>Como conferir</summary>", ""]
+    linhas += [f"  - {_texto(d)}" for d in exp.detalhes]
+    linhas += [f"  - {c}" for c in g.conferir]
+    if outros:
+        linhas.append("  - Fontes: " + " · ".join(f"[{_texto(x.rotulo)}]({x.url})" for x in outros))
+    if g.alternativas:
+        linhas.append("  - Explicações comuns:")
+        linhas += [f"    - {c}" for c in g.alternativas]
+    linhas.append(f"  - Peça os documentos (LAI): `{exp.comando}`")
+    linhas += ["", "  </details>"]
+    return "\n".join(linhas)
+
+
+def _alerta(
+    alerta: Alerta,
+    orgao: str | None,
+    numero: int | None = None,
+    *,
+    explicar: bool = True,
+    arquivo: str = "ANALISE.json",
+) -> str:
+    titulo = f"**{_texto(alerta.titulo)}** · _{nome_regra(alerta.regra)}_"
+    linhas = [f"- {f'`#{numero}` ' if numero is not None else ''}{titulo}"]
     if orgao:
         linhas.append(f"  Órgão: {_texto(orgao)}")
     linhas.append(f"  {_texto(alerta.descricao)}")
     if alerta.contratos:
         linhas.append(f"  Contratos: {_contratos(alerta)}")
-    return "  \n".join(linhas)
+    texto = "  \n".join(linhas)
+    if explicar:
+        texto += "\n" + _como_conferir(alerta, numero, arquivo)
+    return texto
 
 
 def _plural(n: int, um: str, varios: str) -> str:
     return f"{n} {um if n == 1 else varios}"
 
 
-def gerar_markdown(rel: Relatorio | RelatorioRegional, limite: int = LIMITE_CARACTERES) -> str:
-    """Resumo em Markdown. Passando de `limite` caracteres, os indícios menos graves ficam
-    de fora e o texto diz quantos faltaram (o relatório HTML continua com todos)."""
+def gerar_markdown(
+    rel: Relatorio | RelatorioRegional,
+    limite: int = LIMITE_CARACTERES,
+    arquivo: str = "ANALISE.json",
+) -> str:
+    """Resumo em Markdown. Cada indício leva o número do `holofote lai`/`explicar` e um bloco
+    recolhido "Como conferir". Passando de `limite` caracteres, os indícios menos graves
+    perdem primeiro esse bloco e depois ficam de fora, e o texto diz quantos faltaram (o
+    relatório HTML continua com todos). `arquivo` é a análise salva com --json, citada no
+    comando do pedido de acesso à informação."""
     regional = isinstance(rel, RelatorioRegional)
     if regional:
         nomes = {r.orgao_cnpj: _nome_orgao(r.orgao_nome or r.orgao_cnpj) for r in rel.relatorios}
@@ -69,6 +110,7 @@ def gerar_markdown(rel: Relatorio | RelatorioRegional, limite: int = LIMITE_CARA
         contratos, valor = rel.total_contratos, rel.valor_total
 
     todos = alertas_por_orgao(rel)
+    num = numeros(rel)
     comparado = rel.novos is not None
     if comparado:
         ids = {id(a) for a in rel.novos}
@@ -118,7 +160,10 @@ def gerar_markdown(rel: Relatorio | RelatorioRegional, limite: int = LIMITE_CARA
             partes += cabecalho
             orcamento -= len("\n".join(cabecalho)) + 1
         for o, a in do_grupo:
-            texto = _alerta(a, nomes.get(o) if regional else None)
+            args = (a, nomes.get(o) if regional else None, num.get(id(a)))
+            texto = _alerta(*args, arquivo=arquivo)
+            if cabe and not fora and len(texto) + 1 > orcamento:
+                texto = _alerta(*args, explicar=False)  # sem o "Como conferir", mas presente
             if cabe and not fora and len(texto) + 1 <= orcamento:
                 partes.append(texto)
                 orcamento -= len(texto) + 1

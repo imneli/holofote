@@ -72,9 +72,10 @@ jobs:
           else
             analise=(radar --municipio "$CIDADE")
           fi
-          uvx --from 'holofote>=0.3' holofote "${analise[@]}" \
+          uvx --from 'holofote>=0.8' holofote "${analise[@]}" \
             --de "$(date -d "-$DIAS days" +%F)" --ate "$(date +%F)" \
             "${comparar[@]}" --json --markdown resumo.md --html relatorio.html \
+            --analise-salva dados/ultima-analise.json \
             > analise.json
 
       # Salva o cache mesmo se um passo seguinte falhar: numa capital, a 1ª análise leva ~20 min.
