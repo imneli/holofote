@@ -39,7 +39,14 @@ from holofote.localizar import (
     orgaos_da_cidade,
     prefeitura,
 )
-from holofote.modelos import Municipio, OrgaoPublico, Relatorio, RelatorioRegional, Vizinhanca
+from holofote.modelos import (
+    Municipio,
+    OrgaoPublico,
+    Relatorio,
+    RelatorioRegional,
+    Vizinhanca,
+    aviso_limite_contratos,
+)
 from holofote.radar import REGRAS, analisar_orgao
 from holofote.radar.aditivos import aviso_termos
 from holofote.radar.novidades import carregar_relatorio, marcar_novos
@@ -72,6 +79,8 @@ def imprimir(rel: Relatorio) -> None:
     if rel.diario_oficial:
         print(f"   {rel.diario_oficial}")
     print()
+    if aviso := aviso_limite_contratos(rel):
+        print(f"⚠️  {aviso}\n")
     if aviso := aviso_termos(len(rel.termos_nao_verificados), rel.termos_fora_do_limite):
         print(f"⚠️  {aviso}\n")
     if rel.cnpjs_nao_verificados:
@@ -111,6 +120,8 @@ def imprimir_regional(rel: RelatorioRegional) -> None:
             f"\n⚠️  Não foi possível consultar {len(rel.cnpjs_nao_verificados)} CNPJ(s); "
             "rode de novo para completar a análise."
         )
+    if aviso := aviso_limite_contratos(rel):
+        print(f"\n⚠️  {aviso}")
     if aviso := aviso_termos(len(rel.termos_nao_verificados), rel.termos_fora_do_limite):
         print(f"\n⚠️  {aviso}")
     em_varios = [r for r in rel.ranking if len(r.orgaos) >= 2]
@@ -150,6 +161,17 @@ def _datas(cmd: argparse.ArgumentParser, obrigatorias: bool = True) -> None:
     ajuda = "AAAA-MM-DD" if obrigatorias else "AAAA-MM-DD (padrão: últimos 90 dias)"
     cmd.add_argument("--de", type=date.fromisoformat, required=obrigatorias, help=ajuda)
     cmd.add_argument("--ate", type=date.fromisoformat, required=obrigatorias, help=ajuda)
+
+
+def _limite(cmd: argparse.ArgumentParser) -> None:
+    cmd.add_argument(
+        "--max-contratos",
+        type=int,
+        default=2000,
+        metavar="N",
+        help="máximo de contratos por órgão (padrão: 2000); se o período tiver mais, o "
+        "relatório avisa que os demais ficaram de fora",
+    )
 
 
 def _saidas(cmd: argparse.ArgumentParser) -> None:
@@ -237,6 +259,7 @@ def _parser() -> argparse.ArgumentParser:
         "(opcional, tem custo; requer `uv sync --extra ia` e credencial da Anthropic)",
     )
     _datas(r)
+    _limite(r)
     _saidas(r)
 
     rede = sub.add_parser(
@@ -275,6 +298,7 @@ def _parser() -> argparse.ArgumentParser:
         "Cada cidade a mais são dezenas de consultas ao PNCP",
     )
     _datas(rede)
+    _limite(rede)
     _saidas(rede)
 
     orgaos = sub.add_parser(
@@ -854,7 +878,15 @@ def main() -> None:
                         vagas=MAXIMO_ORGAOS - len(cnpjs),
                     )
                 )
-            reg = asyncio.run(analisar_regiao(cnpjs, args.de, args.ate, progresso=_progresso))
+            reg = asyncio.run(
+                analisar_regiao(
+                    cnpjs,
+                    args.de,
+                    args.ate,
+                    limite_contratos=args.max_contratos,
+                    progresso=_progresso,
+                )
+            )
             _resultado(args, reg=reg)
 
         else:  # radar
@@ -870,6 +902,7 @@ def main() -> None:
                     args.de,
                     args.ate,
                     regras=args.regras,
+                    limite_contratos=args.max_contratos,
                     progresso=_progresso,
                     usar_ia=args.ia,
                 )

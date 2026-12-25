@@ -16,6 +16,13 @@ Todas as mudanças relevantes do Holofote. O formato segue o
   conferência. Só agregados: nenhuma cidade, empresa ou pessoa.
 
 ### Corrigido
+
+- **A análise avisa quando para no limite de contratos.** Com mais de 2.000 contratos no
+  período, o radar parava nos primeiros sem dizer nada, e o relatório parecia completo (a
+  segunda medição de precisão pegou isso numa prefeitura com cerca de 3 mil contratos no
+  semestre). Agora o terminal, o relatório HTML e o resumo em Markdown avisam que o período
+  tem mais, e o JSON traz `contratos_no_limite`. A nova opção `--max-contratos N` (em `radar`
+  e `rede`) aumenta o limite.
 - **`contato_em_comum` não junta salas diferentes do mesmo prédio.** O endereço comparava CEP,
   logradouro e número; agora, quando no mesmo número as empresas informam complementos
   diferentes (salas, torres), as salas diferentes não contam como mesmo endereço

@@ -64,6 +64,8 @@ class Coleta:
     """Termos (aditivos, apostilamentos) dos contratos consultados, por id do contrato."""
     termos_nao_verificados: list[str] = field(default_factory=list)
     termos_fora_do_limite: int = 0
+    contratos_no_limite: int | None = None
+    """Limite de contratos em que a coleta parou; None = veio o período inteiro."""
     """Contratos elegíveis que ficaram sem os termos conferidos pelo limite de consultas."""
     itens_combustivel: list[ItemCompra] = field(default_factory=list)
     """Itens de combustível das compras do órgão, com o preço homologado."""

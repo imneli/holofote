@@ -198,6 +198,10 @@ async def coletar(
             avisar=avisar,
         )
     coleta = Coleta(cnpj_orgao, contratos, {}, [], cadastro_consultado=consultar_cadastro)
+    if limite_contratos and len(contratos) >= limite_contratos:
+        # o PNCP tinha mais: os contratos que faltaram não foram analisados (antes, sem aviso)
+        coleta.contratos_no_limite = limite_contratos
+        avisar(f"Atenção: parou no limite de {limite_contratos} contratos; o período tem mais.")
     com_modalidade = contratos
 
     async def cadastro() -> None:
@@ -339,6 +343,7 @@ def montar_relatorio(
         termos_fora_do_limite=coleta.termos_fora_do_limite,
         diario_oficial=coleta.diario.resumo() if coleta.diario else None,
         cadastro_consultado=coleta.cadastro_consultado,
+        contratos_no_limite=coleta.contratos_no_limite,
     )
 
 

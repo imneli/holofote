@@ -11,7 +11,14 @@ from datetime import datetime
 from html import escape
 
 from holofote.explicacao import FONTES, explicar_alerta, numeros, oficial
-from holofote.modelos import Alerta, Grafo, GrupoRegional, Relatorio, RelatorioRegional
+from holofote.modelos import (
+    Alerta,
+    Grafo,
+    GrupoRegional,
+    Relatorio,
+    RelatorioRegional,
+    aviso_limite_contratos,
+)
 from holofote.radar.aditivos import aviso_termos
 from holofote.radar.regras import nome_regra
 from holofote.util import formatar_reais
@@ -472,8 +479,11 @@ def _incompleto(falhas: list[str]) -> str:
 
 
 def _nota_termos(rel: Relatorio | RelatorioRegional) -> str:
-    aviso = aviso_termos(len(rel.termos_nao_verificados), rel.termos_fora_do_limite)
-    return f'<div class="aviso">{escape(aviso)}</div>' if aviso else ""
+    avisos = [
+        aviso_limite_contratos(rel),
+        aviso_termos(len(rel.termos_nao_verificados), rel.termos_fora_do_limite),
+    ]
+    return "".join(f'<div class="aviso">{escape(a)}</div>' for a in avisos if a)
 
 
 def _nota_sancoes(rel: Relatorio) -> str:
