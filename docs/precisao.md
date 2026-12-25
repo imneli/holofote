@@ -166,6 +166,13 @@ credenciamento inteiro registrado numa inexigibilidade própria do credenciado, 
 nos dados estruturados, aos casos confirmados; só o arquivo do contrato diferencia, e o
 alerta agora avisa que o contrato é de credenciamento.
 
+**Leia esta remedição com cautela.** As correções foram desenhadas olhando para estes mesmos
+alertas, então medir de novo na mesma amostra mostra que elas resolvem os casos que as
+motivaram, não quanto o radar acerta em geral. O número que vale é o de uma amostra nova, de
+outras cidades e outro período, conferida depois das correções: até lá, a referência honesta
+para capital social e MEI continua sendo a faixa da primeira medição, com a expectativa de
+que melhore.
+
 ### O que a medição ensinou
 
 - **Credenciamentos inflam o valor por empresa.** Em vários credenciamentos o PNCP registra,
