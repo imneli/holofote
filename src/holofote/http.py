@@ -105,6 +105,7 @@ class ClienteHTTP:
         ultimo_erro: Exception | None = None
         tentativa = limitadas = 0
         acabou_de_esperar = False
+        falha_de_rede = False
         while True:
             if not acabou_de_esperar and (resta := self._pausa_ate - time.monotonic()) > 0:
                 await asyncio.sleep(resta)
@@ -116,7 +117,9 @@ class ClienteHTTP:
                 # o log diz só "Fonte indisponível após 3 tentativas: " e não dá para saber qual
                 url = self._client.base_url.join(caminho)
                 ultimo_erro = ErroFonte(f"{url} -> {type(e).__name__}{f': {e}' if str(e) else ''}")
+                falha_de_rede = True
             else:
+                falha_de_rede = False
                 if resp.status_code in (204, 404):
                     dados = None
                     self._cache[chave] = (time.monotonic(), dados)
@@ -145,7 +148,13 @@ class ClienteHTTP:
             tentativa += 1
             if tentativa >= self._tentativas:
                 break
-            await asyncio.sleep(self._espera_base * 2 ** (tentativa - 1))
+            espera = self._espera_base * 2 ** (tentativa - 1)
+            if falha_de_rede:
+                # Timeout ou conexão recusada: a fonte está sobrecarregada, e voltar em meio
+                # segundo só piora. Espera mais, com jitter para vários vigias não voltarem
+                # juntos (a vitrine perdeu 3 capitais num dia de PNCP lento, 25/12/2026).
+                espera = min(espera * 10, 60.0) * (1 + random.random() / 4)
+            await asyncio.sleep(espera)
         erro = ErroFonte(f"Fonte indisponível após {self._tentativas} tentativas: {ultimo_erro}")
         return self._vencido_ou_erro(chave, caminho, erro)
 

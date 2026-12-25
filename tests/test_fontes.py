@@ -342,3 +342,28 @@ async def test_timeout_diz_endereco_e_tipo_do_erro(monkeypatch):
     with pytest.raises(ErroFonte) as e:
         await ClienteHTTP("https://x.test").get_json("/lento")
     assert "https://x.test/lento" in str(e.value) and "ReadTimeout" in str(e.value)
+
+
+async def test_falha_de_rede_espera_mais_que_erro_http(monkeypatch):
+    import asyncio as aio
+
+    import httpx
+    import respx
+
+    from holofote.http import ClienteHTTP
+
+    esperas: list[float] = []
+
+    async def dorme(s):
+        esperas.append(s)
+
+    monkeypatch.setattr(aio, "sleep", dorme)
+    with respx.mock(base_url="https://x.test") as m:
+        m.get("/lento").mock(side_effect=[httpx.ReadTimeout("t"), httpx.Response(200, json={})])
+        m.get("/erro").mock(side_effect=[httpx.Response(503), httpx.Response(200, json={})])
+        cli = ClienteHTTP("https://x.test", espera_base=0.5)
+        assert await cli.get_json("/lento") == {}
+        rede = esperas.pop()
+        assert await cli.get_json("/erro") == {}
+        http = esperas.pop()
+    assert http == 0.5 and 5.0 <= rede <= 6.25

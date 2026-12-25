@@ -69,9 +69,18 @@ jobs:
           else
             analise=(radar --municipio "$CIDADE")
           fi
-          uv run holofote "${analise[@]}" \
-            --de "$(date -d '-90 days' +%F)" --ate "$(date +%F)" \
-            "${comparar[@]}" --json > "$RUNNER_TEMP/analise.json"
+          # Uma segunda chance se uma fonte cair no meio (o PNCP fica lento em picos): o cache
+          # em disco guarda o que já veio, então a nova tentativa só busca o que faltou.
+          for tentativa in 1 2; do
+            if uv run holofote "${analise[@]}" \
+                --de "$(date -d '-90 days' +%F)" --ate "$(date +%F)" \
+                "${comparar[@]}" --json > "$RUNNER_TEMP/analise.json"; then
+              break
+            fi
+            [ "$tentativa" = 2 ] && exit 1
+            echo "::warning::análise de $SLUG falhou; tentando de novo em 5 minutos"
+            sleep 300
+          done
           mkdir -p "$(dirname "$anterior")"
           cp "$RUNNER_TEMP/analise.json" "$anterior"
 
