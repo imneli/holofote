@@ -316,6 +316,21 @@ async def test_ibge_cai_para_a_lista_do_pacote(monkeypatch):
 
 
 @respx.mock
+async def test_pedido_igual_em_andamento_vai_a_rede_uma_vez():
+    import asyncio
+
+    rota = respx.get("https://brasilapi.com.br/api/cnpj/v1/11222333000181").respond(
+        200, json={"cnpj": "11222333000181", "razao_social": "EMPRESA A LTDA"}
+    )
+    consulta = ConsultaCNPJ()
+    a, b = await asyncio.gather(
+        consulta.empresa("11222333000181"), consulta.empresa("11222333000181")
+    )
+    assert a == b and a.razao_social == "EMPRESA A LTDA"
+    assert rota.call_count == 1
+
+
+@respx.mock
 async def test_timeout_diz_endereco_e_tipo_do_erro(monkeypatch):
     import httpx
 

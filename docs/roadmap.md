@@ -134,7 +134,7 @@ o radar diz. Esta etapa troca regra nova por uso real.
       escritórios de licitação, empresas que vendem ao governo): o que é útil, o que é ruído,
       e se pagariam por uma versão hospedada
 - [ ] Medir a precisão de cada regra: alertas conferidos x confirmados, publicados só como agregados
-- [ ] Dívida técnica: `radar/analise.py` dividido por fonte; não consultar a Receita para todas
+- [x] Dívida técnica: `radar/analise.py` dividido por fonte; não consultar a Receita para todas
       as empresas quando `--regras` não precisa dela; vitrine das capitais mais rápida
 - [ ] Página de explicação por alerta (caminho dos dados, links oficiais, o que conferir)
 

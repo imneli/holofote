@@ -4,7 +4,9 @@ Cada regra é uma função pura: recebe contratos + dados cadastrais das empresa
 devolve alertas. Para criar uma regra nova:
 
 1. escreva uma função com a assinatura `(contratos, empresas) -> list[Alerta]`;
-2. decore com `@regra("nome_da_regra")`;
+2. decore com `@regra("nome_da_regra", cadastro=...)`: `cadastro=True` se a regra lê dados
+   da Receita (abertura, capital, MEI, situação, sócios, endereço, contatos, CNAE). Só
+   quando alguma regra pedida tem `cadastro=True` a análise consulta a BrasilAPI;
 3. documente o raciocínio em docs/regras-do-radar.md e escreva testes
    (um caso que dispara E um caso parecido que NÃO deve disparar).
 
@@ -27,6 +29,10 @@ from holofote.util import formatar_reais
 
 Regra = Callable[[list[Contrato], dict[str, Empresa]], list[Alerta]]
 REGRAS: dict[str, Regra] = {}
+REGRAS_CADASTRAIS: set[str] = {"cnae_incompativel"}  # a regra de IA (radar/ia.py) lê o CNAE
+"""Regras que precisam do cadastro da Receita (BrasilAPI). As outras só usam os contratos (e,
+se houver cadastro, a razão social para nomear a empresa no texto do alerta); as de fonte
+própria (CGU, PNCP, Anvisa, ANP, Querido Diário) também não usam."""
 
 NOMES: dict[str, str] = {
     "empresa_recente": "Empresa recém-aberta",
@@ -54,12 +60,21 @@ def nome_regra(regra: str) -> str:
     return NOMES.get(regra, regra.replace("_", " ").capitalize())
 
 
-def regra(nome: str) -> Callable[[Regra], Regra]:
+def regra(nome: str, *, cadastro: bool) -> Callable[[Regra], Regra]:
+    """Registra a regra. `cadastro=True`: ela lê o cadastro da Receita (ver REGRAS_CADASTRAIS)."""
+
     def registrar(fn: Regra) -> Regra:
         REGRAS[nome] = fn
+        if cadastro:
+            REGRAS_CADASTRAIS.add(nome)
         return fn
 
     return registrar
+
+
+def precisa_cadastro(regras: list[str] | None) -> bool:
+    """A análise com estas regras (None = todas) precisa consultar a Receita?"""
+    return not regras or bool(REGRAS_CADASTRAIS.intersection(regras))
 
 
 def _por_fornecedor(contratos: list[Contrato]) -> dict[str, list[Contrato]]:
@@ -90,7 +105,7 @@ def _e_socio_de_fato(qualificacao: str | None) -> bool:
 # =========================================================================== cadastrais
 
 
-@regra("empresa_recente")
+@regra("empresa_recente", cadastro=True)
 def empresa_recente(
     contratos: list[Contrato], empresas: dict[str, Empresa], dias: int = 180
 ) -> list[Alerta]:
@@ -143,7 +158,7 @@ def empresa_recente(
     return alertas
 
 
-@regra("capital_incompativel")
+@regra("capital_incompativel", cadastro=True)
 def capital_incompativel(
     contratos: list[Contrato],
     empresas: dict[str, Empresa],
@@ -190,7 +205,7 @@ def capital_incompativel(
     return alertas
 
 
-@regra("mei_acima_do_limite")
+@regra("mei_acima_do_limite", cadastro=True)
 def mei_acima_do_limite(contratos: list[Contrato], empresas: dict[str, Empresa]) -> list[Alerta]:
     """MEI com contratos, num único ano e num único órgão, acima do faturamento anual
     permitido ao MEI (LC 123/2006, art. 18-A).
@@ -228,7 +243,7 @@ def mei_acima_do_limite(contratos: list[Contrato], empresas: dict[str, Empresa])
     return alertas
 
 
-@regra("situacao_irregular")
+@regra("situacao_irregular", cadastro=True)
 def situacao_irregular(contratos: list[Contrato], empresas: dict[str, Empresa]) -> list[Alerta]:
     """Contrato assinado quando o CNPJ do fornecedor JÁ estava baixado, inapto, suspenso
     ou nulo na Receita.
@@ -268,7 +283,7 @@ def situacao_irregular(contratos: list[Contrato], empresas: dict[str, Empresa]) 
     return alertas
 
 
-@regra("socio_recente")
+@regra("socio_recente", cadastro=True)
 def socio_recente(
     contratos: list[Contrato], empresas: dict[str, Empresa], dias: int = 90
 ) -> list[Alerta]:
@@ -322,7 +337,7 @@ def socio_recente(
 # =========================================================================== conluio
 
 
-@regra("socios_em_comum")
+@regra("socios_em_comum", cadastro=True)
 def socios_em_comum(contratos: list[Contrato], empresas: dict[str, Empresa]) -> list[Alerta]:
     """Fornecedores diferentes do mesmo órgão que compartilham sócios.
 
@@ -402,7 +417,7 @@ def membros_ligados(tipo: str, docs: set[str], empresas: dict[str, Empresa]) -> 
     return docs if len(docs) > 1 and empresas_distintas(docs) else set()
 
 
-@regra("contato_em_comum")
+@regra("contato_em_comum", cadastro=True)
 def contato_em_comum(
     contratos: list[Contrato],
     empresas: dict[str, Empresa],
@@ -485,7 +500,7 @@ def candidatos_fracionamento(contratos: list[Contrato]) -> set[str]:
     }
 
 
-@regra("fracionamento")
+@regra("fracionamento", cadastro=False)
 def fracionamento(contratos: list[Contrato], empresas: dict[str, Empresa]) -> list[Alerta]:
     """Várias DISPENSAS com o mesmo fornecedor, na mesma categoria e no mesmo ano, cada uma
     abaixo do limite de dispensa de licitação, mas que somadas passam do limite.
@@ -538,7 +553,7 @@ def fracionamento(contratos: list[Contrato], empresas: dict[str, Empresa]) -> li
     return alertas
 
 
-@regra("concentracao_fornecedor")
+@regra("concentracao_fornecedor", cadastro=False)
 def concentracao_fornecedor(
     contratos: list[Contrato],
     empresas: dict[str, Empresa],
@@ -572,7 +587,7 @@ def concentracao_fornecedor(
     return alertas
 
 
-@regra("valor_atipico")
+@regra("valor_atipico", cadastro=False)
 def valor_atipico(
     contratos: list[Contrato],
     empresas: dict[str, Empresa],
@@ -629,7 +644,7 @@ def valor_atipico(
 # =========================================================================== entre órgãos
 
 
-@regra("rede_entre_orgaos")
+@regra("rede_entre_orgaos", cadastro=True)
 def rede_entre_orgaos(contratos: list[Contrato], empresas: dict[str, Empresa]) -> list[Alerta]:
     """Grupo de empresas ligadas entre si (sócios, endereço, telefone ou e-mail) que
     fornece para VÁRIOS órgãos.

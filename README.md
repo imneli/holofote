@@ -267,6 +267,7 @@ O raciocínio, os limites e os falsos positivos conhecidos de cada regra estão 
 src/holofote/
 ├── fontes/        conectores: PNCP, BrasilAPI (Receita), IBGE, CEIS/CNEP (CGU), CMED, preços da ANP, Querido Diário → modelos comuns
 ├── radar/         regras (funções puras), limites legais, ranking, grafo e análise regional
+│   └── coleta/    o que cada fonte acrescenta aos contratos (um módulo por fonte)
 ├── servidor.py    servidor MCP
 ├── cli.py         linha de comando
 ├── localizar.py   do nome da cidade aos órgãos públicos dela (IBGE + PNCP)

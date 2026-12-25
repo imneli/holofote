@@ -402,6 +402,10 @@ depois do contrato; objetos genéricos que o modelo interpretou de forma estreit
 ## Como propor uma regra nova
 
 1. Abra uma issue descrevendo o padrão, a base legal ou jornalística e os falsos positivos esperados.
-2. Escreva a função em `radar/regras.py` com `@regra("nome")`.
+2. Escreva a função em `radar/regras.py` com `@regra("nome", cadastro=...)`. Use
+   `cadastro=True` se ela lê dados da Receita (abertura, capital, MEI, situação, sócios,
+   endereço, contatos, CNAE): com `--regras`, a análise só consulta a BrasilAPI quando alguma
+   regra pedida precisa. Se ela precisa de uma fonte nova, a coleta vai num módulo próprio em
+   `radar/coleta/`.
 3. Escreva testes: **um caso que dispara e um caso parecido que não deve disparar**.
 4. Documente aqui.

@@ -9,9 +9,34 @@ Todas as mudanças relevantes do Holofote. O formato segue o
 ### Adicionado
 - README em inglês (`README.en.md`), com link nos dois sentidos.
 
+### Mudado
+
+- **Análise mais rápida.** Depois de baixar os contratos, as fontes rodam ao mesmo tempo
+  (Receita, CGU, Anvisa, ANP, Querido Diário e PNCP); as etapas do PNCP entram numa fila, uma
+  por vez e com a concorrência de sempre, para não somar requisições. Na análise regional
+  (`holofote rede`, usada pela vitrine e pelos vigias), os órgãos são coletados juntos, e a
+  Receita de um órgão anda enquanto o PNCP baixa os contratos do seguinte. As janelas e
+  páginas de contratos do PNCP são pedidas juntas (até 3 por vez), e um pedido igual a outro
+  ainda em andamento espera a mesma resposta. O resultado é o mesmo; o tempo passa de soma para
+  o da fonte mais lenta (numa rede de 5 órgãos de uma cidade média, o PNCP caiu de ~100 s para
+  ~20 s, e a Receita, limitada pela BrasilAPI, virou o caminho crítico). Medições em
+  [docs/arquitetura.md](docs/arquitetura.md).
+- **`--regras` não consulta a Receita à toa.** Cada regra declara se lê o cadastro
+  (`@regra(..., cadastro=True)`); com `--regras` só de regras que não leem (ex.:
+  `valor_atipico`, `fracionamento`, `concentracao_fornecedor`, `aditivo_acima_do_limite`),
+  a análise não chama a BrasilAPI e o relatório diz "cadastro da Receita não consultado"
+  (o ranking usa o nome que está no contrato e o grafo fica sem ligações).
+  Sem `empresa_punida` na lista, a lista da CGU também não é baixada.
+- `radar/analise.py` ficou só com a orquestração; a coleta de cada fonte foi para
+  `radar/coleta/` (um módulo por fonte).
+
 ### Corrigido
 - Quando uma fonte não respondia por timeout, o erro saía vazio ("Fonte indisponível após 3
   tentativas: "), sem dizer qual fonte. Agora ele traz o endereço e o tipo do erro.
+- Um diário oficial cujo texto não baixava fazia a análise ignorar todos os outros do período;
+  agora só aquela edição fica de fora (e o relatório diz quantas).
+- Fonte opcional que escapasse com erro (ex.: arquivo da CGU corrompido) derrubava a análise;
+  agora vira aviso e a análise segue sem ela.
 
 ## [0.6.1] - 2026-12-22
 
