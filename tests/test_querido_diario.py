@@ -456,3 +456,30 @@ async def test_cidade_sem_cobertura_no_querido_diario(contrato):
         ibge=_IBGE(700_000),
     )
     assert "sem cobertura" in d.resumo()
+
+
+async def test_edicao_sem_texto_fica_de_fora_e_as_outras_sao_lidas(contrato):
+    from holofote.fontes.querido_diario import diario_de_qd
+    from holofote.http import ErroFonte
+    from holofote.radar.analise import diario_oficial
+
+    class QDComFalha(_QD):
+        async def diarios(self, codigo, ini, fim, busca=None):
+            return [
+                diario_de_qd(_gazette("2025-02-05", 1)),
+                diario_de_qd(_gazette("2025-02-06", 2)),
+            ]
+
+        async def texto(self, diario):
+            if diario.data.day == 6:
+                raise ErroFonte("texto indisponível")
+            return self.texto_diario
+
+    busca = _Busca([])
+    d = await diario_oficial(
+        _coleta(contrato), date(2025, 2, 1), date(2025, 2, 28), QDComFalha(UBERLANDIA), busca,
+        ibge=_IBGE(700_000),
+    )  # fmt: skip
+    assert d.aviso is None and d.diarios == 1 and d.nao_baixados == 1
+    assert busca.pedidos == [(EMPRESA, "9999999")]  # o extrato da edição lida foi procurado
+    assert "1 edição(ões) sem texto disponível ficaram de fora" in d.resumo()

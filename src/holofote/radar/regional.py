@@ -21,7 +21,8 @@ from holofote.modelos import (
     RiscoRegional,
 )
 from holofote.radar.aditivos import ORCAMENTO_REDE
-from holofote.radar.analise import PESOS, Coleta, coletar, conferir_termos, montar_relatorio
+from holofote.radar.analise import PESOS, coletar, juntas, montar_relatorio
+from holofote.radar.coleta import Coleta, Fila, conferir_termos
 from holofote.radar.grafo import montar_grafo
 from holofote.radar.regras import rede_entre_orgaos
 from holofote.util import so_digitos
@@ -162,21 +163,26 @@ async def analisar_regiao(
     pncp, cnpj = pncp or PNCP(), cnpj or ConsultaCNPJ()
     sancoes = sancoes if sancoes is not None else CadastroSancoes()  # baixa uma vez só
 
-    coletas: list[Coleta] = []
-    for i, org in enumerate(orgaos, start=1):
-        avisar(f"[{i}/{len(orgaos)}] Órgão {org}")
-        coletas.append(
-            await coletar(
-                org,
-                data_inicial,
-                data_final,
-                pncp=pncp,
-                cnpj=cnpj,
-                sancoes=sancoes,
-                verificar_aditivos=False,  # depois, com um limite para a região toda
-                avisar=avisar,
-            )
+    fila = Fila()  # todos os órgãos dividem a vez no PNCP; Receita e CGU seguem em paralelo
+
+    async def um(i: int, org: str) -> Coleta:
+        def avisar_orgao(msg: str) -> None:
+            avisar(f"[{i}/{len(orgaos)}] {msg}")
+
+        avisar_orgao(f"Órgão {org}")
+        return await coletar(
+            org,
+            data_inicial,
+            data_final,
+            pncp=pncp,
+            cnpj=cnpj,
+            sancoes=sancoes,
+            verificar_aditivos=False,  # depois, com um limite para a região toda
+            avisar=avisar_orgao,
+            fila=fila,
         )
+
+    coletas = await juntas(*(um(i, org) for i, org in enumerate(orgaos, start=1)))
     await conferir_termos(pncp, coletas, ORCAMENTO_REDE, avisar)
 
     avisar("Cruzando fornecedores entre os órgãos...")

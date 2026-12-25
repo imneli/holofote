@@ -22,6 +22,8 @@ BASE_URL_INTEGRACAO = "https://pncp.gov.br/api/pncp"
 TERMOS_POR_PAGINA = 100
 # Consultas com intervalos longos costumam estourar o timeout do PNCP.
 JANELA_MAXIMA_DIAS = 31
+CONCORRENCIA_PAGINAS = 3
+"""Páginas de contratos pedidas ao mesmo tempo (a mesma concorrência da busca de órgãos)."""
 
 TAMANHO_MAXIMO_PAGINA = {
     "/v1/contratos": 500,
@@ -327,25 +329,41 @@ class PNCP:
         cnpj_orgao: str | None = None,
         limite: int | None = None,
         pela_atualizacao: bool = False,
+        concorrencia: int = CONCORRENCIA_PAGINAS,
     ) -> AsyncIterator[Contrato]:
-        """Itera por todos os contratos do período, cuidando de janelas e paginação."""
-        vistos = 0
-        for ini, fim in janelas(data_inicial, data_final):
-            pagina, total = 1, 1
-            while pagina <= total:
-                contratos, total = await self.pagina_contratos(
-                    ini,
-                    fim,
-                    cnpj_orgao=cnpj_orgao,
-                    pagina=pagina,
-                    pela_atualizacao=pela_atualizacao,
+        """Itera por todos os contratos do período, cuidando de janelas e paginação.
+
+        Cada página leva de 10 a 30 s no PNCP: as primeiras páginas de todas as janelas e,
+        depois, as demais páginas de cada janela são pedidas juntas (até `concorrencia` por
+        vez). A ordem do resultado é a mesma de pedir uma a uma."""
+        sem = asyncio.Semaphore(concorrencia)
+
+        async def pagina(ini: date, fim: date, n: int) -> tuple[list[Contrato], int]:
+            async with sem:
+                return await self.pagina_contratos(
+                    ini, fim, cnpj_orgao=cnpj_orgao, pagina=n, pela_atualizacao=pela_atualizacao
                 )
-                for c in contratos:
-                    yield c
-                    vistos += 1
-                    if limite is not None and vistos >= limite:
-                        return
-                pagina += 1
+
+        js = janelas(data_inicial, data_final)
+        pedidas = [asyncio.ensure_future(pagina(ini, fim, 1)) for ini, fim in js]
+        vistos = 0
+        try:
+            for (ini, fim), primeira in zip(js, list(pedidas), strict=True):
+                contratos, total = await primeira
+                resto = [asyncio.ensure_future(pagina(ini, fim, n)) for n in range(2, total + 1)]
+                pedidas += resto
+                for proxima in [None, *resto]:
+                    if proxima is not None:
+                        contratos, _ = await proxima
+                    for c in contratos:
+                        yield c
+                        vistos += 1
+                        if limite is not None and vistos >= limite:
+                            return
+        finally:
+            for tarefa in pedidas:
+                tarefa.cancel()
+            await asyncio.gather(*pedidas, return_exceptions=True)
 
     async def pagina_contratacoes(
         self, codigo_ibge: str, modalidade: int, data_inicial: date, data_final: date, pagina: int

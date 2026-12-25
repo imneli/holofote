@@ -25,7 +25,8 @@ from holofote.modelos import (
     Socio,
     TermoContrato,
 )
-from holofote.radar.analise import Coleta, DiarioOficial, montar_relatorio
+from holofote.radar.analise import montar_relatorio
+from holofote.radar.coleta import Coleta, DiarioOficial
 from holofote.radar.regional import montar_regional
 from holofote.radar.remedios import IndiceCMED
 

@@ -77,6 +77,9 @@ class ClienteHTTP:
         self._pausa_ate = 0.0
         self._cache_ttl = cache_ttl
         self._cache: dict[str, tuple[float, Any]] = {}
+        # Pedido igual a um que ainda está em andamento espera a mesma resposta em vez de ir
+        # à rede de novo (ex.: o mesmo fornecedor em dois órgãos analisados ao mesmo tempo).
+        self._em_andamento: dict[str, asyncio.Future[Any]] = {}
         self._espera_base = espera_base
         self._cache_disco = cache_disco
         # Dados que quase não mudam (lista de municípios): se a fonte cair, a cópia vencida do
@@ -92,7 +95,13 @@ class ClienteHTTP:
         if (dados := self._ler_disco(chave)) is not None:
             self._cache[chave] = (time.monotonic(), dados)
             return dados
+        if (pendente := self._em_andamento.get(chave)) is None:
+            pendente = asyncio.ensure_future(self._buscar(chave, caminho, params))
+            self._em_andamento[chave] = pendente
+            pendente.add_done_callback(lambda _f: self._em_andamento.pop(chave, None))
+        return await asyncio.shield(pendente)
 
+    async def _buscar(self, chave: str, caminho: str, params: dict[str, Any]) -> Any:
         ultimo_erro: Exception | None = None
         tentativa = limitadas = 0
         acabou_de_esperar = False

@@ -229,3 +229,16 @@ async def test_cadastro_baixa_tenta_o_dia_anterior_e_acha_filial(tmp_path):
     assert list(achadas) == [CNPJ]  # a punição é da filial, mesma empresa (CNPJ raiz)
     assert achadas[CNPJ][0].documento == FILIAL
     assert (tmp_path / "20260309_ceis.zip").exists()  # guardado no cache
+
+
+@respx.mock
+async def test_pedidos_simultaneos_baixam_a_lista_uma_vez(tmp_path):
+    import asyncio
+
+    base = "https://portaldatransparencia.gov.br/download-de-dados"
+    ceis = respx.get(f"{base}/ceis/20260310").respond(200, content=_zip(_csv()))
+    respx.get(f"{base}/cnep/20260310").respond(200, content=_zip(_csv()))
+    async with httpx.AsyncClient(follow_redirects=True) as client:
+        cadastro = CadastroSancoes(pasta=tmp_path, client=client, hoje=date(2026, 3, 10))
+        await asyncio.gather(cadastro.das_empresas({CNPJ}), cadastro.das_empresas({CNPJ}))
+    assert ceis.call_count == 1
