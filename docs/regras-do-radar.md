@@ -65,6 +65,9 @@ MEI com contratos de um único órgão, num único ano, acima do faturamento má
 (LC 123/2006, art. 18-A). Pode indicar enquadramento errado ou CNPJ "emprestado".
 
 **Atenção:** valor contratado não é igual a valor pago. Confira os pagamentos.
+**Falsos positivos medidos** ([precisao.md](precisao.md)): credenciamentos em que o valor do
+contrato é o montante de todos os credenciados, e contratos de vários anos (a regra soma o
+valor inteiro no ano da assinatura).
 
 ## `empresa_punida` (alta / média / baixa)
 Contrato assinado **enquanto** o fornecedor cumpria uma punição que impede contratar com o
@@ -355,6 +358,8 @@ para MEI).
 ## `empresa_recente` (alta < 60 dias; média < 180 dias; baixa para MEI)
 Empresa aberta pouco antes de assinar o contrato.
 
+**Ignora:** filiais, porque a data de abertura de uma filial é a do estabelecimento, não a
+da empresa (achado da [medição de precisão](precisao.md)).
 **Falsos positivos conhecidos:** MEI aberto para um serviço pontual (artistas, oficineiros),
 por isso a severidade é baixa nesse caso.
 
@@ -363,7 +368,10 @@ Soma dos contratos muito maior que o capital social declarado.
 
 **Ignora:** MEI e valores abaixo de R$ 50 mil.
 **Falsos positivos conhecidos:** prestadoras de serviço com capital social baixo e
-faturamento legítimo alto.
+faturamento legítimo alto; credenciamentos em que o valor registrado no PNCP é o do
+credenciamento inteiro, dividido entre os credenciados conforme a demanda (o contrato costuma
+dizer isso numa cláusula de valor). Cooperativas têm capital variável: o número da Receita
+confere, mas pede contexto.
 
 ## `socio_recente` (baixa)
 Sócio de fato (não diretor ou conselheiro) que entrou numa empresa com mais de 1 ano de

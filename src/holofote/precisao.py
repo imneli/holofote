@@ -70,9 +70,10 @@ def id_alerta(orgao: str, alerta: Alerta) -> str:
     """Id curto e estável de um alerta: o mesmo alerta, com os mesmos dados, dá o mesmo id.
 
     Entram o órgão, a regra, os fornecedores e os contratos (ordenados, para não depender da
-    ordem em que o PNCP devolveu) e, quando houver, a compra de origem. O título e a descrição
-    não entram: eles trazem valores formatados e percentuais que podem mudar de redação entre
-    versões sem que o alerta mude. Sem fornecedor nem contrato, o título é o que identifica.
+    ordem em que o PNCP devolveu) e, quando houver, a compra de origem e o sócio. O título e
+    a descrição não entram: eles trazem valores formatados e percentuais que podem mudar de
+    redação entre versões sem que o alerta mude. Sem fornecedor nem contrato, o título é o
+    que identifica.
     """
     partes = [
         orgao,
@@ -81,6 +82,8 @@ def id_alerta(orgao: str, alerta: Alerta) -> str:
         sorted(alerta.contratos),
         str(alerta.evidencias.get("compra") or ""),
     ]
+    if socio := alerta.evidencias.get("socio"):
+        partes.append(f"socio:{socio}")  # socio_recente: um alerta por sócio da empresa
     if not alerta.fornecedores and not alerta.contratos:
         partes.append(alerta.titulo)
     bruto = json.dumps(partes, ensure_ascii=False, separators=(",", ":"))

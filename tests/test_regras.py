@@ -40,6 +40,13 @@ class TestEmpresaRecente:
     def test_ignora_sem_dados_cadastrais(self, contrato):
         assert empresa_recente([contrato()], {}) == []
 
+    def test_ignora_filial_nova_de_empresa_antiga(self, contrato, empresa):
+        """A abertura da filial não é a idade da empresa."""
+        filial = "11222333000262"
+        cs = [contrato(fornecedor_documento=filial, data_assinatura=date(2024, 6, 1))]
+        emps = {filial: empresa(filial, data_inicio_atividade=date(2024, 5, 1))}
+        assert empresa_recente(cs, emps) == []
+
 
 class TestCapitalIncompativel:
     def test_alerta_quando_contratos_superam_muito_o_capital(self, contrato, empresa):

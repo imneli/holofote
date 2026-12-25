@@ -88,8 +88,9 @@ def test_id_muda_com_orgao_regra_fornecedor_contratos_ou_compra():
         id_alerta("00000000000100", _alerta(fornecedores=["00000002000100"])),
         id_alerta("00000000000100", _alerta(contratos=a.contratos[:1])),
         id_alerta("00000000000100", _alerta(evidencias={"compra": "x-1-000001/2024"})),
+        id_alerta("00000000000100", _alerta(evidencias={"socio": "FULANO"})),
     }
-    assert len(ids) == 6
+    assert len(ids) == 7
 
 
 def test_id_igual_entre_rodadas_da_mesma_analise():
