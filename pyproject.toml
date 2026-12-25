@@ -1,6 +1,6 @@
 [project]
 name = "holofote"
-version = "0.8.0"
+version = "0.8.1"
 description = "Radar open source de indícios em contratações públicas brasileiras: cruza contratos do PNCP com a Receita Federal. CLI, relatório HTML e servidor MCP."
 readme = "README.md"
 license = "MIT"
