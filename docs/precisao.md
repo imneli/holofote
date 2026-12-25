@@ -191,7 +191,10 @@ que melhore.
   regra `empresa_recente` passou a ignorar filiais depois desta medição.
 - **Sócio único com o nome da empresa.** Quando o único sócio "entrou" na empresa que leva o
   nome dele, pode ter sido só uma transformação de tipo societário: marcamos como
-  inconclusivo, porque só a Junta Comercial esclarece.
+  inconclusivo, porque só a Junta Comercial esclarece. Depois desta medição, o alerta passou
+  a dizer isso ("provável mudança de tipo"; veja `docs/regras-do-radar.md`), sem deixar de
+  alertar: os dois inconclusivos ganharam a explicação, e um confirmado (empresa que já foi
+  MEI) ganhou o aviso de possível mudança de tipo.
 - **Punições registradas depois.** Num dos alertas de empresa punida, a sanção começava antes
   do contrato, mas só foi registrada no CEIS semanas depois da assinatura: o fato confere,
   mas o órgão pode não ter tido como saber na hora.

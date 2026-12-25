@@ -51,7 +51,8 @@ _DOCUMENTOS: dict[str, list[str]] = {
     ],
     "socio_recente": [
         "os documentos de habilitação jurídica da contratada juntados ao processo (contrato "
-        "social e alterações vigentes na data da proposta).",
+        "social e alterações vigentes na data da proposta), incluindo, se houver, o ato de "
+        "transformação do tipo societário da empresa.",
     ],
     "socios_em_comum": [
         "a ata da sessão pública, as propostas de todos os participantes e o mapa de lances de "

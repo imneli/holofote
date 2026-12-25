@@ -181,8 +181,16 @@ GUIAS: dict[str, Guia] = {
             "Consultar o quadro de sócios na Receita.",
             "Ver o contrato social e as alterações juntados ao processo.",
             "Cruzar o nome do sócio com os demais fornecedores do órgão.",
+            "Se o alerta fala em mudança de tipo societário: pedir na Junta Comercial a "
+            "certidão simplificada ou a ficha cadastral, que mostram a transformação (de "
+            "empresário individual ou MEI para sociedade limitada) e quem era o dono antes.",
+            "Ver com que nomes o CNPJ aparece em contratos antigos no PNCP: o mesmo nome sem "
+            "LTDA indica mudança de tipo; o nome de outra pessoa indica venda da empresa.",
         ),
         alternativas=(
+            "Mudança de tipo societário: o empresário individual e o MEI não têm quadro de "
+            "sócios na Receita, e o dono passa a constar nele na data em que a empresa vira "
+            "sociedade limitada. A Receita mostra só o tipo atual, não o anterior.",
             "Sucessão familiar ou entrada de um sócio para capitalizar a empresa.",
             "A regra já ignora diretores e conselheiros, que não são sócios de fato.",
         ),

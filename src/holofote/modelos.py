@@ -101,6 +101,9 @@ class Empresa(BaseModel):
     porte: str | None = None
     natureza_juridica: str | None = None
     mei: bool = Field(default=False, description="Optante pelo MEI (microempreendedor individual)")
+    data_exclusao_mei: date | None = Field(
+        default=None, description="Quando a empresa deixou o MEI, se já foi MEI e não é mais"
+    )
     cnae_principal: str | None = None
     cnae_codigo: str | None = Field(default=None, description="CNAE principal, 7 dígitos")
     cnaes_secundarios: list[str] = Field(
