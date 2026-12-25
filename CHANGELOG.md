@@ -6,6 +6,9 @@ Todas as mudanças relevantes do Holofote. O formato segue o
 
 ## [Não lançado]
 
+### Adicionado
+- README em inglês (`README.en.md`), com link nos dois sentidos.
+
 ### Corrigido
 - Quando uma fonte não respondia por timeout, o erro saía vazio ("Fonte indisponível após 3
   tentativas: "), sem dizer qual fonte. Agora ele traz o endereço e o tipo do erro.
