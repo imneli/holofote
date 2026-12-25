@@ -6,6 +6,10 @@ Todas as mudanças relevantes do Holofote. O formato segue o
 
 ## [Não lançado]
 
+### Corrigido
+- Quando uma fonte não respondia por timeout, o erro saía vazio ("Fonte indisponível após 3
+  tentativas: "), sem dizer qual fonte. Agora ele traz o endereço e o tipo do erro.
+
 ## [0.6.1] - 2026-12-22
 
 ### Adicionado
