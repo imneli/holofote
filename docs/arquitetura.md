@@ -60,9 +60,11 @@ de 1 a 30 s; a BrasilAPI responde 429 em rajadas), então os pares foram rodados
 Antes, o tempo era a **soma** das fontes; agora é o da **mais lenta**. O PNCP caiu de 4 a 6
 vezes, e a BrasilAPI virou o caminho crítico: nas rodadas medidas, de 100 a 226 s esperando
 o limite de requisições (HTTP 429) para 272 CNPJs, contra 9 a 26 s de rede de fato. Para as
-capitais da vitrine, com milhares de fornecedores, é aí que está o resto do tempo. Atenção: o
-cadastro fica 7 dias no cache em disco e a vitrine roda a cada 7 dias, então a rodada da semana
-seguinte encontra o cadastro recém-vencido e o consulta de novo quase todo.
+capitais da vitrine, com milhares de fornecedores, é aí que está o resto do tempo. Por isso o
+cadastro fica **10 dias** no cache em disco: com 7, a vitrine e os vigias (que rodam a cada 7
+dias) encontravam o cadastro recém-vencido toda semana e consultavam a Receita de novo quase
+inteira. Com 10, a Receita é consultada a cada duas rodadas. O custo é um cadastro até 10 dias
+desatualizado: uma baixa ou troca de sócio da última semana pode aparecer só na rodada seguinte.
 
 ## Roadmap
 
