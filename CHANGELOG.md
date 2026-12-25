@@ -6,6 +6,27 @@ Todas as mudanças relevantes do Holofote. O formato segue o
 
 ## [Não lançado]
 
+### Adicionado
+- **Segunda medição de precisão, numa amostra independente**: 6 prefeituras de 6 estados,
+  janeiro a junho de 2026, 61 alertas sorteados com `holofote precisao --para-conferir`
+  (semente 2026) e todos conferidos nos documentos oficiais. 89% dos conferidos com resposta
+  se confirmaram (48 de 54, IC 95% de 78% a 95%); passa a ser o número de referência em
+  `docs/precisao.md`, que ganhou também a primeira medida de contato em comum, sócios em
+  comum, valor atípico e fracionamento, com o critério de cada uma definido antes da
+  conferência. Só agregados: nenhuma cidade, empresa ou pessoa.
+
+### Corrigido
+- **`contato_em_comum` não junta salas diferentes do mesmo prédio.** O endereço comparava CEP,
+  logradouro e número; agora, quando no mesmo número as empresas informam complementos
+  diferentes (salas, torres), as salas diferentes não contam como mesmo endereço
+  ("Sala 01" e "Sala 1" são a mesma; complemento de um lado só continua contando). Vale
+  também para o grafo e para `rede_entre_orgaos`. O cadastro guarda o `complemento`. Eram 3
+  dos 10 alertas conferidos na segunda medição.
+- **`fracionamento` descarta dispensas que não são por valor.** Quando a compra de origem
+  (já consultada nos casos suspeitos) tem amparo legal diferente do art. 75, I ou II da Lei
+  14.133 (ou do art. 24, I e II da 8.666), como a emergência do inciso VIII, a dispensa não
+  entra na soma. O "Como conferir" lembra que a lei soma por unidade gestora.
+
 ## [0.8.1] - 2026-12-25
 
 ### Corrigido

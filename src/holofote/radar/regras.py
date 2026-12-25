@@ -21,7 +21,7 @@ import math
 import re
 import statistics
 from collections import defaultdict
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from datetime import timedelta
 
 from holofote.modelos import Alerta, Contrato, Empresa, Severidade
@@ -547,6 +547,39 @@ def contatos(emp: Empresa) -> list[tuple[str, str]]:
     return pares
 
 
+def _complemento(emp: Empresa) -> str:
+    """Complemento normalizado para comparar ('SALA 01' == 'Sala 1')."""
+    return re.sub(r"\b0+(?=\d)", "", normalizar(emp.complemento or ""))
+
+
+def contatos_das_empresas(
+    docs: Iterable[str], empresas: dict[str, Empresa]
+) -> dict[str, list[tuple[str, str]]]:
+    """`contatos` de cada empresa, com o endereço separado por sala quando preciso.
+
+    O endereço compara CEP, logradouro e número. Quando, no mesmo número, as empresas
+    informam complementos diferentes (salas 101 e 202 de um prédio comercial, torres
+    diferentes de um centro empresarial), o complemento passa a fazer parte da chave: na
+    segunda medição de precisão, salas diferentes do mesmo prédio apareciam como "mesmo
+    endereço". Complemento vazio de um lado só não separa (pode ser o mesmo imóvel).
+    """
+    pares = {d: contatos(emp) for d in docs if (emp := empresas.get(d))}
+    salas: dict[str, set[str]] = defaultdict(set)
+    for d, ps in pares.items():
+        for tipo, valor in ps:
+            if tipo == "endereço" and (sala := _complemento(empresas[d])):
+                salas[valor].add(sala)
+    return {
+        d: [
+            (tipo, f"{valor}|{_complemento(empresas[d])}")
+            if tipo == "endereço" and len(salas[valor]) > 1
+            else (tipo, valor)
+            for tipo, valor in ps
+        ]
+        for d, ps in pares.items()
+    }
+
+
 def membros_ligados(tipo: str, docs: set[str], empresas: dict[str, Empresa]) -> set[str]:
     """Quais empresas de `docs` uma ligação compartilhada realmente une.
 
@@ -582,8 +615,8 @@ def contato_em_comum(
     """
     fornecedores = _por_fornecedor(contratos)
     por_chave: dict[tuple[str, str], set[str]] = defaultdict(set)
-    for doc in fornecedores:
-        for par in contatos(emp) if (emp := empresas.get(doc)) else []:
+    for doc, pares in contatos_das_empresas(fornecedores, empresas).items():
+        for par in pares:
             por_chave[par].add(doc)
 
     grupos: dict[frozenset[str], dict[str, str]] = defaultdict(dict)
@@ -619,16 +652,37 @@ def contato_em_comum(
 
 _DISPENSA = 8  # código PNCP da modalidade "Dispensa de Licitação"
 
+_DISPENSA_POR_VALOR = re.compile(
+    r"14\.?133.*\bart\.?\s*75\s*,?\s*(?:inciso\s*)?i{1,2}\s*$"
+    r"|8\.?666.*\bart\.?\s*24\s*,?\s*(?:inciso\s*)?i{1,2}\s*$"
+)
+"""Dispensa em razão do valor: art. 75, I e II da Lei 14.133 (art. 24, I e II da 8.666)."""
+
+
+def dispensa_por_valor(c: Contrato) -> bool:
+    """A dispensa é das que têm limite de valor (ou o amparo legal não foi consultado).
+
+    Dispensa por emergência (art. 75, VIII), por licitação deserta (III), para gêneros
+    perecíveis (IV, e) etc. não tem o limite do art. 75, II e não entra na soma do §1º: na
+    segunda medição de precisão, duas dispensas emergenciais apareciam como fracionamento.
+    """
+    if not c.amparo_legal:
+        return True
+    return bool(_DISPENSA_POR_VALOR.search(normalizar(c.amparo_legal)))
+
 
 def _grupos_fracionamento(contratos: list[Contrato]):
     """Grupos (fornecedor, categoria, ano) com 2+ contratações abaixo do limite de dispensa
     que, somadas, passam dele. Contratos de modalidade conhecida e diferente de dispensa
-    (pregão, concorrência...) ficam de fora: não são fracionamento."""
+    (pregão, concorrência...) ficam de fora: não são fracionamento; dispensas de amparo
+    conhecido que não é o do valor (emergência, por exemplo) também."""
     grupos: dict[tuple[str, str, int], list[Contrato]] = defaultdict(list)
     for c in contratos:
         if not c.data_assinatura or c.valor_global <= 0:
             continue
         if c.modalidade_id is not None and c.modalidade_id != _DISPENSA:
+            continue
+        if not dispensa_por_valor(c):
             continue
         grupos[(c.fornecedor_documento, c.categoria or "", c.data_assinatura.year)].append(c)
 
@@ -827,6 +881,7 @@ def rede_entre_orgaos(contratos: list[Contrato], empresas: dict[str, Empresa]) -
     # Ligações compartilhadas, com os mesmos filtros das regras de conluio
     ligacoes: dict[tuple[str, str], set[str]] = defaultdict(set)
     rotulo: dict[tuple[str, str], str] = {}
+    contatos_de = contatos_das_empresas(fornecedores, empresas)
     for doc in fornecedores:
         emp = empresas.get(doc)
         if not emp:
@@ -834,7 +889,7 @@ def rede_entre_orgaos(contratos: list[Contrato], empresas: dict[str, Empresa]) -
         for s in emp.socios:
             ligacoes[("sócio", s.chave)].add(doc)
             rotulo[("sócio", s.chave)] = s.nome
-        for par in contatos(emp):
+        for par in contatos_de.get(doc, []):
             ligacoes[par].add(doc)
 
     pai = {d: d for d in fornecedores}

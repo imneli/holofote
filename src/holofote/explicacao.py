@@ -229,7 +229,8 @@ GUIAS: dict[str, Guia] = {
             "Escritório de contabilidade que registra o próprio contato (a regra já ignora "
             "contatos de mais de 4 fornecedores).",
             "A regra já ignora endereço sem número, telefones de preenchimento, matriz e "
-            "filial, e telefone ou e-mail entre empresas de ramos diferentes.",
+            "filial, salas diferentes do mesmo prédio, e telefone ou e-mail entre empresas "
+            "de ramos diferentes.",
         ),
     ),
     "fracionamento": Guia(
@@ -252,8 +253,11 @@ GUIAS: dict[str, Guia] = {
             'A categoria do PNCP ("Compras", "Serviços") é ampla: objetos diferentes podem '
             "cair na mesma.",
             "Necessidades que surgiram em momentos diferentes e não eram previsíveis.",
-            "A regra já descarta pregões e concorrências (como empenhos de registro de "
-            "preços); com a modalidade não verificada, o alerta é de severidade baixa.",
+            "A lei soma por unidade gestora: dispensas de fundos ou secretarias diferentes "
+            "podem não passar do limite cada uma.",
+            "A regra já descarta pregões, concorrências (como empenhos de registro de "
+            "preços) e dispensas que não são por valor (emergência, por exemplo); com a "
+            "modalidade não verificada, o alerta é de severidade baixa.",
         ),
     ),
     "concentracao_fornecedor": Guia(

@@ -14,7 +14,7 @@ from collections import defaultdict
 from collections.abc import Sequence
 
 from holofote.modelos import Aresta, Empresa, Grafo, No, RiscoFornecedor, RiscoRegional
-from holofote.radar.regras import contatos, membros_ligados
+from holofote.radar.regras import contatos_das_empresas, membros_ligados
 
 # --------------------------------------------------------------------------- rótulos
 
@@ -59,13 +59,14 @@ def montar_grafo(
     def ligar(chave: str, tipo: str, rotulo: str, doc: str) -> None:
         ligacoes.setdefault(chave, (tipo, rotulo, set()))[2].add(doc)
 
+    contatos_de = contatos_das_empresas(set(fornecedores), empresas)
     for doc in sorted(set(fornecedores)):
         emp = empresas.get(doc)
         if not emp:
             continue
         for s in emp.socios:
             ligar(f"s:{s.chave}", "socio", s.nome.title(), doc)
-        for tipo, valor in contatos(emp):
+        for tipo, valor in contatos_de.get(doc, []):
             ligar(f"c:{tipo}:{valor}", tipo, _rotulo_contato(tipo, valor, emp), doc)
 
     nos: dict[str, No] = {}
