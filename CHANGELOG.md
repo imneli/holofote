@@ -6,6 +6,11 @@ Todas as mudanças relevantes do Holofote. O formato segue o
 
 ## [Não lançado]
 
+### Adicionado
+
+- `Dockerfile` do servidor MCP (`docker run -i --rm holofote` fala MCP por stdio) e
+  `glama.json`, para o Holofote entrar em diretórios de servidores MCP como o Glama.
+
 ## [0.9.0] - 2026-12-28
 
 ### Adicionado
