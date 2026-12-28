@@ -1,3 +1,4 @@
+<!-- mcp-name: io.github.imneli/holofote -->
 <p align="center">
   <img src="https://raw.githubusercontent.com/imneli/holofote/main/assets/logo.svg" alt="Holofote — luz sobre o dinheiro público" width="470">
 </p>

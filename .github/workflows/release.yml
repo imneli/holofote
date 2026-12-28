@@ -79,3 +79,40 @@ jobs:
           awk -v v="$versao" '$0 ~ "^## \\[" v "\\]" {f=1; next} /^## \[/ {f=0} f' CHANGELOG.md > notas.md
           # --target cria a tag no commit publicado quando ela ainda não existe (botão "Run workflow")
           gh release create "$TAG" dist/* --target "$GITHUB_SHA" --title "Holofote $versao" --notes-file notas.md
+
+  # Registro oficial do MCP (registry.modelcontextprotocol.io): publica os metadados do
+  # server.json depois do PyPI. O login é pelo próprio GitHub Actions (OIDC), sem senha. O
+  # registro confere o "mcp-name" do README no PyPI, por isso espera a versão nova aparecer lá.
+  # Uma falha aqui não desfaz o PyPI nem a release: dá para rodar o job de novo.
+  registro-mcp:
+    needs: [build, pypi]
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    env:
+      MCP_PUBLISHER_VERSION: v1.8.28
+    steps:
+      - uses: actions/checkout@v7
+      - name: Versão do server.json igual à do pacote
+        run: |
+          versao=$(python3 -c "import tomllib;print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])")
+          jq --arg v "$versao" '.version = $v | .packages[0].version = $v' server.json > s.json
+          mv s.json server.json
+          cat server.json
+      - name: Espera a versão no PyPI
+        run: |
+          versao=$(jq -r .version server.json)
+          for i in $(seq 1 30); do
+            curl -sf "https://pypi.org/pypi/holofote/$versao/json" > /dev/null && exit 0
+            sleep 20
+          done
+          echo "a versão $versao não apareceu no PyPI"; exit 1
+      - name: Instala o mcp-publisher
+        run: |
+          curl -sSfL "https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}/mcp-publisher_linux_amd64.tar.gz" | tar xz mcp-publisher
+          ./mcp-publisher --help > /dev/null
+      - name: Publica no registro
+        run: |
+          ./mcp-publisher login github-oidc
+          ./mcp-publisher publish
