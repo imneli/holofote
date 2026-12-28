@@ -234,9 +234,9 @@ GUIAS: dict[str, Guia] = {
         ),
     ),
     "fracionamento": Guia(
-        verifica="Se o órgão fez duas ou mais dispensas separadas com o mesmo fornecedor, na "
-        "mesma categoria e no mesmo ano, cada uma abaixo do limite de dispensa (Lei "
-        "14.133/2021, art. 75), mas que somadas passam do limite.",
+        verifica="Se a mesma unidade gestora do órgão fez duas ou mais dispensas separadas com "
+        "o mesmo fornecedor, na mesma categoria e no mesmo ano, cada uma abaixo do limite de "
+        "dispensa (Lei 14.133/2021, art. 75), mas que somadas passam do limite.",
         por_que="Dividir uma compra em partes menores pode evitar a licitação, que seria "
         "obrigatória para o valor total.",
         caminho=(
@@ -245,7 +245,8 @@ GUIAS: dict[str, Guia] = {
             ("Limite de dispensa do ano (decreto de atualização, em radar/limites.py)", "pncp"),
         ),
         conferir=(
-            "Abrir cada contrato no PNCP e ver se os objetos são de fato da mesma natureza.",
+            "Abrir cada contrato no PNCP e ver se os objetos são da mesma natureza (material "
+            "hospitalar e medicamento podem não ser).",
             "Ver a justificativa de cada dispensa e as datas: foram previsíveis juntas?",
             "Consultar o plano de contratações anual do órgão.",
         ),
@@ -253,8 +254,9 @@ GUIAS: dict[str, Guia] = {
             'A categoria do PNCP ("Compras", "Serviços") é ampla: objetos diferentes podem '
             "cair na mesma.",
             "Necessidades que surgiram em momentos diferentes e não eram previsíveis.",
-            "A lei soma por unidade gestora: dispensas de fundos ou secretarias diferentes "
-            "podem não passar do limite cada uma.",
+            "A regra soma por unidade do órgão no PNCP (a unidade gestora da lei). Se a "
+            "prefeitura cadastra tudo numa unidade só, fundos com gestão própria continuam "
+            "somados.",
             "A regra já descarta pregões, concorrências (como empenhos de registro de "
             "preços) e dispensas que não são por valor (emergência, por exemplo); com a "
             "modalidade não verificada, o alerta é de severidade baixa.",
@@ -675,6 +677,13 @@ def detalhes(alerta: Alerta) -> list[str]:
             f"Soma {formatar_reais(ev['soma'])} em {ev.get('processos')} processos; limite de "
             f"dispensa {formatar_reais(ev.get('limite_dispensa', 0))} "
             f"(valores de {ev.get('limite_referencia_ano')})."
+            + (
+                f" Unidade: {ev.get('unidade_nome') or ev['unidade_codigo']}."
+                if ev.get("unidade_codigo")
+                else " Sem unidade no PNCP: soma pelo órgão."
+                if "unidade_codigo" in ev
+                else ""
+            )
         )
     elif r == "contrato_fora_do_pncp":
         saida.append(

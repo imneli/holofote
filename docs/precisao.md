@@ -206,7 +206,9 @@ a tabela acima, até uma terceira amostra.
 - **Fracionamento depende de leitura jurídica.** Dos 5, 2 ficaram inconclusivos: num, as
   quatro dispensas eram de unidades diferentes (gabinete e fundos), e a lei soma por unidade
   gestora; no outro, a soma só passava do limite juntando materiais hospitalares e
-  medicamentos. A regra soma pelo CNPJ do órgão; separar por unidade ficou no roadmap.
+  medicamentos. A regra somava pelo CNPJ do órgão; agora soma por unidade gestora, e o
+  primeiro caso sai (os 2 confirmados continuam). O segundo continua: o PNCP não traz um
+  código que separe medicamento de material hospitalar.
 - **Os vínculos societários vêm do quadro atual.** Em 2 dos 6 alertas de sócios em comum, a
   pessoa entrou na segunda empresa meses depois dos contratos do período; e em 2, as pessoas
   em comum eram administradoras ou dirigentes de associação e cooperativa, não sócias

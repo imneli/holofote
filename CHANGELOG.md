@@ -12,6 +12,16 @@ Todas as mudanças relevantes do Holofote. O formato segue o
   ou `@` recebem um `'` na frente, para o Excel não os interpretar como fórmula.
 
 ### Alterado
+- `fracionamento` soma as dispensas por **unidade gestora** (Lei 14.133/2021, art. 75, §1º,
+  I), não mais pelo CNPJ inteiro do órgão: dispensas do gabinete, de um fundo e de uma
+  secretaria, cada um com a sua unidade no PNCP, não se somam. Sem unidade no PNCP, a soma
+  continua pelo órgão. A unidade entra na descrição, nas evidências (`unidade_codigo`,
+  `unidade_nome`) e no "Como conferir". Reaplicada aos 5 alertas rotulados da segunda
+  medição, sai o inconclusivo que juntava quatro unidades e ficam os 2 confirmados. Separar
+  naturezas diferentes (remédio x material hospitalar) não foi possível: o PNCP não traz
+  código de catálogo nos itens (explicado em `docs/regras-do-radar.md`).
+- Os contratos do PNCP passam a guardar a unidade do órgão que os assinou
+  (`Contrato.unidade_codigo` e `unidade_nome`).
 - `--csv` usa `;` como separador, para abrir com dois cliques no Excel em português, e as
   listas de fornecedores e contratos passam a ser separadas por `, `. Quem lê o arquivo com um
   script precisa ajustar o separador.
