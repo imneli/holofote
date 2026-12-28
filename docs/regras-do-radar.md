@@ -281,9 +281,16 @@ atrasada ("mais 2 meses") não zera a conta. Termos de rescisão, que o PNCP mar
   e a soma deles cabe no limite: o órgão calculou sobre uma base que não aparece no PNCP.
 
 **Limite de 50%.** Vale quando o objeto do contrato fala em reforma ou restauro ("reforma
-da escola", "reformas em equipamentos", "restauro do teatro"), mas não em "reforma
+da escola", "reformas em equipamentos", "restauro do teatro"), repintura ou impermeabilização
+(que recuperam a construção existente), mas não em "reforma
 tributária/administrativa/agrária". Na
 dúvida, a regra fica com o limite maior.
+
+**Termos do mesmo dia.** Dois padrões da [medição
+dirigida](precisao.md#medição-dirigida-das-regras-raras-28122026) ficam fora da soma: o
+acréscimo assinado no mesmo dia de um termo só de prorrogação (o órgão publica o prazo num
+termo e o valor do novo prazo noutro) e acréscimos e supressões do mesmo dia que se anulam
+(correção de lançamento no PNCP).
 
 **Testando em dados reais.** Na prefeitura de uma cidade grande, 12 meses de contratos
 (~3.600, dos quais ~330 elegíveis, ~180 termos) não geraram alerta: todos os acréscimos de
@@ -301,7 +308,10 @@ renovado duas vezes, o restauro de um prédio tratado como se tivesse limite de 
 dezenas de renovações anuais.
 
 **Falsos positivos conhecidos:** órgão que publica o valor errado na assinatura e não
-retifica; acréscimos qualitativos (mudança de projeto), que a lei trata de outro jeito.
+retifica; acréscimos qualitativos (mudança de projeto), que a lei trata de outro jeito;
+reajuste registrado com valor zero e somado depois ao acréscimo (o valor do termo é o novo
+total menos o valor original); renovação cujo valor vem num termo de "acréscimo" de ~100%
+assinado dias depois da prorrogação (veja [precisao.md](precisao.md)).
 **Falsos negativos conhecidos:** acréscimo publicado junto com prorrogação ou reajuste, termo
 sem valor informado e órgãos que não publicam os termos no PNCP. Confira sempre o termo no
 PNCP (o link está no alerta).
@@ -519,6 +529,13 @@ estruturados mostram:
 2. o contrato tem exatamente o valor total da compra (estimado ou homologado); **e**
 3. outros credenciados receberam o mesmo valor: outro fornecedor com o mesmo valor na mesma
    compra, ou valor homologado de pelo menos duas vezes o do contrato.
+
+Ou, no lugar de 2 e 3: a compra tem dois ou mais credenciados e os contratos deles, **somados,
+passam do valor estimado da compra inteira** (com 1% de folga). Se cada contrato fosse a parte
+de uma empresa, a soma caberia no estimado; passando, os valores são tetos sobre a mesma
+demanda. É o padrão de 9 dos 10 alertas de MEI conferidos na
+[medição dirigida](precisao.md#medição-dirigida-das-regras-raras-28122026): cada credenciado recebe o
+total dos lotes em que se credenciou, com as quantidades de toda a demanda.
 
 Esses contratos ficam fora da soma em `capital_incompativel`, `mei_acima_do_limite` e
 `concentracao_fornecedor`, não viram `valor_atipico` e não entram no valor contratado do

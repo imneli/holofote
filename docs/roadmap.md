@@ -163,8 +163,18 @@ o radar diz. Esta etapa troca regra nova por uso real.
 - [ ] Contrato publicado junto com a sua nota de empenho, os dois com o mesmo valor que não é o
       total da compra, ainda conta duas vezes nas regras de valor (92 grupos numa varredura de
       ~75 mil contratos); hoje só o caso do total repetido é tratado
-- [ ] Medir remédios (CMED), combustível (ANP), MEI, aditivos e contrato fora do PNCP, que
-      não apareceram nas duas amostras
+- [x] Medir remédios (CMED), combustível (ANP), MEI, aditivos e contrato fora do PNCP, que
+      não apareceram nas duas amostras (medição dirigida em `docs/precisao.md`: remédio 9 de
+      9; aditivos 1 de 3 com resposta e 7 inconclusivos; MEI 0 de 9, corrigido; combustível
+      sem alerta em 105 órgãos; contrato fora do PNCP não medido, Querido Diário fora do ar)
+- [ ] Medir contrato fora do PNCP quando a busca do Querido Diário voltar, e MEI e aditivos
+      numa amostra nova, depois das correções da medição dirigida
+- [ ] Aditivos: "acréscimo" de ~100% do valor inicial assinado dias depois de um termo só de
+      prorrogação, com o mesmo fim de vigência, é quase sempre o valor do novo período (6 dos
+      7 inconclusivos da medição dirigida, termos sem arquivo); falta uma regra de datas que
+      separe isso de um acréscimo de verdade
+- [ ] Aditivos: reajuste registrado com valor zero e somado ao acréscimo seguinte (o termo
+      traz o novo total menos o valor original); só o arquivo do termo mostra
 
 **Pronto quando:** pelo menos uma pessoa de fora usa o Holofote numa pauta, pesquisa ou
 fiscalização, e sabemos a precisão de cada regra.

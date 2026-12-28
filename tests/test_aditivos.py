@@ -115,6 +115,45 @@ def test_prorrogacao_marcada_como_acrescimo_fica_de_fora(grande):
     assert tipo == "ignorado" and "prorrogação" in motivo
 
 
+def test_valor_do_novo_prazo_em_termo_separado_no_mesmo_dia_fica_de_fora(grande):
+    """Prorrogação num termo e o valor do novo prazo noutro, assinados no mesmo dia."""
+    c = grande(objeto="Serviços de contabilidade", vigencia_fim=date(2024, 9, 30))
+    dia = date(2024, 9, 20)
+    ts = [
+        termo(
+            1,
+            objeto="Serviços de contabilidade",
+            data_assinatura=dia,
+            acrescimo_supressao=False,
+            vigencia=True,
+            valor_acrescido=None,
+            vigencia_fim=date(2024, 12, 30),
+        ),
+        termo(
+            2, objeto="Serviços de contabilidade", data_assinatura=dia, valor_acrescido=100_000.0
+        ),
+    ]
+    assert aditivo_acima_do_limite([c], {c.id: ts}) == []
+    # o termo do valor costuma trazer também o fim da nova vigência
+    com_fim = [ts[0], ts[1].model_copy(update={"vigencia_fim": date(2024, 12, 30)})]
+    assert aditivo_acima_do_limite([c], {c.id: com_fim}) == []
+    # o mesmo acréscimo em outro dia continua contando
+    ts[1] = ts[1].model_copy(update={"data_assinatura": date(2024, 11, 5)})
+    assert len(aditivo_acima_do_limite([c], {c.id: ts})) == 1
+
+
+def test_acrescimos_e_supressoes_que_se_anulam_no_mesmo_dia_ficam_de_fora(grande):
+    """Lançamentos de correção no PNCP: +720 mil, -715 mil, +55 mil, -60 mil no mesmo dia."""
+    c = grande(valor_inicial=60_000.0, valor_global=60_000.0)
+    dia = date(2024, 3, 31)
+    valores = [720_000.0, -715_000.0, 55_000.0, -60_000.0]
+    ts = [termo(i, data_assinatura=dia, valor_acrescido=v) for i, v in enumerate(valores, 1)]
+    assert aditivo_acima_do_limite([c], {c.id: ts}) == []
+    # se não se anulam, os acréscimos continuam somando (supressão não compensa)
+    ts[1] = ts[1].model_copy(update={"valor_acrescido": -10_000.0})
+    assert len(aditivo_acima_do_limite([c], {c.id: ts})) == 1
+
+
 def test_prorrogacao_so_no_texto_tambem_fica_de_fora(grande):
     c = grande()
     t = termo(objeto="PRORROGAÇÃO contratual com acréscimo", valor_acrescido=90_000.0)
@@ -220,6 +259,8 @@ def test_limite_do_objeto():
     assert limite_do_objeto("Consultoria sobre a reforma tributária")[0] == 25.0
     assert limite_do_objeto("Aquisição de uniformes")[0] == 25.0
     assert limite_do_objeto("Obras remanescentes de restauro do teatro municipal")[0] == 50.0
+    assert limite_do_objeto("Obra de repintura e impermeabilização do ginásio")[0] == 50.0
+    assert limite_do_objeto("Impermeabilização da cobertura da escola")[0] == 50.0
 
 
 def test_acrescimo_e_supressao_no_mesmo_termo_avisa(grande):

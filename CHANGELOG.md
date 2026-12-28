@@ -6,6 +6,29 @@ Todas as mudanças relevantes do Holofote. O formato segue o
 
 ## [Não lançado]
 
+### Adicionado
+- **Medição dirigida das regras raras** em `docs/precisao.md`: órgãos escolhidos para cada
+  regra disparar (mede a precisão de quando dispara, não a frequência). Remédio acima do teto
+  da CMED: 9 confirmados em 9 com resposta (IC 95% de 70% a 100%). Aditivos acima do limite:
+  1 confirmado, 2 falsos positivos e 7 inconclusivos (termos sem arquivo). MEI acima do
+  limite: 9 falsos positivos em 9, todos de credenciamento (corrigido abaixo). Combustível
+  acima da ANP: nenhum alerta em 105 órgãos (nenhum preço passou da margem de 10%). Contrato
+  fora do PNCP não foi medido: a busca do Querido Diário ficou fora do ar.
+
+### Corrigido
+- **Credenciamento com tetos repetidos entre os credenciados.** Contrato de credenciamento
+  cuja compra tem dois ou mais credenciados com contratos que, somados, passam do valor
+  estimado da compra inteira passa a contar como valor do credenciamento, não da empresa
+  (fora da soma em `mei_acima_do_limite`, `capital_incompativel`, `concentracao_fornecedor`,
+  de `valor_atipico` e do ranking). Antes, só contava quando o contrato tinha exatamente o
+  total da compra; cada credenciado recebia o total dos lotes em que se credenciou, com as
+  quantidades de toda a demanda, e virava alerta de MEI.
+- `aditivo_acima_do_limite` deixa fora da soma o acréscimo assinado no mesmo dia de um termo
+  só de prorrogação (o valor do novo prazo publicado à parte) e acréscimos e supressões do
+  mesmo dia que se anulam (correção de lançamento no PNCP).
+- `aditivo_acima_do_limite` aplica o limite de 50% também a repintura e impermeabilização
+  (recuperação de edifício existente, como reforma).
+
 ## [0.9.0] - 2026-12-28
 
 ### Adicionado
