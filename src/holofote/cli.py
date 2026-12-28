@@ -464,6 +464,11 @@ def _parser() -> argparse.ArgumentParser:
         "--rede", action="store_true", help="análise regional de três prefeituras fictícias"
     )
     _saidas(demo)
+
+    sub.add_parser(
+        "mcp",
+        help="inicia o servidor MCP por stdio (o mesmo que holofote-mcp), para assistentes de IA",
+    )
     return p
 
 
@@ -807,6 +812,11 @@ def _precisao(args) -> None:
 def main() -> None:
     p = _parser()
     args = p.parse_args()
+    if args.comando == "mcp":
+        from holofote.servidor import main as servidor
+
+        servidor()
+        return
     try:
         if args.comando == "demo":
             from holofote import demo as exemplo

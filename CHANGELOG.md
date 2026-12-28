@@ -8,6 +8,12 @@ Todas as mudanças relevantes do Holofote. O formato segue o
 
 ### Adicionado
 
+- **Registro oficial do MCP** (registry.modelcontextprotocol.io): `server.json` com o nome
+  `io.github.imneli/holofote`, a linha `mcp-name` no README (que o registro confere no PyPI) e
+  um job no workflow de release que publica no registro depois do PyPI, com login pelo próprio
+  GitHub Actions. Um teste garante que a versão do `server.json` acompanha a do pacote.
+- `holofote mcp`: inicia o servidor MCP (o mesmo que `holofote-mcp`). É o comando que os
+  clientes usam a partir do registro (`uvx holofote mcp`).
 - `Dockerfile` do servidor MCP (`docker run -i --rm holofote` fala MCP por stdio) e
   `glama.json`, para o Holofote entrar em diretórios de servidores MCP como o Glama.
 
