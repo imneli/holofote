@@ -27,6 +27,12 @@ class Contrato(BaseModel):
     uf: str | None = None
     municipio: str | None = None
     codigo_ibge: str | None = None
+    unidade_codigo: str | None = Field(
+        default=None,
+        description="Unidade do órgão que assinou o contrato (unidadeOrgao.codigoUnidade): "
+        "gabinete, fundo, secretaria. É a unidade gestora que a lei usa para somar dispensas",
+    )
+    unidade_nome: str | None = Field(default=None, description="unidadeOrgao.nomeUnidade")
     fornecedor_documento: str = Field(description="CNPJ ou CPF do fornecedor")
     fornecedor_nome: str
     tipo_pessoa: str | None = Field(default=None, description="PJ, PF ou PE (estrangeiro)")

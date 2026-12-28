@@ -85,9 +85,15 @@ Na segunda medição de precisão, 3 dos 10 alertas conferidos eram salas difere
 prédio: foi o que levou a comparar o complemento.
 
 ## `fracionamento` (alta / média / baixa)
-Duas ou mais **dispensas** separadas com o mesmo fornecedor, mesma categoria e mesmo
-ano, cada uma abaixo do limite do art. 75 da Lei 14.133/2021, mas que somadas passam
-do limite.
+Duas ou mais **dispensas** separadas da mesma **unidade gestora** com o mesmo fornecedor,
+mesma categoria e mesmo ano, cada uma abaixo do limite do art. 75 da Lei 14.133/2021, mas
+que somadas passam do limite.
+
+**Unidade gestora:** a lei soma o que for despendido "pela respectiva unidade gestora"
+(art. 75, §1º, I). A regra usa a unidade do órgão que assinou o contrato no PNCP
+(`unidadeOrgao.codigoUnidade`: gabinete, fundo de saúde, secretaria de educação...).
+Dispensas de unidades diferentes do mesmo CNPJ não se somam. Quando o PNCP não traz a
+unidade, a soma é pelo órgão (CNPJ). A unidade aparece na descrição e no "Como conferir".
 
 Como o endpoint de contratos não traz a modalidade, o Holofote consulta a compra de
 origem **só dos casos suspeitos**:
@@ -98,11 +104,21 @@ origem **só dos casos suspeitos**:
 - dispensa confirmada → média, ou alta com 3+ dispensas somando mais de 2× o limite;
 - modalidade não verificada → baixa.
 
-**Limites:** os valores de cada ano ficam em `radar/limites.py`. A categoria do PNCP
-("Compras", "Serviços") é ampla, então confira se os objetos são de fato da mesma natureza.
-A lei soma por **unidade gestora** (art. 75, §1º, I) e a regra soma pelo CNPJ do órgão:
-dispensas de fundos ou secretarias que são unidades gestoras próprias podem não passar do
-limite cada uma.
+**Limites:** os valores de cada ano ficam em `radar/limites.py`. A unidade do PNCP é um
+cadastro do órgão, não a unidade orçamentária: uma prefeitura que publica tudo numa unidade
+só continua com os fundos somados ao gabinete. Na segunda medição de precisão, separar por
+unidade tirou o alerta inconclusivo que juntava quatro unidades e não mexeu nos confirmados.
+
+**Natureza do objeto:** a categoria do PNCP ("Compras", "Serviços") é ampla, então confira
+se os objetos são de fato da mesma natureza (o §1º soma "objetos de mesma natureza", do
+mesmo ramo de atividade). A regra não separa, por exemplo, medicamento de material
+hospitalar porque o PNCP não traz um sinal estruturado para isso: nos itens das dispensas
+conferidas na segunda medição (166 itens), o código de catálogo (CATMAT/CATSER), o NCM e a
+classificação do catálogo vieram vazios em todos, e a categoria do item era sempre "Não se
+aplica"; na investigação de preços, só 3,3% dos itens tinham código, e de catálogo próprio
+da prefeitura ([investigacao-precos.md](investigacao-precos.md)). Separar pelo texto do
+objeto erraria nos objetos genéricos ("aquisição de materiais"), então fica para quem
+confere.
 
 ## `mei_acima_do_limite` (média, ou alta acima de 2× o limite)
 MEI com contratos de um único órgão, num único ano, acima do faturamento máximo do MEI

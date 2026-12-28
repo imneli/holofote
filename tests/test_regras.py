@@ -541,6 +541,52 @@ class TestFracionamento:
         cs = [contrato(valor_global=20_000.0, compra_id=f"c{i}") for i in range(2)]
         assert fracionamento(cs, {}) == []
 
+    def test_mesma_unidade_gestora_soma(self, contrato):
+        cs = [
+            contrato(
+                valor_global=40_000.0,
+                compra_id=f"c{i}",
+                modalidade_id=8,
+                unidade_codigo="10",
+                unidade_nome="FUNDO MUNICIPAL DE SAUDE",
+            )
+            for i in range(2)
+        ]
+        [alerta] = fracionamento(cs, {})
+        assert alerta.evidencias["unidade_codigo"] == "10"
+        assert "pela unidade FUNDO MUNICIPAL DE SAUDE" in alerta.descricao
+
+    def test_unidades_gestoras_diferentes_nao_se_somam(self, contrato):
+        cs = [
+            contrato(valor_global=40_000.0, compra_id=f"c{i}", modalidade_id=8, unidade_codigo=u)
+            for i, u in enumerate(["10", "20", "30"])
+        ]
+        assert fracionamento(cs, {}) == []
+        sem_modalidade = [c.model_copy(update={"modalidade_id": None}) for c in cs]
+        assert candidatos_fracionamento(sem_modalidade) == set()
+
+    def test_soma_so_dentro_de_cada_unidade(self, contrato):
+        cs = [
+            contrato(valor_global=40_000.0, compra_id=f"c{i}", modalidade_id=8, unidade_codigo=u)
+            for i, u in enumerate(["10", "10", "20"])
+        ]
+        [alerta] = fracionamento(cs, {})
+        assert alerta.contratos == [cs[0].id, cs[1].id]
+        assert alerta.evidencias["processos"] == 2
+
+    def test_sem_unidade_soma_pelo_orgao(self, contrato):
+        cs = [contrato(valor_global=40_000.0, compra_id=f"c{i}", modalidade_id=8) for i in range(2)]
+        [alerta] = fracionamento(cs, {})
+        assert alerta.evidencias["unidade_codigo"] is None
+        assert "pela unidade" not in alerta.descricao
+
+    def test_orgaos_diferentes_nao_se_somam(self, contrato):
+        cs = [
+            contrato(valor_global=40_000.0, compra_id=f"c{i}", modalidade_id=8, orgao_cnpj=o)
+            for i, o in enumerate(["00000000000191", "00000000000272"])
+        ]
+        assert fracionamento(cs, {}) == []
+
 
 class TestRamoDeAtividade:
     """Telefone/e-mail só ligam empresas do mesmo ramo; endereço e sócio sempre ligam."""

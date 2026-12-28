@@ -883,12 +883,25 @@ def dispensa_por_valor(c: Contrato) -> bool:
     return bool(_DISPENSA_POR_VALOR.search(normalizar(c.amparo_legal)))
 
 
+def _unidade_gestora(c: Contrato) -> str:
+    """Chave da unidade gestora do contrato: o código da unidade no PNCP, ou vazio quando o
+    PNCP não informa (aí a soma volta a ser pelo órgão inteiro)."""
+    return c.unidade_codigo or ""
+
+
 def _grupos_fracionamento(contratos: list[Contrato]):
-    """Grupos (fornecedor, categoria, ano) com 2+ contratações abaixo do limite de dispensa
-    que, somadas, passam dele. Contratos de modalidade conhecida e diferente de dispensa
-    (pregão, concorrência...) ficam de fora: não são fracionamento; dispensas de amparo
-    conhecido que não é o do valor (emergência, por exemplo) também."""
-    grupos: dict[tuple[str, str, int], list[Contrato]] = defaultdict(list)
+    """Grupos (órgão, unidade gestora, fornecedor, categoria, ano) com 2+ contratações abaixo
+    do limite de dispensa que, somadas, passam dele.
+
+    A Lei 14.133/2021, art. 75, §1º, I, soma o que for despendido "pela respectiva unidade
+    gestora": dispensas do gabinete, do fundo de saúde e do fundo de educação, cada um com a
+    sua unidade no PNCP, não se somam. Na segunda medição de precisão, um alerta juntava
+    quatro unidades diferentes. Sem a unidade, a soma é pelo órgão (CNPJ).
+
+    Contratos de modalidade conhecida e diferente de dispensa (pregão, concorrência...) ficam
+    de fora: não são fracionamento; dispensas de amparo conhecido que não é o do valor
+    (emergência, por exemplo) também."""
+    grupos: dict[tuple[str, str, str, str, int], list[Contrato]] = defaultdict(list)
     for c in contratos:
         if not c.data_assinatura or c.valor_global <= 0:
             continue
@@ -896,9 +909,16 @@ def _grupos_fracionamento(contratos: list[Contrato]):
             continue
         if not dispensa_por_valor(c):
             continue
-        grupos[(c.fornecedor_documento, c.categoria or "", c.data_assinatura.year)].append(c)
+        chave = (
+            c.orgao_cnpj,
+            _unidade_gestora(c),
+            c.fornecedor_documento,
+            c.categoria or "",
+            c.data_assinatura.year,
+        )
+        grupos[chave].append(c)
 
-    for (doc, categoria, ano), cs in grupos.items():
+    for (_orgao, _unidade, doc, categoria, ano), cs in grupos.items():
         limite, ano_ref = limite_dispensa(ano, categoria)
         abaixo = [c for c in cs if c.valor_global < limite]
         processos = {c.compra_id or c.id for c in abaixo}
@@ -919,13 +939,15 @@ def candidatos_fracionamento(contratos: list[Contrato]) -> set[str]:
 
 @regra("fracionamento", cadastro=False)
 def fracionamento(contratos: list[Contrato], empresas: dict[str, Empresa]) -> list[Alerta]:
-    """Várias DISPENSAS com o mesmo fornecedor, na mesma categoria e no mesmo ano, cada uma
-    abaixo do limite de dispensa de licitação, mas que somadas passam do limite.
+    """Várias DISPENSAS com o mesmo fornecedor, na mesma unidade gestora, na mesma categoria e
+    no mesmo ano, cada uma abaixo do limite de dispensa de licitação, mas que somadas passam
+    do limite.
 
     É o padrão clássico de "fatiar" uma compra para fugir da licitação
     (Lei 14.133/2021, art. 75, §1º). Não conta:
     - contratos de pregão/concorrência (ex.: empenhos de registro de preços);
-    - contratos da mesma compra (lotes de um mesmo processo contam como um só).
+    - contratos da mesma compra (lotes de um mesmo processo contam como um só);
+    - dispensas de unidades gestoras diferentes do mesmo órgão (gabinete, fundos).
 
     Quando a modalidade não foi verificada, o alerta sai com severidade baixa.
     """
@@ -941,6 +963,9 @@ def fracionamento(contratos: list[Contrato], empresas: dict[str, Empresa]) -> li
         else:
             sev = Severidade.MEDIA
         tipo = "dispensas" if verificado else "contratações (modalidade não verificada)"
+        unidade = abaixo[0].unidade_codigo
+        nome_unidade = abaixo[0].unidade_nome
+        onde = f" pela unidade {nome_unidade or unidade}" if unidade else ""
         alertas.append(
             Alerta(
                 regra="fracionamento",
@@ -949,8 +974,8 @@ def fracionamento(contratos: list[Contrato], empresas: dict[str, Empresa]) -> li
                 f"{formatar_reais(soma)}",
                 descricao=(
                     f"{_nome(doc, empresas, abaixo)} teve {len(processos)} {tipo} separadas de "
-                    f"'{categoria or 'sem categoria'}' em {ano}, todas abaixo do limite de "
-                    f"dispensa ({formatar_reais(limite)}), mas que juntas passam dele. "
+                    f"'{categoria or 'sem categoria'}' em {ano}{onde}, todas abaixo do limite "
+                    f"de dispensa ({formatar_reais(limite)}), mas que juntas passam dele. "
                     "Confira se os objetos são da mesma natureza."
                 ),
                 contratos=[c.id for c in abaixo],
@@ -959,6 +984,8 @@ def fracionamento(contratos: list[Contrato], empresas: dict[str, Empresa]) -> li
                     "documento": doc,
                     "ano": ano,
                     "categoria": categoria,
+                    "unidade_codigo": unidade,
+                    "unidade_nome": nome_unidade,
                     "soma": soma,
                     "limite_dispensa": limite,
                     "limite_referencia_ano": ano_ref,

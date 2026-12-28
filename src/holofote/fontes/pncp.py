@@ -79,6 +79,8 @@ def contrato_de_pncp(bruto: dict[str, Any]) -> Contrato:
         uf=unidade.get("ufSigla"),
         municipio=unidade.get("municipioNome"),
         codigo_ibge=unidade.get("codigoIbge"),
+        unidade_codigo=str(unidade.get("codigoUnidade") or "").strip() or None,
+        unidade_nome=(unidade.get("nomeUnidade") or "").strip() or None,
         fornecedor_documento=so_digitos(bruto.get("niFornecedor") or ""),
         fornecedor_nome=bruto.get("nomeRazaoSocialFornecedor") or "",
         tipo_pessoa=bruto.get("tipoPessoa"),
