@@ -11,7 +11,7 @@ Todas as mudanças relevantes do Holofote. O formato segue o
   alertas da rede) e `descricao` (a explicação do alerta). Textos que começam com `=`, `+`, `-`
   ou `@` recebem um `'` na frente, para o Excel não os interpretar como fórmula.
 
-### Alterado
+### Mudado
 - **Regras de valor e ranking usam o valor de cada empenho, não o total da compra
   repetido.** Quando dois ou mais contratos da mesma compra e do mesmo fornecedor têm o mesmo
   valor global e os valores iniciais deles somam esse valor, cada um entra com o seu valor
