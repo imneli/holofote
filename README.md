@@ -1,3 +1,4 @@
+<!-- mcp-name: io.github.imneli/holofote -->
 <p align="center">
   <img src="https://raw.githubusercontent.com/imneli/holofote/main/assets/logo.svg" alt="Holofote — luz sobre o dinheiro público" width="470">
 </p>
@@ -12,6 +13,7 @@
   <a href="https://github.com/imneli/holofote/blob/main/LICENSE"><img alt="Licença MIT" src="https://img.shields.io/badge/licen%C3%A7a-MIT-f5b301"></a>
   <img alt="Python 3.11+" src="https://img.shields.io/badge/python-3.11%2B-0b1d33">
   <img alt="MCP" src="https://img.shields.io/badge/MCP-servidor-0b1d33">
+  <a href="https://glama.ai/mcp/servers/imneli/holofote"><img alt="Servidor MCP no Glama" src="https://glama.ai/mcp/servers/imneli/holofote/badges/score.svg"></a>
   <a href="https://github.com/imneli/holofote/blob/main/CONTRIBUTING.md"><img alt="Contribuições bem-vindas" src="https://img.shields.io/badge/contribui%C3%A7%C3%B5es-bem--vindas-f5b301"></a>
 </p>
 

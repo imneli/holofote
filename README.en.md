@@ -12,6 +12,7 @@
   <a href="https://github.com/imneli/holofote/blob/main/LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-f5b301"></a>
   <img alt="Python 3.11+" src="https://img.shields.io/badge/python-3.11%2B-0b1d33">
   <img alt="MCP server" src="https://img.shields.io/badge/MCP-server-0b1d33">
+  <a href="https://glama.ai/mcp/servers/imneli/holofote"><img alt="MCP server on Glama" src="https://glama.ai/mcp/servers/imneli/holofote/badges/score.svg"></a>
 </p>
 
 ---

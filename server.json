@@ -1,0 +1,27 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.imneli/holofote",
+  "title": "Holofote",
+  "description": "Red flags in Brazilian public procurement: PNCP contracts cross-checked with open government data.",
+  "repository": {
+    "url": "https://github.com/imneli/holofote",
+    "source": "github"
+  },
+  "version": "0.9.1",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "holofote",
+      "version": "0.9.1",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "mcp"
+        }
+      ]
+    }
+  ]
+}

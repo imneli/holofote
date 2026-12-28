@@ -29,6 +29,19 @@ Todas as mudanças relevantes do Holofote. O formato segue o
 - `aditivo_acima_do_limite` aplica o limite de 50% também a repintura e impermeabilização
   (recuperação de edifício existente, como reforma).
 
+## [0.9.1] - 2026-12-28
+
+### Adicionado
+
+- **Registro oficial do MCP** (registry.modelcontextprotocol.io): `server.json` com o nome
+  `io.github.imneli/holofote`, a linha `mcp-name` no README (que o registro confere no PyPI) e
+  um job no workflow de release que publica no registro depois do PyPI, com login pelo próprio
+  GitHub Actions. Um teste garante que a versão do `server.json` acompanha a do pacote.
+- `holofote mcp`: inicia o servidor MCP (o mesmo que `holofote-mcp`). É o comando que os
+  clientes usam a partir do registro (`uvx holofote mcp`).
+- `Dockerfile` do servidor MCP (`docker run -i --rm holofote` fala MCP por stdio) e
+  `glama.json`, para o Holofote entrar em diretórios de servidores MCP como o Glama.
+
 ## [0.9.0] - 2026-12-28
 
 ### Adicionado
@@ -466,7 +479,8 @@ Primeira versão pública.
 - Servidor MCP com 5 ferramentas para Claude e outros agentes.
 - Cache em disco das consultas à Receita.
 
-[Não lançado]: https://github.com/imneli/holofote/compare/v0.9.0...HEAD
+[Não lançado]: https://github.com/imneli/holofote/compare/v0.9.1...HEAD
+[0.9.1]: https://github.com/imneli/holofote/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/imneli/holofote/compare/v0.8.2...v0.9.0
 [0.8.2]: https://github.com/imneli/holofote/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/imneli/holofote/compare/v0.8.0...v0.8.1
