@@ -11,7 +11,7 @@ Todas as mudanças relevantes do Holofote. O formato segue o
   alertas da rede) e `descricao` (a explicação do alerta). Textos que começam com `=`, `+`, `-`
   ou `@` recebem um `'` na frente, para o Excel não os interpretar como fórmula.
 
-### Alterado
+### Mudado
 - **Sócios em comum na época dos contratos, e sócio separado de administrador**:
   `socios_em_comum` passa a usar a data de entrada de cada pessoa no quadro da Receita. Ela só
   liga as empresas em que já estava quando foi assinado o último contrato delas; vínculo
