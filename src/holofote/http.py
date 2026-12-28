@@ -128,11 +128,26 @@ class ClienteHTTP:
                     if resp.is_error:
                         erro = ErroFonte(f"{resp.request.url} -> HTTP {resp.status_code}")
                         return self._vencido_ou_erro(chave, caminho, erro)
-                    dados = resp.json()
-                    self._cache[chave] = (time.monotonic(), dados)
-                    self._gravar_disco(chave, dados)
-                    return dados
-                ultimo_erro = ErroFonte(f"{resp.request.url} -> HTTP {resp.status_code}")
+                    if not resp.content.strip():
+                        # 200 sem corpo: o PNCP às vezes responde assim no lugar do 204
+                        dados = None
+                        self._cache[chave] = (time.monotonic(), dados)
+                        return dados
+                    try:
+                        dados = resp.json()
+                    except ValueError:
+                        # Corpo cortado ou página de erro do gateway com status 200: é falha
+                        # passageira da fonte, não "sem dados". Tenta de novo como num 503 (a
+                        # vitrine perdeu SP e Curitiba por isso em 28/12/2026).
+                        ultimo_erro = ErroFonte(
+                            f"{resp.request.url} -> HTTP {resp.status_code} com JSON inválido"
+                        )
+                    else:
+                        self._cache[chave] = (time.monotonic(), dados)
+                        self._gravar_disco(chave, dados)
+                        return dados
+                else:
+                    ultimo_erro = ErroFonte(f"{resp.request.url} -> HTTP {resp.status_code}")
                 if resp.status_code == 429 and limitadas < self._tentativas_429:
                     espera = _retry_after(resp)
                     if espera is None:

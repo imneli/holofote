@@ -170,6 +170,31 @@ async def test_http_desiste_apos_tentativas(monkeypatch):
 
 
 @respx.mock
+async def test_http_tenta_de_novo_quando_200_vem_com_json_quebrado(monkeypatch):
+    monkeypatch.setattr("holofote.http.asyncio.sleep", _sem_espera)
+    rota = respx.get("https://x.test/a")
+    rota.side_effect = [
+        httpx.Response(200, text="<html>gateway</html>"),
+        httpx.Response(200, json={"ok": True}),
+    ]
+    assert await ClienteHTTP("https://x.test").get_json("/a") == {"ok": True}
+
+
+@respx.mock
+async def test_http_json_quebrado_sempre_vira_erro_de_fonte(monkeypatch):
+    monkeypatch.setattr("holofote.http.asyncio.sleep", _sem_espera)
+    respx.get("https://x.test/a").respond(200, text='{"cortado": ')
+    with pytest.raises(ErroFonte, match="JSON inválido"):
+        await ClienteHTTP("https://x.test", tentativas=2).get_json("/a")
+
+
+@respx.mock
+async def test_http_200_sem_corpo_e_sem_dados():
+    respx.get("https://x.test/a").respond(200, content=b"")
+    assert await ClienteHTTP("https://x.test").get_json("/a") is None
+
+
+@respx.mock
 async def test_http_usa_cache():
     rota = respx.get("https://x.test/a").respond(200, json=[1])
     cli = ClienteHTTP("https://x.test")
