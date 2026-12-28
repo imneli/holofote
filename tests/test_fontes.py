@@ -83,7 +83,15 @@ def test_converte_empresa_brasilapi():
             "descricao_situacao_cadastral": "ATIVA",
             "data_exclusao_do_mei": "2023-12-31",
             "complemento": " SALA 101 ",
-            "qsa": [{"nome_socio": "JOAO", "cnpj_cpf_do_socio": "***123456**"}],
+            "qsa": [
+                {
+                    "nome_socio": "JOAO",
+                    "cnpj_cpf_do_socio": "***123456**",
+                    "qualificacao_socio": "Administrador",
+                    "codigo_qualificacao_socio": 5,
+                    "data_entrada_sociedade": "2023-03-15",
+                }
+            ],
             "cnaes_secundarios": [{"codigo": 4771701, "descricao": "Farmácia"}],
         }
     )
@@ -94,6 +102,8 @@ def test_converte_empresa_brasilapi():
     assert sem_secundario.cnaes_secundarios == []
     assert e.data_inicio_atividade == date(2024, 5, 1)
     assert e.socios[0].chave == "JOAO|***123456**"
+    assert e.socios[0].codigo_qualificacao == 5
+    assert e.socios[0].data_entrada == date(2023, 3, 15)
     assert e.cnae_codigo == "4644301"
     assert e.data_exclusao_mei == date(2023, 12, 31)
     assert sem_secundario.data_exclusao_mei is None

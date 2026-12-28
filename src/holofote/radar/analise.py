@@ -55,7 +55,7 @@ from holofote.radar.combustivel import combustivel_acima_da_anp
 from holofote.radar.credenciamento import REGRAS_DE_VALOR, valores_compartilhados
 from holofote.radar.diario_oficial import contrato_fora_do_pncp
 from holofote.radar.grafo import montar_grafo
-from holofote.radar.regras import REGRAS, precisa_cadastro
+from holofote.radar.regras import REGRAS, precisa_cadastro, ultima_assinatura
 from holofote.radar.remedios import remedio_acima_do_teto_cmed
 from holofote.radar.sancoes import empresa_punida
 from holofote.util import so_digitos
@@ -332,7 +332,12 @@ def montar_relatorio(
         valor_total=sum(c.valor_global for c in coleta.contratos),
         alertas=alertas,
         ranking=ranking,
-        grafo=montar_grafo(fornecedores, coleta.empresas, ranking),
+        grafo=montar_grafo(
+            fornecedores,
+            coleta.empresas,
+            ranking,
+            ultimo_contrato=ultima_assinatura(coleta.contratos),
+        ),
         fornecedores_pj=len(set(fornecedores)),
         ia=ia,
         cnpjs_nao_verificados=coleta.falhas,

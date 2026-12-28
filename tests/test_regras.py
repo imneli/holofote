@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from holofote.modelos import Severidade
+from holofote.modelos import Severidade, Socio
 from holofote.radar import aplicar_regras
 from holofote.radar.regras import (
     candidatos_fracionamento,
@@ -12,6 +12,7 @@ from holofote.radar.regras import (
     empresa_recente,
     fracionamento,
     mei_acima_do_limite,
+    papel_no_quadro,
     situacao_irregular,
     socio_da_nome_a_empresa,
     socio_recente,
@@ -119,6 +120,148 @@ class TestSociosEmComum:
         emps = {A: empresa(A, socios=socios), B: empresa(B, socios=socios)}
         [alerta] = socios_em_comum(cs, emps)
         assert alerta.evidencias["socios"] == ["JOAO", "MARIA"]
+
+
+def _quadro(emp, qualificacao=None, entrada=None, codigo=None):
+    """Preenche qualificação, código e entrada de todos os sócios da empresa fictícia."""
+    for s in emp.socios:
+        s.qualificacao, s.data_entrada, s.codigo_qualificacao = qualificacao, entrada, codigo
+    return emp
+
+
+class TestSociosEmComumNaEpocaEPapel:
+    """Data de entrada no quadro e papel (sócio, administrador, dirigente)."""
+
+    JOAO = [("JOAO DA SILVA", "***123456**")]
+
+    def _cs(self, contrato, data=date(2024, 6, 1)):
+        return [
+            contrato(fornecedor_documento=A, data_assinatura=data),
+            contrato(fornecedor_documento=B, data_assinatura=data),
+        ]
+
+    def test_socio_nas_duas_antes_dos_contratos_e_alta(self, contrato, empresa):
+        emps = {
+            A: _quadro(empresa(A, socios=self.JOAO), "Sócio-Administrador", date(2015, 1, 1)),
+            B: _quadro(empresa(B, socios=self.JOAO), "Sócio", date(2023, 3, 1)),
+        }
+        [alerta] = socios_em_comum(self._cs(contrato), emps)
+        assert alerta.severidade == Severidade.ALTA
+        assert alerta.evidencias["vinculo"] == "sócio"
+        [pessoa] = alerta.evidencias["pessoas"]
+        assert pessoa["em_comum_desde"] == "2023-03-01"
+        assert "em comum desde 01/03/2023" in alerta.descricao
+
+    def test_vinculo_formado_depois_dos_contratos_cai_para_baixa(self, contrato, empresa):
+        emps = {
+            A: _quadro(empresa(A, socios=self.JOAO), "Sócio-Administrador", date(2015, 1, 1)),
+            B: _quadro(empresa(B, socios=self.JOAO), "Sócio-Administrador", date(2024, 8, 14)),
+        }
+        [alerta] = socios_em_comum(self._cs(contrato), emps)
+        assert alerta.severidade == Severidade.BAIXA
+        assert alerta.evidencias["vinculo"] == "posterior"
+        assert alerta.evidencias["pessoas"][0]["posterior_aos_contratos"] is True
+        assert "depois do último contrato (01/06/2024)" in alerta.descricao
+
+    def test_vinculo_formado_no_meio_do_periodo_conta_e_diz_quantos_antes(self, contrato, empresa):
+        cs = [
+            contrato(fornecedor_documento=A, data_assinatura=date(2024, 2, 1)),
+            contrato(fornecedor_documento=B, data_assinatura=date(2024, 6, 1)),
+        ]
+        emps = {
+            A: _quadro(empresa(A, socios=self.JOAO), "Sócio", date(2015, 1, 1)),
+            B: _quadro(empresa(B, socios=self.JOAO), "Sócio", date(2024, 4, 1)),
+        }
+        [alerta] = socios_em_comum(cs, emps)
+        assert alerta.severidade == Severidade.ALTA
+        assert "1 dos 2 contratos foram assinados antes de 01/04/2024" in alerta.descricao
+
+    def test_sem_data_de_entrada_conta_como_antes(self, contrato, empresa):
+        emps = {A: empresa(A, socios=self.JOAO), B: empresa(B, socios=self.JOAO)}
+        [alerta] = socios_em_comum(self._cs(contrato), emps)
+        assert alerta.severidade == Severidade.ALTA
+
+    def test_terceira_empresa_que_entrou_depois_nao_derruba_as_outras(self, contrato, empresa):
+        cs = [*self._cs(contrato), contrato(fornecedor_documento=C)]
+        emps = {
+            A: _quadro(empresa(A, socios=self.JOAO), "Sócio", date(2015, 1, 1)),
+            B: _quadro(empresa(B, socios=self.JOAO), "Sócio", date(2016, 1, 1)),
+            C: _quadro(empresa(C, socios=self.JOAO), "Sócio", date(2025, 1, 1)),
+        }
+        [alerta] = socios_em_comum(cs, emps)
+        assert alerta.fornecedores == [A, B]
+        assert alerta.severidade == Severidade.ALTA
+
+    def test_administrador_que_nao_e_socio_e_media(self, contrato, empresa):
+        emps = {
+            A: _quadro(empresa(A, socios=self.JOAO), "Sócio-Administrador", date(2015, 1, 1)),
+            B: _quadro(empresa(B, socios=self.JOAO), "Administrador", date(2016, 1, 1)),
+        }
+        [alerta] = socios_em_comum(self._cs(contrato), emps)
+        assert alerta.severidade == Severidade.MEDIA
+        assert "administrador(es) em comum" in alerta.titulo
+        assert "gestão em comum" in alerta.descricao
+
+    def test_dirigente_de_associacao_e_cooperativa_e_baixa(self, contrato, empresa):
+        emps = {
+            A: _quadro(empresa(A, socios=self.JOAO), "Presidente", date(2017, 5, 15)),
+            B: _quadro(empresa(B, socios=self.JOAO), "Diretor", date(2023, 3, 15)),
+        }
+        [alerta] = socios_em_comum(self._cs(contrato), emps)
+        assert alerta.severidade == Severidade.BAIXA
+        assert alerta.evidencias["vinculo"] == "dirigente"
+        assert "associações e cooperativas não têm sócios" in alerta.descricao
+
+    def test_diretor_de_sociedade_anonima_conta_como_administrador(self, contrato, empresa):
+        """A S.A. não lista acionistas no quadro da Receita, só diretoria e conselho."""
+        emps = {
+            A: _quadro(empresa(A, socios=self.JOAO), "Sócio-Administrador", date(2013, 1, 16)),
+            B: _quadro(
+                empresa(B, socios=self.JOAO, natureza_juridica="Sociedade Anônima Fechada"),
+                "Presidente",
+                date(2013, 1, 16),
+            ),
+        }
+        [alerta] = socios_em_comum(self._cs(contrato), emps)
+        assert alerta.severidade == Severidade.MEDIA
+        assert "não os acionistas" in alerta.descricao
+
+    def test_codigo_da_receita_vale_sem_descricao(self, contrato, empresa):
+        emps = {
+            A: _quadro(empresa(A, socios=self.JOAO), codigo=49),
+            B: _quadro(empresa(B, socios=self.JOAO), codigo=5),
+        }
+        [alerta] = socios_em_comum(self._cs(contrato), emps)
+        assert alerta.evidencias["vinculo"] == "administrador"
+
+    def test_papel_mais_forte_entre_as_pessoas_define_a_severidade(self, contrato, empresa):
+        socios = [("JOAO", "***1**"), ("MARIA", "***2**")]
+        emps = {A: empresa(A, socios=socios), B: empresa(B, socios=socios)}
+        emps[A].socios[0].qualificacao = emps[B].socios[0].qualificacao = "Diretor"
+        emps[A].socios[1].qualificacao = emps[B].socios[1].qualificacao = "Sócio"
+        [alerta] = socios_em_comum(self._cs(contrato), emps)
+        assert alerta.severidade == Severidade.ALTA
+
+
+@pytest.mark.parametrize(
+    ("qualificacao", "codigo", "esperado"),
+    [
+        ("Sócio-Administrador", 49, "sócio"),
+        ("Sócio", 22, "sócio"),
+        ("Titular Pessoa Física Residente ou Domiciliado no Brasil", 65, "sócio"),
+        ("Administrador", 5, "administrador"),
+        ("Diretor", 10, "dirigente"),
+        ("Presidente", 16, "dirigente"),
+        ("Procurador", 17, "dirigente"),
+        (None, 49, "sócio"),
+        (None, 5, "administrador"),
+        (None, 10, "dirigente"),
+        (None, None, None),
+    ],
+)
+def test_papel_no_quadro(qualificacao, codigo, esperado):
+    socio = Socio(nome="X", qualificacao=qualificacao, codigo_qualificacao=codigo)
+    assert papel_no_quadro(socio) == esperado
 
 
 class TestConcentracao:

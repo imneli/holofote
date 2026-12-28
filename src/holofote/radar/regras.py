@@ -22,9 +22,10 @@ import re
 import statistics
 from collections import defaultdict
 from collections.abc import Callable, Iterable
-from datetime import timedelta
+from dataclasses import dataclass
+from datetime import date, timedelta
 
-from holofote.modelos import Alerta, Contrato, Empresa, Severidade
+from holofote.modelos import Alerta, Contrato, Empresa, Severidade, Socio
 from holofote.radar.credenciamento import (
     anos_de_vigencia,
     e_credenciamento,
@@ -103,10 +104,149 @@ def _nome(doc: str, empresas: dict[str, Empresa], contratos: list[Contrato]) -> 
     return next((c.fornecedor_nome for c in contratos if c.fornecedor_documento == doc), doc)
 
 
-def _e_socio_de_fato(qualificacao: str | None) -> bool:
+# Papéis no quadro de sócios e administradores (QSA) da Receita. Pela tabela de qualificações
+# da Receita: 22 sócio, 49 sócio-administrador, 65 titular (pessoa física)... são donos; 5 é o
+# administrador que não é sócio; 10 diretor, 16 presidente, 8 conselheiro, 17 procurador...
+# dirigem ou representam, mas não são donos (associações e cooperativas nem têm sócios).
+SOCIO, ADMINISTRADOR, DIRIGENTE = "sócio", "administrador", "dirigente"
+_FORCA_DO_PAPEL = {SOCIO: 3, ADMINISTRADOR: 2, DIRIGENTE: 1}
+_CODIGOS_SOCIO = {22, 23, 24, 25, 26, 28, 29, 30, 31, 37, 38, 47, 48, 49, 50, 52, 53, 65, 74, 78}
+_CODIGOS_ADMINISTRADOR = {5, 70}
+
+
+def papel_no_quadro(socio: Socio, empresa: Empresa | None = None) -> str | None:
+    """'sócio', 'administrador' ou 'dirigente'; None quando a Receita não diz.
+
+    A descrição manda ('Sócio-Administrador' é sócio); sem ela, vale o código da tabela da
+    Receita. 'Titular' e 'Empresário' são donos; qualquer outra qualificação conhecida
+    (diretor, presidente, conselheiro, procurador, inventariante...) é dirigente.
+
+    Na sociedade anônima, o quadro da Receita não lista acionistas, só a administração
+    (diretoria e conselho, Lei 6.404/1976): ali, diretor, presidente e conselheiro contam
+    como administrador. Procurador continua dirigente.
+    """
+    q = normalizar(socio.qualificacao or "")
+    if q:
+        if "socio" in q or "titular" in q or "empresario" in q:
+            return SOCIO
+        papel = ADMINISTRADOR if "administrador" in q else DIRIGENTE
+    elif socio.codigo_qualificacao in _CODIGOS_SOCIO:
+        return SOCIO
+    elif socio.codigo_qualificacao in _CODIGOS_ADMINISTRADOR:
+        return ADMINISTRADOR
+    elif not socio.codigo_qualificacao:
+        return None
+    else:
+        papel = DIRIGENTE
+    anonima = "anonima" in normalizar((empresa.natureza_juridica if empresa else None) or "")
+    if papel == DIRIGENTE and anonima and "procurador" not in q and socio.codigo_qualificacao != 17:
+        return ADMINISTRADOR
+    return papel
+
+
+def _e_socio_de_fato(socio: Socio) -> bool:
     """'Sócio', 'Sócio-Administrador', 'Titular'... sim; 'Diretor', 'Conselheiro'... não."""
-    q = (qualificacao or "").lower()
-    return "sócio" in q or "socio" in q or "titular" in q
+    return papel_no_quadro(socio) == SOCIO
+
+
+def ultima_assinatura(contratos: Iterable[Contrato]) -> dict[str, date]:
+    """Data do último contrato assinado por fornecedor (sem data, o fornecedor não entra)."""
+    ultima: dict[str, date] = {}
+    for c in contratos:
+        if c.data_assinatura:
+            d = c.fornecedor_documento
+            ultima[d] = max(ultima.get(d, c.data_assinatura), c.data_assinatura)
+    return ultima
+
+
+@dataclass(frozen=True)
+class PessoaEmComum:
+    """A mesma pessoa (nome + trecho visível do CPF) no quadro de mais de uma empresa.
+
+    `no_quadro` traz a qualificação e a entrada em cada empresa. `empresas` são as empresas
+    em que ela já estava quando foi assinado o último contrato do grupo (`limite`): o quadro
+    da Receita é o de hoje, e quem entrou depois não ligava as empresas na época dos
+    contratos. Sem data de entrada ou sem data de contrato, a entrada conta (não dá para
+    saber, e a regra prefere não derrubar um caso verdadeiro).
+    """
+
+    chave: str
+    nome: str
+    no_quadro: dict[str, Socio]
+    papeis: dict[str, str | None]
+    empresas: frozenset[str]
+    limite: date | None
+
+    @property
+    def vigente(self) -> bool:
+        """Já ligava pelo menos duas empresas distintas na data do último contrato."""
+        return len(self.empresas) > 1 and empresas_distintas(self.empresas)
+
+    @property
+    def ligadas(self) -> frozenset[str]:
+        """As empresas que ela liga: as da época dos contratos ou, se o vínculo é posterior,
+        todas as do quadro de hoje."""
+        return self.empresas if self.vigente else frozenset(self.no_quadro)
+
+    @property
+    def papel(self) -> str:
+        """O papel mais fraco que ela tem nas empresas ligadas: sócio só se for sócio em
+        todas. Qualificação desconhecida conta como sócio (cadastros antigos)."""
+        papeis = [self.papeis[d] or SOCIO for d in self.ligadas]
+        return min(papeis, key=_FORCA_DO_PAPEL.__getitem__)
+
+    @property
+    def em_comum_desde(self) -> date | None:
+        """Quando ela passou a estar em todas as empresas ligadas (a entrada mais recente)."""
+        datas = [s.data_entrada for d in self.ligadas if (s := self.no_quadro[d]).data_entrada]
+        return max(datas) if datas else None
+
+    def descrever(self, empresas: dict[str, Empresa]) -> str:
+        """'JOÃO (sócio-administrador nas duas, em comum desde 03/02/2023)'."""
+        quals = {(self.no_quadro[d].qualificacao or "sócio").lower() for d in self.ligadas}
+        if len(quals) == 1:
+            todas = "nas duas" if len(self.ligadas) == 2 else "em todas"
+            papeis = f"{quals.pop()} {todas}"
+        else:
+            papeis = "; ".join(
+                f"{(self.no_quadro[d].qualificacao or 'sócio').lower()} em "
+                f"{empresas[d].razao_social}"
+                for d in sorted(self.ligadas)
+            )
+        if desde := self.em_comum_desde:
+            papeis += f", em comum desde {desde:%d/%m/%Y}"
+        return f"{self.nome} ({papeis})"
+
+
+def pessoas_em_comum(
+    fornecedores: Iterable[str],
+    empresas: dict[str, Empresa],
+    ultimo_contrato: dict[str, date] | None = None,
+) -> list[PessoaEmComum]:
+    """Pessoas no quadro de duas ou mais empresas distintas (CNPJ raiz diferente).
+
+    Base comum de `socios_em_comum`, `rede_entre_orgaos` e do grafo. Com `ultimo_contrato`
+    ({fornecedor: data}), separa quem já estava nas empresas na época dos contratos.
+    """
+    quadro: dict[str, dict[str, Socio]] = defaultdict(dict)
+    for doc in sorted(set(fornecedores)):
+        for s in emp.socios if (emp := empresas.get(doc)) else []:
+            quadro[s.chave].setdefault(doc, s)
+    pessoas = []
+    for chave, no_quadro in quadro.items():
+        if len(no_quadro) < 2 or not empresas_distintas(set(no_quadro)):
+            continue
+        datas = [d for doc in no_quadro if (d := (ultimo_contrato or {}).get(doc))]
+        limite = max(datas) if datas else None
+        a_tempo = frozenset(
+            doc
+            for doc, s in no_quadro.items()
+            if limite is None or s.data_entrada is None or s.data_entrada <= limite
+        )
+        nome = next(iter(no_quadro.values())).nome
+        papeis = {doc: papel_no_quadro(s, empresas.get(doc)) for doc, s in no_quadro.items()}
+        pessoas.append(PessoaEmComum(chave, nome, no_quadro, papeis, a_tempo, limite))
+    return pessoas
 
 
 # =========================================================================== cadastrais
@@ -432,7 +572,7 @@ def socio_recente(
         emp = empresas.get(doc)
         if not emp or not emp.data_inicio_atividade:
             continue
-        de_fato = [s for s in emp.socios if _e_socio_de_fato(s.qualificacao)]
+        de_fato = [s for s in emp.socios if _e_socio_de_fato(s)]
         for s in de_fato:
             if not s.data_entrada or (s.data_entrada - emp.data_inicio_atividade).days < 365:
                 continue  # sócio fundador ou empresa nova: não é "mudança"
@@ -488,44 +628,116 @@ def socio_recente(
 # =========================================================================== conluio
 
 
+_SEVERIDADE_DO_PAPEL = {SOCIO: Severidade.ALTA, ADMINISTRADOR: Severidade.MEDIA}
+_TITULO_DO_PAPEL = {
+    SOCIO: "sócio(s) em comum",
+    ADMINISTRADOR: "administrador(es) em comum",
+    DIRIGENTE: "dirigente(s) em comum",
+}
+
+
 @regra("socios_em_comum", cadastro=True)
 def socios_em_comum(contratos: list[Contrato], empresas: dict[str, Empresa]) -> list[Alerta]:
-    """Fornecedores diferentes do mesmo órgão que compartilham sócios.
+    """Fornecedores diferentes do mesmo órgão que compartilham sócios (ou quem os dirige).
 
     Pode indicar empresas "de fachada" disputando entre si para simular concorrência.
+
+    O quadro da Receita é o de hoje, com a data de entrada de cada pessoa. O vínculo só conta
+    se a pessoa já estava nas empresas quando foi assinado o último contrato delas no período
+    (a disputa acontece antes da assinatura; um contrato com o vínculo já formado basta para
+    a concorrência entre elas ter sido entre "parentes"). Vínculo formado depois de todos os
+    contratos fica como alerta baixo, com a explicação: hoje são do mesmo grupo, mas não eram
+    quando contrataram (vale acompanhar os próximos contratos).
+
+    Severidade pelo papel: sócio nas duas é alta; administrador que não é sócio em alguma
+    delas é média (gestão em comum, não necessariamente o mesmo dono); presidente, diretor,
+    conselheiro ou procurador é baixa (associações e cooperativas não têm sócios, e elegem
+    dirigentes; procurador pode ser só quem representa a empresa).
     """
     fornecedores = _por_fornecedor(contratos)
-    empresas_por_socio: dict[str, set[str]] = defaultdict(set)
-    nomes_socio: dict[str, str] = {}
-    for doc in fornecedores:
-        for s in emp.socios if (emp := empresas.get(doc)) else []:
-            empresas_por_socio[s.chave].add(doc)
-            nomes_socio[s.chave] = s.nome
-
-    # Agrupa por conjunto de empresas para não repetir o mesmo alerta por sócio.
-    grupos: dict[frozenset[str], list[str]] = defaultdict(list)
-    for chave, docs in empresas_por_socio.items():
-        if len(docs) > 1:
-            grupos[frozenset(docs)].append(nomes_socio[chave])
+    ultimo = ultima_assinatura(contratos)
+    grupos: dict[frozenset[str], list[PessoaEmComum]] = defaultdict(list)
+    for p in pessoas_em_comum(fornecedores, empresas, ultimo):
+        grupos[p.ligadas].append(p)
 
     alertas = []
-    for docs, socios in grupos.items():
-        if not empresas_distintas(docs):
-            continue  # matriz e filiais da mesma empresa
+    for docs, pessoas in grupos.items():
         nomes = sorted(empresas[d].razao_social for d in docs)
         ids = [c.id for d in sorted(docs) for c in fornecedores[d]]
+        vigentes = [p for p in pessoas if p.vigente]
+        quem = ", ".join(sorted(p.descrever(empresas) for p in vigentes or pessoas))
+        descricao = f"{', '.join(nomes)} compartilham: {quem}."
+        papel = max((p.papel for p in vigentes or pessoas), key=_FORCA_DO_PAPEL.__getitem__)
+        if vigentes:
+            severidade = _SEVERIDADE_DO_PAPEL.get(papel, Severidade.BAIXA)
+            titulo = f"{len(docs)} fornecedores do mesmo órgão com {_TITULO_DO_PAPEL[papel]}"
+            desde = min((d for p in vigentes if (d := p.em_comum_desde)), default=None)
+            datas = [c.data_assinatura for d in docs for c in fornecedores[d] if c.data_assinatura]
+            if desde and (antes := sum(d < desde for d in datas)):
+                descricao += (
+                    f" {antes} dos {len(datas)} contratos foram assinados antes de "
+                    f"{desde:%d/%m/%Y}, quando o vínculo ainda não existia."
+                )
+        else:
+            severidade = Severidade.BAIXA
+            titulo = f"{len(docs)} fornecedores do mesmo órgão com vínculo posterior aos contratos"
+            limite = max(p.limite for p in pessoas if p.limite)
+            quem_ = "essas pessoas" if len(pessoas) > 1 else "essa pessoa"
+            descricao += (
+                f" O vínculo se formou depois do último contrato ({limite:%d/%m/%Y}): quando "
+                f"os contratos foram assinados, as empresas não tinham {quem_} em comum. "
+                "Hoje são do mesmo grupo; vale acompanhar os próximos contratos."
+            )
+        if papel == ADMINISTRADOR:
+            descricao += (
+                " Administrador que não aparece como sócio responde pela empresa, mas não é "
+                "necessariamente dono (nas sociedades anônimas, o quadro da Receita lista a "
+                "diretoria e o conselho, não os acionistas): é uma gestão em comum."
+            )
+        elif papel == DIRIGENTE:
+            descricao += (
+                " Presidente, diretor, conselheiro ou procurador não é dono (associações e "
+                "cooperativas não têm sócios): é uma ligação mais fraca que sócio em comum."
+            )
+        vinculo = papel if vigentes else "posterior"
         alertas.append(
             Alerta(
                 regra="socios_em_comum",
-                severidade=Severidade.ALTA,
-                titulo=f"{len(docs)} fornecedores do mesmo órgão com sócio(s) em comum",
-                descricao=f"{', '.join(nomes)} compartilham: {', '.join(sorted(socios))}.",
+                severidade=severidade,
+                titulo=titulo,
+                descricao=descricao,
                 contratos=ids,
                 fornecedores=sorted(docs),
-                evidencias={"cnpjs": sorted(docs), "socios": sorted(socios)},
+                evidencias={
+                    "cnpjs": sorted(docs),
+                    "socios": sorted(p.nome for p in pessoas),
+                    "vinculo": vinculo,
+                    "pessoas": [_evidencia_pessoa(p) for p in sorted(pessoas, key=_nome_p)],
+                },
             )
         )
     return alertas
+
+
+def _nome_p(p: PessoaEmComum) -> str:
+    return p.nome
+
+
+def _evidencia_pessoa(p: PessoaEmComum) -> dict[str, object]:
+    return {
+        "nome": p.nome,
+        "papel": p.papel,
+        "em_comum_desde": d.isoformat() if (d := p.em_comum_desde) else None,
+        "posterior_aos_contratos": not p.vigente,
+        "quadro": {
+            doc: {
+                "qualificacao": s.qualificacao,
+                "entrada": s.data_entrada.isoformat() if s.data_entrada else None,
+            }
+            for doc, s in sorted(p.no_quadro.items())
+            if doc in p.ligadas
+        },
+    }
 
 
 # Contato compartilhado por mais empresas que isto é, quase sempre, de um contador.
@@ -865,6 +1077,10 @@ def rede_entre_orgaos(contratos: list[Contrato], empresas: dict[str, Empresa]) -
     """Grupo de empresas ligadas entre si (sócios, endereço, telefone ou e-mail) que
     fornece para VÁRIOS órgãos.
 
+    A pessoa em comum só liga as empresas se já estava no quadro de ambas quando foi
+    assinado o último contrato delas (como em `socios_em_comum`); a ligação diz o papel
+    ("sócio", "administrador" ou "dirigente").
+
     É o padrão de cartel que "roda" entre prefeituras vizinhas: as mesmas pessoas, com
     CNPJs diferentes, aparecendo como concorrentes em vários lugares. Só dispara quando
     a análise cobre mais de um órgão (comando `holofote rede`).
@@ -882,13 +1098,12 @@ def rede_entre_orgaos(contratos: list[Contrato], empresas: dict[str, Empresa]) -
     ligacoes: dict[tuple[str, str], set[str]] = defaultdict(set)
     rotulo: dict[tuple[str, str], str] = {}
     contatos_de = contatos_das_empresas(fornecedores, empresas)
+    # Pessoas: só quem já estava nas empresas na época dos contratos (ver socios_em_comum)
+    for p in pessoas_em_comum(fornecedores, empresas, ultima_assinatura(contratos)):
+        if p.vigente:
+            ligacoes[("sócio", p.chave)] = set(p.empresas)
+            rotulo[("sócio", p.chave)] = f"{p.papel} {p.nome}"
     for doc in fornecedores:
-        emp = empresas.get(doc)
-        if not emp:
-            continue
-        for s in emp.socios:
-            ligacoes[("sócio", s.chave)].add(doc)
-            rotulo[("sócio", s.chave)] = s.nome
         for par in contatos_de.get(doc, []):
             ligacoes[par].add(doc)
 
@@ -908,7 +1123,7 @@ def rede_entre_orgaos(contratos: list[Contrato], empresas: dict[str, Empresa]) -
         primeiro, *resto = sorted(docs)
         for d in resto:
             pai[raiz(d)] = raiz(primeiro)
-        usadas[primeiro].append(f"sócio {rotulo[(tipo, valor)]}" if tipo == "sócio" else tipo)
+        usadas[primeiro].append(rotulo[(tipo, valor)] if tipo == "sócio" else tipo)
 
     grupos: dict[str, set[str]] = defaultdict(set)
     for d in fornecedores:

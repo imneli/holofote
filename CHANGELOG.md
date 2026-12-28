@@ -12,6 +12,19 @@ Todas as mudanças relevantes do Holofote. O formato segue o
   ou `@` recebem um `'` na frente, para o Excel não os interpretar como fórmula.
 
 ### Alterado
+- **Sócios em comum na época dos contratos, e sócio separado de administrador**:
+  `socios_em_comum` passa a usar a data de entrada de cada pessoa no quadro da Receita. Ela só
+  liga as empresas em que já estava quando foi assinado o último contrato delas; vínculo
+  formado depois de todos os contratos vira alerta baixo, com a explicação (hoje são do mesmo
+  grupo, mas não eram quando contrataram), e o texto diz quantos contratos são anteriores ao
+  vínculo. A qualificação (descrição e código da Receita, agora guardado no cadastro) separa
+  sócio (alta), administrador que não é sócio (média, "gestão em comum"; na sociedade
+  anônima, que não lista acionistas, diretor e conselheiro contam como administrador) e
+  presidente, diretor, conselheiro ou procurador (baixa; associações e cooperativas não têm
+  sócios). O
+  alerta ganha `vinculo` e `pessoas` nas evidências. `rede_entre_orgaos` e o grafo usam o
+  mesmo critério, e a ligação diz o papel. São os dois padrões da segunda medição de precisão
+  (pessoa que entrou na segunda empresa depois dos contratos; dirigentes, não sócios).
 - `--csv` usa `;` como separador, para abrir com dois cliques no Excel em português, e as
   listas de fornecedores e contratos passam a ser separadas por `, `. Quem lê o arquivo com um
   script precisa ajustar o separador.
