@@ -195,8 +195,8 @@ acréscimo de 147% em contrato com consórcio público, descrito no termo como i
 serviços. Os 2 falsos positivos:
 
 - **Reajuste somado ao acréscimo.** O PNCP registrou o apostilamento de reajuste com valor
-  zero e o aditivo seguinte com o novo total menos o valor original; o termo diz "acréscimo de
-  19,22% do valor atualizado". Erro de registro, que o radar não tem como separar sem ler o
+  zero e o aditivo seguinte com o novo total menos o valor original; o termo diz que o acréscimo é de
+  cerca de 20% "do valor atualizado". Erro de registro, que o radar não tem como separar sem ler o
   arquivo.
 - **Repintura e impermeabilização de um estádio** tratadas com limite de 25%: é recuperação
   de edifício existente (reforma), limite de 50%, e o acréscimo de 36% cabe nele.
