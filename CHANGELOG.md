@@ -21,6 +21,29 @@ Todas as mudanças relevantes do Holofote. O formato segue o
   (o contrato publicado junto com o seu empenho conta uma vez) e, se só houver empenhos,
   nenhum vira `valor_atipico`. A descrição do alerta avisa; as evidências ganham
   `valor_inicial_usado`, `total_repetido_fora` e, em `valor_atipico`, `valor_publicado`.
+- **Sócios em comum na época dos contratos, e sócio separado de administrador**:
+  `socios_em_comum` passa a usar a data de entrada de cada pessoa no quadro da Receita. Ela só
+  liga as empresas em que já estava quando foi assinado o último contrato delas; vínculo
+  formado depois de todos os contratos vira alerta baixo, com a explicação (hoje são do mesmo
+  grupo, mas não eram quando contrataram), e o texto diz quantos contratos são anteriores ao
+  vínculo. A qualificação (descrição e código da Receita, agora guardado no cadastro) separa
+  sócio (alta), administrador que não é sócio (média, "gestão em comum"; na sociedade
+  anônima, que não lista acionistas, diretor e conselheiro contam como administrador) e
+  presidente, diretor, conselheiro ou procurador (baixa; associações e cooperativas não têm
+  sócios). O
+  alerta ganha `vinculo` e `pessoas` nas evidências. `rede_entre_orgaos` e o grafo usam o
+  mesmo critério, e a ligação diz o papel. São os dois padrões da segunda medição de precisão
+  (pessoa que entrou na segunda empresa depois dos contratos; dirigentes, não sócios).
+- `fracionamento` soma as dispensas por **unidade gestora** (Lei 14.133/2021, art. 75, §1º,
+  I), não mais pelo CNPJ inteiro do órgão: dispensas do gabinete, de um fundo e de uma
+  secretaria, cada um com a sua unidade no PNCP, não se somam. Sem unidade no PNCP, a soma
+  continua pelo órgão. A unidade entra na descrição, nas evidências (`unidade_codigo`,
+  `unidade_nome`) e no "Como conferir". Reaplicada aos 5 alertas rotulados da segunda
+  medição, sai o inconclusivo que juntava quatro unidades e ficam os 2 confirmados. Separar
+  naturezas diferentes (remédio x material hospitalar) não foi possível: o PNCP não traz
+  código de catálogo nos itens (explicado em `docs/regras-do-radar.md`).
+- Os contratos do PNCP passam a guardar a unidade do órgão que os assinou
+  (`Contrato.unidade_codigo` e `unidade_nome`).
 - `--csv` usa `;` como separador, para abrir com dois cliques no Excel em português, e as
   listas de fornecedores e contratos passam a ser separadas por `, `. Quem lê o arquivo com um
   script precisa ajustar o separador.

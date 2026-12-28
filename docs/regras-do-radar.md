@@ -23,6 +23,10 @@ Só dispara na análise regional (`holofote rede`). Junta as empresas ligadas po
 endereço, telefone ou e-mail (com ligações transitivas: A–B pelo sócio e B–C pelo
 telefone formam um grupo só) e aponta os grupos que fornecem para mais de um órgão.
 
+A pessoa em comum segue o mesmo critério de `socios_em_comum`: só liga as empresas em que
+já estava quando foi assinado o último contrato delas, e a ligação diz o papel ("sócio",
+"administrador" ou "dirigente"). O grafo do relatório usa o mesmo critério.
+
 Severidade **alta** quando o grupo atua em 3 ou mais órgãos, ou quando duas empresas do
 grupo fornecem para o **mesmo** órgão em pelo menos dois órgãos. É o padrão de
 concorrência simulada que se repete de prefeitura em prefeitura.
@@ -30,13 +34,41 @@ concorrência simulada que se repete de prefeitura em prefeitura.
 **Falsos positivos conhecidos:** grupos econômicos legítimos com atuação regional. Atuar
 em vários municípios é legal; o que pesa é aparecerem como concorrentes.
 
-## `socios_em_comum` (alta)
-Fornecedores diferentes do mesmo órgão com pelo menos um sócio em comum (nome + trecho
-visível do CPF, para reduzir homônimos). Pode indicar concorrência simulada.
+## `socios_em_comum` (alta com sócio; média com administrador; baixa com dirigente ou vínculo posterior)
+Fornecedores diferentes do mesmo órgão com pelo menos uma pessoa em comum no quadro de sócios
+e administradores da Receita (nome + trecho visível do CPF, para reduzir homônimos). Pode
+indicar concorrência simulada.
+
+**Na época dos contratos.** A Receita mostra o quadro de hoje, com a data de entrada de cada
+pessoa. A pessoa só liga as empresas em que já estava quando foi assinado o último contrato
+delas no período: a disputa acontece antes da assinatura, e basta um contrato assinado com o
+vínculo já formado para a concorrência entre elas ter sido entre empresas ligadas. Quando parte
+dos contratos é anterior ao vínculo, o texto diz quantos. Quando o vínculo se formou depois de
+todos os contratos (alguém que entrou na segunda empresa meses depois), o alerta fica **baixo**
+e diz isso: hoje são do mesmo grupo, mas não eram quando contrataram; vale acompanhar os
+próximos contratos. Uma terceira empresa em que a pessoa entrou depois não derruba a ligação
+entre as outras duas. Sem data de entrada, a entrada conta como anterior (não dá para saber).
+
+**Sócio, administrador ou dirigente.** O quadro da Receita traz também quem dirige a empresa
+sem ser dono. A qualificação (descrição e código da tabela da Receita) decide o papel:
+- **sócio** (sócio, sócio-administrador, titular, empresário) em todas as empresas: **alta**;
+- **administrador** que não é sócio em alguma delas: **média**. Responde pela empresa, mas não
+  é necessariamente dono: é uma gestão em comum. Na sociedade anônima, o quadro da Receita não
+  lista acionistas, só diretoria e conselho (Lei 6.404/1976), então ali diretor, presidente e
+  conselheiro contam como administrador;
+- **dirigente** (presidente, diretor, conselheiro, procurador...): **baixa**. Associações e
+  cooperativas não têm sócios e elegem dirigentes; procurador pode ser só quem representa a
+  empresa.
+
+Com várias pessoas em comum, vale o papel mais forte entre elas; o papel de cada pessoa é o
+mais fraco que ela tem nas empresas (sócio só se for sócio em todas).
 
 **Ignora:** matriz e filial (mesmo CNPJ raiz).
 **Falsos positivos conhecidos:** grupos econômicos legítimos, sobretudo grandes empresas
 e seguradoras.
+**Limite:** quem saiu do quadro antes da consulta não aparece (a Receita não guarda o
+histórico na base aberta), e uma empresa que é sócia da outra, sem pessoa em comum, ainda não
+é ligação.
 
 ## `contato_em_comum` (alta com endereço, ou com 2+ tipos de contato em comum; média caso contrário)
 Mesmo endereço (CEP + logradouro + número), telefone ou e-mail na Receita. Quando, no
@@ -53,9 +85,15 @@ Na segunda medição de precisão, 3 dos 10 alertas conferidos eram salas difere
 prédio: foi o que levou a comparar o complemento.
 
 ## `fracionamento` (alta / média / baixa)
-Duas ou mais **dispensas** separadas com o mesmo fornecedor, mesma categoria e mesmo
-ano, cada uma abaixo do limite do art. 75 da Lei 14.133/2021, mas que somadas passam
-do limite.
+Duas ou mais **dispensas** separadas da mesma **unidade gestora** com o mesmo fornecedor,
+mesma categoria e mesmo ano, cada uma abaixo do limite do art. 75 da Lei 14.133/2021, mas
+que somadas passam do limite.
+
+**Unidade gestora:** a lei soma o que for despendido "pela respectiva unidade gestora"
+(art. 75, §1º, I). A regra usa a unidade do órgão que assinou o contrato no PNCP
+(`unidadeOrgao.codigoUnidade`: gabinete, fundo de saúde, secretaria de educação...).
+Dispensas de unidades diferentes do mesmo CNPJ não se somam. Quando o PNCP não traz a
+unidade, a soma é pelo órgão (CNPJ). A unidade aparece na descrição e no "Como conferir".
 
 Como o endpoint de contratos não traz a modalidade, o Holofote consulta a compra de
 origem **só dos casos suspeitos**:
@@ -66,11 +104,21 @@ origem **só dos casos suspeitos**:
 - dispensa confirmada → média, ou alta com 3+ dispensas somando mais de 2× o limite;
 - modalidade não verificada → baixa.
 
-**Limites:** os valores de cada ano ficam em `radar/limites.py`. A categoria do PNCP
-("Compras", "Serviços") é ampla, então confira se os objetos são de fato da mesma natureza.
-A lei soma por **unidade gestora** (art. 75, §1º, I) e a regra soma pelo CNPJ do órgão:
-dispensas de fundos ou secretarias que são unidades gestoras próprias podem não passar do
-limite cada uma.
+**Limites:** os valores de cada ano ficam em `radar/limites.py`. A unidade do PNCP é um
+cadastro do órgão, não a unidade orçamentária: uma prefeitura que publica tudo numa unidade
+só continua com os fundos somados ao gabinete. Na segunda medição de precisão, separar por
+unidade tirou o alerta inconclusivo que juntava quatro unidades e não mexeu nos confirmados.
+
+**Natureza do objeto:** a categoria do PNCP ("Compras", "Serviços") é ampla, então confira
+se os objetos são de fato da mesma natureza (o §1º soma "objetos de mesma natureza", do
+mesmo ramo de atividade). A regra não separa, por exemplo, medicamento de material
+hospitalar porque o PNCP não traz um sinal estruturado para isso: nos itens das dispensas
+conferidas na segunda medição (166 itens), o código de catálogo (CATMAT/CATSER), o NCM e a
+classificação do catálogo vieram vazios em todos, e a categoria do item era sempre "Não se
+aplica"; na investigação de preços, só 3,3% dos itens tinham código, e de catálogo próprio
+da prefeitura ([investigacao-precos.md](investigacao-precos.md)). Separar pelo texto do
+objeto erraria nos objetos genéricos ("aquisição de materiais"), então fica para quem
+confere.
 
 ## `mei_acima_do_limite` (média, ou alta acima de 2× o limite)
 MEI com contratos de um único órgão, num único ano, acima do faturamento máximo do MEI

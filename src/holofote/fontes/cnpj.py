@@ -31,6 +31,7 @@ def empresa_de_brasilapi(bruto: dict[str, Any]) -> Empresa:
             nome=s.get("nome_socio") or "",
             documento_mascarado=s.get("cnpj_cpf_do_socio") or None,
             qualificacao=s.get("qualificacao_socio"),
+            codigo_qualificacao=s.get("codigo_qualificacao_socio") or None,
             data_entrada=_data(s.get("data_entrada_sociedade")),
         )
         for s in bruto.get("qsa") or []

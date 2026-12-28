@@ -197,20 +197,30 @@ GUIAS: dict[str, Guia] = {
         ),
     ),
     "socios_em_comum": Guia(
-        verifica="Se fornecedores diferentes do mesmo órgão têm pelo menos um sócio em comum "
-        "(mesmo nome e mesmo trecho visível do CPF).",
+        verifica="Se fornecedores diferentes do mesmo órgão têm pelo menos uma pessoa em comum "
+        "no quadro de sócios e administradores (mesmo nome e mesmo trecho visível do CPF), e "
+        "se ela já estava nas empresas quando os contratos foram assinados.",
         por_que="Empresas do mesmo dono disputando a mesma licitação não concorrem de "
         "verdade: a disputa pode ter sido só de fachada.",
-        caminho=(_CONTRATOS, ("Sócios de cada empresa", "receita")),
+        caminho=(_CONTRATOS, ("Sócios, qualificação e data de entrada de cada um", "receita")),
         conferir=(
-            "Consultar o quadro de sócios de cada CNPJ na Receita.",
+            "Consultar o quadro de sócios de cada CNPJ na Receita: a qualificação de cada pessoa "
+            "(sócio, administrador, diretor, presidente) e a data de entrada.",
+            "Comparar a data de entrada com a data dos contratos e da sessão da licitação: se a "
+            "pessoa entrou depois, as empresas não eram ligadas quando disputaram.",
             "Ver na ata da sessão e no mapa de lances se as empresas disputaram o mesmo processo.",
             "Comparar as propostas: mesmo formato, mesmos erros, valores em escada.",
+            "Para saber quem estava no quadro numa data passada, pedir na Junta Comercial a "
+            "ficha cadastral ou as alterações do contrato social.",
         ),
         alternativas=(
             "Grupos econômicos legítimos, sobretudo grandes empresas e seguradoras.",
             "Homônimos: o CPF da Receita vem mascarado, então nome igual pode ser outra pessoa.",
             "Empresas que nunca disputaram o mesmo processo (cada uma num objeto diferente).",
+            "Administrador ou dirigente em comum não é dono em comum: associações e cooperativas "
+            "não têm sócios, e administrador contratado pode gerir mais de uma empresa. A regra "
+            "dá severidade menor a esses casos.",
+            "Vínculo formado depois dos contratos: a regra já rebaixa para baixa e diz isso.",
             "A regra já ignora matriz e filial (mesmo CNPJ raiz).",
         ),
     ),
@@ -235,9 +245,9 @@ GUIAS: dict[str, Guia] = {
         ),
     ),
     "fracionamento": Guia(
-        verifica="Se o órgão fez duas ou mais dispensas separadas com o mesmo fornecedor, na "
-        "mesma categoria e no mesmo ano, cada uma abaixo do limite de dispensa (Lei "
-        "14.133/2021, art. 75), mas que somadas passam do limite.",
+        verifica="Se a mesma unidade gestora do órgão fez duas ou mais dispensas separadas com "
+        "o mesmo fornecedor, na mesma categoria e no mesmo ano, cada uma abaixo do limite de "
+        "dispensa (Lei 14.133/2021, art. 75), mas que somadas passam do limite.",
         por_que="Dividir uma compra em partes menores pode evitar a licitação, que seria "
         "obrigatória para o valor total.",
         caminho=(
@@ -246,7 +256,8 @@ GUIAS: dict[str, Guia] = {
             ("Limite de dispensa do ano (decreto de atualização, em radar/limites.py)", "pncp"),
         ),
         conferir=(
-            "Abrir cada contrato no PNCP e ver se os objetos são de fato da mesma natureza.",
+            "Abrir cada contrato no PNCP e ver se os objetos são da mesma natureza (material "
+            "hospitalar e medicamento podem não ser).",
             "Ver a justificativa de cada dispensa e as datas: foram previsíveis juntas?",
             "Consultar o plano de contratações anual do órgão.",
         ),
@@ -254,8 +265,9 @@ GUIAS: dict[str, Guia] = {
             'A categoria do PNCP ("Compras", "Serviços") é ampla: objetos diferentes podem '
             "cair na mesma.",
             "Necessidades que surgiram em momentos diferentes e não eram previsíveis.",
-            "A lei soma por unidade gestora: dispensas de fundos ou secretarias diferentes "
-            "podem não passar do limite cada uma.",
+            "A regra soma por unidade do órgão no PNCP (a unidade gestora da lei). Se a "
+            "prefeitura cadastra tudo numa unidade só, fundos com gestão própria continuam "
+            "somados.",
             "A regra já descarta pregões, concorrências (como empenhos de registro de "
             "preços) e dispensas que não são por valor (emergência, por exemplo); com a "
             "modalidade não verificada, o alerta é de severidade baixa.",
@@ -681,6 +693,13 @@ def detalhes(alerta: Alerta) -> list[str]:
             f"Soma {formatar_reais(ev['soma'])} em {ev.get('processos')} processos; limite de "
             f"dispensa {formatar_reais(ev.get('limite_dispensa', 0))} "
             f"(valores de {ev.get('limite_referencia_ano')})."
+            + (
+                f" Unidade: {ev.get('unidade_nome') or ev['unidade_codigo']}."
+                if ev.get("unidade_codigo")
+                else " Sem unidade no PNCP: soma pelo órgão."
+                if "unidade_codigo" in ev
+                else ""
+            )
         )
     elif r == "contrato_fora_do_pncp":
         saida.append(

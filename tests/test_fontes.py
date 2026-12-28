@@ -21,7 +21,13 @@ PNCP_ITEM = {
     "orgaoEntidade": {"cnpj": "44705055000172", "razaoSocial": "FUNDO MUNICIPAL DE CULTURA"},
     "sequencialContrato": 10,
     "tipoPessoa": "PJ",
-    "unidadeOrgao": {"codigoIbge": "4203006", "municipioNome": "Caçador", "ufSigla": "SC"},
+    "unidadeOrgao": {
+        "codigoIbge": "4203006",
+        "codigoUnidade": "0042",
+        "municipioNome": "Caçador",
+        "nomeUnidade": "FUNDO MUNICIPAL DE CULTURA",
+        "ufSigla": "SC",
+    },
     "valorGlobal": 15000.0,
     "valorInicial": 15000.0,
 }
@@ -35,6 +41,12 @@ def test_converte_contrato_pncp():
     assert c.uf == "SC" and c.municipio == "Caçador"
     assert c.url == "https://pncp.gov.br/app/contratos/44705055000172/2024/10"
     assert c.fornecedor_e_empresa
+    assert c.unidade_codigo == "0042" and c.unidade_nome == "FUNDO MUNICIPAL DE CULTURA"
+
+
+def test_contrato_sem_unidade():
+    c = contrato_de_pncp(PNCP_ITEM | {"unidadeOrgao": {"codigoUnidade": " ", "nomeUnidade": ""}})
+    assert c.unidade_codigo is None and c.unidade_nome is None
 
 
 def test_valor_global_zero_cai_para_valor_inicial():
@@ -83,7 +95,15 @@ def test_converte_empresa_brasilapi():
             "descricao_situacao_cadastral": "ATIVA",
             "data_exclusao_do_mei": "2023-12-31",
             "complemento": " SALA 101 ",
-            "qsa": [{"nome_socio": "JOAO", "cnpj_cpf_do_socio": "***123456**"}],
+            "qsa": [
+                {
+                    "nome_socio": "JOAO",
+                    "cnpj_cpf_do_socio": "***123456**",
+                    "qualificacao_socio": "Administrador",
+                    "codigo_qualificacao_socio": 5,
+                    "data_entrada_sociedade": "2023-03-15",
+                }
+            ],
             "cnaes_secundarios": [{"codigo": 4771701, "descricao": "Farmácia"}],
         }
     )
@@ -94,6 +114,8 @@ def test_converte_empresa_brasilapi():
     assert sem_secundario.cnaes_secundarios == []
     assert e.data_inicio_atividade == date(2024, 5, 1)
     assert e.socios[0].chave == "JOAO|***123456**"
+    assert e.socios[0].codigo_qualificacao == 5
+    assert e.socios[0].data_entrada == date(2023, 3, 15)
     assert e.cnae_codigo == "4644301"
     assert e.data_exclusao_mei == date(2023, 12, 31)
     assert sem_secundario.data_exclusao_mei is None

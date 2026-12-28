@@ -9,6 +9,7 @@ from holofote.demo import relatorio_demo, relatorio_regional_demo
 from holofote.explicacao import (
     FONTES,
     GUIAS,
+    detalhes,
     explicar,
     explicar_alerta,
     links,
@@ -129,6 +130,26 @@ def test_diario_do_querido_diario_vira_link():
         evidencias={"diario": "https://data.queridodiario.ok.org.br/9999999/2024-01-01/x.pdf"},
     )
     assert any("queridodiario" in x.url for x in links(a))
+
+
+def test_detalhe_do_fracionamento_mostra_a_unidade():
+    base = {"soma": 80_000.0, "processos": 2, "limite_dispensa": 62_725.59}
+
+    def alerta(**ev) -> Alerta:
+        return Alerta(
+            regra="fracionamento",
+            severidade=Severidade.MEDIA,
+            titulo="t",
+            descricao="d",
+            evidencias=base | ev,
+        )
+
+    [linha] = detalhes(alerta(unidade_codigo="10", unidade_nome="FUNDO DE TESTE"))
+    assert linha.endswith("Unidade: FUNDO DE TESTE.")
+    [linha] = detalhes(alerta(unidade_codigo=None, unidade_nome=None))
+    assert linha.endswith("soma pelo órgão.")
+    [linha] = detalhes(alerta())  # análise salva antes da unidade gestora
+    assert "nidade" not in linha
 
 
 def test_texto_do_terminal_tem_todas_as_partes():

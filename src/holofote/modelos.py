@@ -27,6 +27,12 @@ class Contrato(BaseModel):
     uf: str | None = None
     municipio: str | None = None
     codigo_ibge: str | None = None
+    unidade_codigo: str | None = Field(
+        default=None,
+        description="Unidade do órgão que assinou o contrato (unidadeOrgao.codigoUnidade): "
+        "gabinete, fundo, secretaria. É a unidade gestora que a lei usa para somar dispensas",
+    )
+    unidade_nome: str | None = Field(default=None, description="unidadeOrgao.nomeUnidade")
     fornecedor_documento: str = Field(description="CNPJ ou CPF do fornecedor")
     fornecedor_nome: str
     tipo_pessoa: str | None = Field(default=None, description="PJ, PF ou PE (estrangeiro)")
@@ -78,7 +84,12 @@ class Socio(BaseModel):
     nome: str
     documento_mascarado: str | None = None
     qualificacao: str | None = None
-    data_entrada: date | None = None
+    codigo_qualificacao: int | None = Field(
+        default=None, description="Código da qualificação na tabela da Receita (49 = sócio-adm.)"
+    )
+    data_entrada: date | None = Field(
+        default=None, description="Entrada no quadro desta empresa (data_entrada_sociedade)"
+    )
 
     @property
     def chave(self) -> str:

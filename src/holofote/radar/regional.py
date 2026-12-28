@@ -24,7 +24,7 @@ from holofote.radar.aditivos import ORCAMENTO_REDE
 from holofote.radar.analise import PESOS, coletar, juntas, montar_relatorio
 from holofote.radar.coleta import Coleta, Fila, conferir_termos
 from holofote.radar.grafo import montar_grafo
-from holofote.radar.regras import rede_entre_orgaos
+from holofote.radar.regras import rede_entre_orgaos, ultima_assinatura
 from holofote.util import so_digitos
 
 MAXIMO_ORGAOS = 15
@@ -136,7 +136,13 @@ def montar_regional(
         ranking=ranking,
         alertas_rede=alertas_rede,
         grupos=montar_grupos(alertas_rede, contratos, nomes),
-        grafo=montar_grafo(na_rede, empresas, ranking, orgaos=orgaos_por_fornecedor),
+        grafo=montar_grafo(
+            na_rede,
+            empresas,
+            ranking,
+            orgaos=orgaos_por_fornecedor,
+            ultimo_contrato=ultima_assinatura(contratos),
+        ),
         relatorios=relatorios,
         cnpjs_nao_verificados=sorted({f for col in coletas for f in col.falhas}),
         termos_nao_verificados=sorted({t for col in coletas for t in col.termos_nao_verificados}),
