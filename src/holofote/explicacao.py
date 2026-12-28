@@ -119,7 +119,8 @@ GUIAS: dict[str, Guia] = {
             "Consultar o CNPJ na Receita e conferir o capital social.",
             "Ver se o edital exigia capital mínimo, patrimônio líquido ou garantia, e o que a "
             "empresa apresentou.",
-            "Somar os contratos no PNCP: o valor contratado pode não ter sido todo pago.",
+            "Somar os contratos no PNCP: o valor contratado pode não ter sido todo pago. Em "
+            "empenhos, somar o valor de cada nota de empenho, não o total da compra.",
             "Em credenciamento, ler a cláusula de valor do contrato: o valor publicado pode ser "
             "o de todos os credenciados juntos.",
         ),
@@ -288,12 +289,17 @@ GUIAS: dict[str, Guia] = {
             "Abrir o contrato no PNCP e ver o objeto, a quantidade e o prazo.",
             "Ver a pesquisa de preços que embasou o valor estimado (Lei 14.133/2021, art. 23).",
             "Comparar com contratos de objeto parecido em outros órgãos.",
+            "Em empenho, conferir o valor na nota de empenho: há órgãos que repetem em cada "
+            "empenho o total da compra no PNCP.",
         ),
         alternativas=(
             "Categorias amplas misturam itens baratos e caros (a categoria do PNCP não é o "
             "objeto).",
             "Contrato de vários anos ou de vários lotes comparado com contratos menores.",
             "Erro de digitação no valor publicado no PNCP.",
+            "Empenho publicado com o total da compra. A regra já usa o valor inicial quando "
+            "vários empenhos do mesmo fornecedor repetem o total, mas não quando o total "
+            "aparece num empenho só.",
         ),
     ),
     "rede_entre_orgaos": Guia(

@@ -151,9 +151,9 @@ o radar diz. Esta etapa troca regra nova por uso real.
 - [x] `contato_em_comum` separa salas diferentes do mesmo prédio e `fracionamento` descarta
       dispensas que não são por valor (emergência etc.), os dois falsos positivos corrigíveis
       da segunda medição
-- [ ] Valor atípico (e capital/MEI): quando vários empenhos da mesma compra e do mesmo
+- [x] Valor atípico (e capital/MEI): quando vários empenhos da mesma compra e do mesmo
       fornecedor repetem o total da compra, usar o valor inicial de cada um (falso positivo
-      da segunda medição)
+      da segunda medição); sem ele, o total entra uma vez na soma do fornecedor
 - [ ] Fracionamento por unidade gestora (art. 75, §1º, I), não só pelo CNPJ do órgão
 - [ ] Sócios em comum: considerar a data de entrada no quadro (vínculo formado depois dos
       contratos) e separar administradores e dirigentes de sócios

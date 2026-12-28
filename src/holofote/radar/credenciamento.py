@@ -1,4 +1,5 @@
-"""Credenciamentos e contratos de vários anos: quando o valor publicado não é o da empresa.
+"""Credenciamentos, empenhos com o total da compra e contratos de vários anos: quando o
+valor publicado não é o da empresa.
 
 Num **credenciamento** (Lei 14.133/2021, art. 79; contratação por inexigibilidade, art. 74,
 IV), a prefeitura habilita todos os interessados que cumprem o edital e divide a demanda
@@ -20,12 +21,34 @@ credenciamento inteiro** o que os dados estruturados do PNCP mostram, sem ler te
 
 O que não passa nesse filtro continua na conta, e o alerta avisa que é credenciamento, para
 quem confere olhar a cláusula de valor.
+
+**Empenhos que repetem o total da compra.** Alguns órgãos publicam cada nota de empenho como
+um "contrato" no PNCP e repetem, no valor global (`valorGlobal`) e na parcela de cada
+empenho, o total da compra; o valor de cada empenho só aparece no valor inicial
+(`valorInicial`). Foi um falso positivo de `valor_atipico` na segunda medição de precisão:
+dois empenhos da mesma compra e do mesmo fornecedor, cada um com o total da compra, que
+juntos valiam esse total uma vez. O radar trata o padrão só pelos dados estruturados, de
+forma conservadora: dois ou mais contratos da mesma compra, do mesmo fornecedor e com o
+mesmo valor global, e então
+
+- se os valores iniciais deles **somam exatamente esse valor global**, cada um passa a valer
+  o seu valor inicial (o valor global é o total repetido; os valores iniciais o repartem);
+- se não somam, mas o valor global é o **total da compra** (estimado ou homologado), o total
+  entra **uma vez** nas somas do fornecedor e as repetições ficam fora da conta. É o que o
+  fornecedor pode ter recebido daquela compra. Fica na conta o contrato que não é empenho,
+  se houver (órgãos que publicam o contrato e também a nota de empenho dele, com o mesmo
+  valor); se só houver empenhos, o valor de cada um não é conhecido e nenhum vira
+  `valor_atipico`.
+
+Valores iguais que não são o total da compra (parcelas mensais do mesmo valor, por exemplo)
+continuam na conta como estão.
 """
 
 from __future__ import annotations
 
 import re
 from collections import defaultdict
+from dataclasses import dataclass, field
 from datetime import date
 
 from holofote.modelos import Contrato
@@ -84,6 +107,106 @@ def valores_compartilhados(contratos: list[Contrato]) -> set[str]:
         if outros or homologado >= 2 * c.valor_global - _TOLERANCIA:
             ids.add(c.id)
     return ids
+
+
+def _mesma_compra_e_valor(contratos: list[Contrato]) -> list[list[Contrato]]:
+    """Grupos de dois ou mais contratos da mesma compra, do mesmo fornecedor e com o mesmo
+    valor global."""
+    grupos: dict[tuple[str, str, float], list[Contrato]] = defaultdict(list)
+    for c in contratos:
+        if c.compra_id and c.valor_global > 0:
+            grupos[(c.compra_id, c.fornecedor_documento, round(c.valor_global, 2))].append(c)
+    return [cs for cs in grupos.values() if len(cs) >= 2]
+
+
+@dataclass
+class TotalRepetido:
+    """O que `total_repetido` encontrou (ids de contratos)."""
+
+    corrigidos: dict[str, float] = field(default_factory=dict)
+    """Valor inicial de cada contrato do grupo, quando os valores iniciais repartem o total."""
+    repetidos: set[str] = field(default_factory=set)
+    """Repetem o valor de outro contrato do grupo e ficam fora da conta."""
+    so_o_total: set[str] = field(default_factory=set)
+    """Os que ficam na conta, uma vez por grupo, com o total da compra, quando o grupo só tem
+    empenhos: o total é do fornecedor, mas não é o valor de um empenho."""
+
+
+def _empenho(c: Contrato) -> bool:
+    return normalizar(c.tipo or "").startswith("empenho")
+
+
+def total_repetido(contratos: list[Contrato]) -> TotalRepetido:
+    """Contratos (empenhos, quase sempre) que repetem o total da compra no valor global.
+
+    Ver o módulo. Quando os valores iniciais não repartem o total, o grupo entra uma vez: fica
+    um contrato (o que não é empenho, se houver: é o contrato publicado junto com o seu
+    empenho) e os outros saem da conta.
+    """
+    achado = TotalRepetido()
+    for cs in _mesma_compra_e_valor(contratos):
+        total = cs[0].valor_global
+        iniciais = [c.valor_inicial or 0.0 for c in cs]
+        if all(v > 0 for v in iniciais) and abs(sum(iniciais) - total) <= _TOLERANCIA * len(cs):
+            achado.corrigidos.update((c.id, v) for c, v in zip(cs, iniciais, strict=True))
+            continue
+        compra = {t for c in cs for t in (c.compra_valor_estimado, c.compra_valor_homologado)}
+        if not any(_igual(total, t) for t in compra):
+            continue  # valores iguais, mas não o total da compra: parcelas, por exemplo
+        fica = min(cs, key=lambda c: (_empenho(c), c.id))
+        achado.repetidos.update(c.id for c in cs if c.id != fica.id)
+        if _empenho(fica):
+            achado.so_o_total.add(fica.id)
+    return achado
+
+
+@dataclass
+class Valores:
+    """Os contratos com o valor que é de cada empresa, para as regras de valor e o ranking."""
+
+    contados: list[Contrato]
+    """Contratos que entram na conta, com `valor_global` já corrigido (valor inicial no lugar
+    do total da compra repetido)."""
+    credenciamentos: list[Contrato] = field(default_factory=list)
+    """Fora da conta: o valor publicado é o do credenciamento inteiro."""
+    repetidos: list[Contrato] = field(default_factory=list)
+    """Fora da conta: repetem o total da compra de outro contrato do mesmo fornecedor, que
+    entra uma vez."""
+    publicados: dict[str, float] = field(default_factory=dict)
+    """Valor publicado no PNCP dos contratos que entram com o valor inicial."""
+    so_o_total: set[str] = field(default_factory=set)
+    """Empenhos que entram uma vez com o total da compra, sem o valor de cada empenho: contam
+    nas somas do fornecedor, mas não viram `valor_atipico`."""
+
+    def fora(self, doc: str) -> list[Contrato]:
+        """Contratos do fornecedor que ficaram fora da conta."""
+        return [c for c in self.credenciamentos + self.repetidos if c.fornecedor_documento == doc]
+
+    def credenciamentos_no_total(self) -> float:
+        """O que os credenciamentos inteiros valem no total do órgão: cada um entra uma vez."""
+        return sum(
+            v for _, v in {(c.compra_id, round(c.valor_global, 2)) for c in self.credenciamentos}
+        )
+
+
+def valores_para_regras(contratos: list[Contrato]) -> Valores:
+    """Separa e corrige o valor dos contratos cujo valor publicado não é o da empresa:
+    credenciamento inteiro (fora), total da compra repetido com valores iniciais que o
+    repartem (corrigido) ou sem eles (entra uma vez). Ver o módulo."""
+    credenciados = valores_compartilhados(contratos)
+    achado = total_repetido([c for c in contratos if c.id not in credenciados])
+    valores = Valores(contados=[], so_o_total=achado.so_o_total)
+    for c in contratos:
+        if c.id in credenciados:
+            valores.credenciamentos.append(c)
+        elif c.id in achado.repetidos:
+            valores.repetidos.append(c)
+        elif (inicial := achado.corrigidos.get(c.id)) is not None:
+            valores.publicados[c.id] = c.valor_global
+            valores.contados.append(c.model_copy(update={"valor_global": inicial}))
+        else:
+            valores.contados.append(c)
+    return valores
 
 
 def anos_de_vigencia(c: Contrato) -> float | None:
