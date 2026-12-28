@@ -6,6 +6,16 @@ Todas as mudanças relevantes do Holofote. O formato segue o
 
 ## [Não lançado]
 
+### Adicionado
+- `--csv` ganhou as colunas `orgao` (de onde veio cada alerta na análise regional; `rede` nos
+  alertas da rede) e `descricao` (a explicação do alerta). Textos que começam com `=`, `+`, `-`
+  ou `@` recebem um `'` na frente, para o Excel não os interpretar como fórmula.
+
+### Alterado
+- `--csv` usa `;` como separador, para abrir com dois cliques no Excel em português, e as
+  listas de fornecedores e contratos passam a ser separadas por `, `. Quem lê o arquivo com um
+  script precisa ajustar o separador.
+
 ## [0.8.2] - 2026-12-25
 
 ### Adicionado

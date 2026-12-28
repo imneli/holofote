@@ -197,29 +197,37 @@ def _saidas(cmd: argparse.ArgumentParser) -> None:
     )
 
 
+def _texto_csv(valor: str) -> str:
+    """Impede que o Excel interprete como fórmula um texto vindo de dados externos.
+
+    Veja https://owasp.org/www-community/attacks/CSV_Injection."""
+    return f"'{valor}" if valor.startswith(("=", "+", "-", "@")) else valor
+
+
 def _salvar_csv(caminho: str, rel: Relatorio | RelatorioRegional) -> None:
-    """Exporta um alerta por linha, incluindo os relatórios individuais da região."""
-    alertas = (
-        rel.alertas
-        if isinstance(rel, Relatorio)
-        else [a for r in rel.relatorios for a in r.alertas] + rel.alertas_rede
-    )
+    """Exporta um alerta por linha, incluindo os relatórios individuais da região.
+
+    Usa ``;`` como separador: é o que o Excel em português espera ao abrir com dois cliques."""
+    relatorios = [rel] if isinstance(rel, Relatorio) else rel.relatorios
+    alertas = [(r.orgao_nome or r.orgao_cnpj, a) for r in relatorios for a in r.alertas]
+    if isinstance(rel, RelatorioRegional):
+        alertas += [("rede", a) for a in rel.alertas_rede]
+    colunas = ["orgao", "severidade", "regra", "titulo", "descricao", "fornecedores", "contratos"]
     _criar_pasta(caminho)
     with open(caminho, "w", encoding="utf-8-sig", newline="") as arquivo:
-        escritor = csv.DictWriter(
-            arquivo, fieldnames=["severidade", "regra", "titulo", "fornecedores", "contratos"]
-        )
+        escritor = csv.DictWriter(arquivo, fieldnames=colunas, delimiter=";")
         escritor.writeheader()
-        for alerta in alertas:
-            escritor.writerow(
-                {
-                    "severidade": alerta.severidade,
-                    "regra": nome_regra(alerta.regra),
-                    "titulo": alerta.titulo,
-                    "fornecedores": ";".join(alerta.fornecedores),
-                    "contratos": ";".join(alerta.contratos),
-                }
-            )
+        for orgao, alerta in alertas:
+            linha = {
+                "orgao": orgao,
+                "severidade": alerta.severidade.value,
+                "regra": nome_regra(alerta.regra),
+                "titulo": alerta.titulo,
+                "descricao": alerta.descricao,
+                "fornecedores": ", ".join(alerta.fornecedores),
+                "contratos": ", ".join(alerta.contratos),
+            }
+            escritor.writerow({coluna: _texto_csv(valor) for coluna, valor in linha.items()})
     print(f"📄 Alertas salvos em {caminho}", file=sys.stderr)
 
 
