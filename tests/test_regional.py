@@ -27,6 +27,21 @@ class TestRedeEntreOrgaos:
         assert alerta.evidencias["orgaos"] == {P1: [A], P2: [B]}
         assert alerta.evidencias["ligacoes"] == ["sócio JOAO"]
 
+    def test_pessoa_que_entrou_depois_dos_contratos_nao_liga(self, contrato, empresa):
+        socio = [("JOAO", "***1**")]
+        cs = [_contrato(contrato, A, P1), _contrato(contrato, B, P2)]  # assinados em 06/2024
+        emps = {A: empresa(A, socios=socio), B: empresa(B, socios=socio)}
+        emps[B].socios[0].data_entrada = date(2024, 9, 8)
+        assert rede_entre_orgaos(cs, emps) == []
+
+    def test_ligacao_diz_o_papel_de_quem_nao_e_socio(self, contrato, empresa):
+        socio = [("JOAO", "***1**")]
+        cs = [_contrato(contrato, A, P1), _contrato(contrato, B, P2)]
+        emps = {A: empresa(A, socios=socio), B: empresa(B, socios=socio)}
+        emps[A].socios[0].qualificacao = "Administrador"
+        [alerta] = rede_entre_orgaos(cs, emps)
+        assert alerta.evidencias["ligacoes"] == ["administrador JOAO"]
+
     def test_concorrencia_simulada_repetida_e_alta(self, contrato, empresa):
         socio = [("JOAO", "***1**")]
         cs = [_contrato(contrato, d, o) for d in (A, B) for o in (P1, P2)]

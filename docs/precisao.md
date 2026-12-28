@@ -213,7 +213,11 @@ a tabela acima, até uma terceira amostra.
   pessoa entrou na segunda empresa meses depois dos contratos do período; e em 2, as pessoas
   em comum eram administradoras ou dirigentes de associação e cooperativa, não sócias
   (inconclusivos pelo critério definido antes). O fato confere hoje, mas pode não valer na
-  data do contrato.
+  data do contrato. **Tratado depois:** a regra passou a usar a data de entrada e a
+  qualificação de cada pessoa. Reaplicada às análises desta medição, os 3 confirmados com o
+  vínculo anterior aos contratos continuam altos; o confirmado com vínculo posterior e os 2
+  inconclusivos (vínculo posterior com administradores; dirigentes de associação e
+  cooperativa) caem para baixa, com a explicação no texto. Nenhum alerta sai.
 - **Cooperativas dominam capital social baixo.** Quatro dos 10 alertas conferidos eram
   cooperativas da agricultura familiar, com capital simbólico e contratos da alimentação
   escolar: o fato confere, mas a explicação legítima é a regra.

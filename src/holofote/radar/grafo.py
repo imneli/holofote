@@ -12,9 +12,15 @@ from __future__ import annotations
 import math
 from collections import defaultdict
 from collections.abc import Sequence
+from datetime import date
 
 from holofote.modelos import Aresta, Empresa, Grafo, No, RiscoFornecedor, RiscoRegional
-from holofote.radar.regras import contatos_das_empresas, membros_ligados
+from holofote.radar.regras import (
+    SOCIO,
+    contatos_das_empresas,
+    membros_ligados,
+    pessoas_em_comum,
+)
 
 # --------------------------------------------------------------------------- rótulos
 
@@ -46,11 +52,15 @@ def montar_grafo(
     ranking: Sequence[RiscoFornecedor | RiscoRegional] | None = None,
     *,
     orgaos: dict[str, dict[str, str]] | None = None,
+    ultimo_contrato: dict[str, date] | None = None,
 ) -> Grafo:
     """Grafo das ligações compartilhadas entre os fornecedores dados.
 
     `orgaos` ({fornecedor: {cnpj_orgao: nome}}) acrescenta os órgãos como nós, ligados
-    aos fornecedores que atendem — usado na análise regional.
+    aos fornecedores que atendem — usado na análise regional. Com `ultimo_contrato`
+    ({fornecedor: data}), a pessoa em comum só liga as empresas em que já estava na época
+    dos contratos, como nas regras. Administradores e dirigentes que não são sócios levam o
+    papel no rótulo.
     """
     pontos = {r.documento: r.pontos for r in ranking or []}
     # chave do nó de ligação -> (tipo, rótulo, empresas ligadas)
@@ -60,12 +70,15 @@ def montar_grafo(
         ligacoes.setdefault(chave, (tipo, rotulo, set()))[2].add(doc)
 
     contatos_de = contatos_das_empresas(set(fornecedores), empresas)
+    for p in pessoas_em_comum(fornecedores, empresas, ultimo_contrato):
+        if p.vigente:
+            papel = "" if p.papel == SOCIO else f" ({p.papel})"
+            for doc in p.empresas:
+                ligar(f"s:{p.chave}", "socio", p.nome.title() + papel, doc)
     for doc in sorted(set(fornecedores)):
         emp = empresas.get(doc)
         if not emp:
             continue
-        for s in emp.socios:
-            ligar(f"s:{s.chave}", "socio", s.nome.title(), doc)
         for tipo, valor in contatos_de.get(doc, []):
             ligar(f"c:{tipo}:{valor}", tipo, _rotulo_contato(tipo, valor, emp), doc)
 

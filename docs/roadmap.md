@@ -157,8 +157,8 @@ o radar diz. Esta etapa troca regra nova por uso real.
 - [x] Fracionamento por unidade gestora (art. 75, §1º, I), não só pelo CNPJ do órgão: soma
       por unidade do órgão no PNCP, com o órgão como reserva; naturezas diferentes (remédio x
       material hospitalar) ficam para quem confere, sem código de catálogo no PNCP
-- [ ] Sócios em comum: considerar a data de entrada no quadro (vínculo formado depois dos
-      contratos) e separar administradores e dirigentes de sócios
+- [x] Sócios em comum: considerar a data de entrada no quadro (vínculo formado depois dos
+      contratos) e separar administradores e dirigentes de sócios (também na rede e no grafo)
 - [ ] Avisar quando a análise para no limite de 2.000 contratos (hoje é silencioso)
 - [ ] Medir remédios (CMED), combustível (ANP), MEI, aditivos e contrato fora do PNCP, que
       não apareceram nas duas amostras

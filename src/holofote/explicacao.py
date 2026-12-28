@@ -196,20 +196,30 @@ GUIAS: dict[str, Guia] = {
         ),
     ),
     "socios_em_comum": Guia(
-        verifica="Se fornecedores diferentes do mesmo órgão têm pelo menos um sócio em comum "
-        "(mesmo nome e mesmo trecho visível do CPF).",
+        verifica="Se fornecedores diferentes do mesmo órgão têm pelo menos uma pessoa em comum "
+        "no quadro de sócios e administradores (mesmo nome e mesmo trecho visível do CPF), e "
+        "se ela já estava nas empresas quando os contratos foram assinados.",
         por_que="Empresas do mesmo dono disputando a mesma licitação não concorrem de "
         "verdade: a disputa pode ter sido só de fachada.",
-        caminho=(_CONTRATOS, ("Sócios de cada empresa", "receita")),
+        caminho=(_CONTRATOS, ("Sócios, qualificação e data de entrada de cada um", "receita")),
         conferir=(
-            "Consultar o quadro de sócios de cada CNPJ na Receita.",
+            "Consultar o quadro de sócios de cada CNPJ na Receita: a qualificação de cada pessoa "
+            "(sócio, administrador, diretor, presidente) e a data de entrada.",
+            "Comparar a data de entrada com a data dos contratos e da sessão da licitação: se a "
+            "pessoa entrou depois, as empresas não eram ligadas quando disputaram.",
             "Ver na ata da sessão e no mapa de lances se as empresas disputaram o mesmo processo.",
             "Comparar as propostas: mesmo formato, mesmos erros, valores em escada.",
+            "Para saber quem estava no quadro numa data passada, pedir na Junta Comercial a "
+            "ficha cadastral ou as alterações do contrato social.",
         ),
         alternativas=(
             "Grupos econômicos legítimos, sobretudo grandes empresas e seguradoras.",
             "Homônimos: o CPF da Receita vem mascarado, então nome igual pode ser outra pessoa.",
             "Empresas que nunca disputaram o mesmo processo (cada uma num objeto diferente).",
+            "Administrador ou dirigente em comum não é dono em comum: associações e cooperativas "
+            "não têm sócios, e administrador contratado pode gerir mais de uma empresa. A regra "
+            "dá severidade menor a esses casos.",
+            "Vínculo formado depois dos contratos: a regra já rebaixa para baixa e diz isso.",
             "A regra já ignora matriz e filial (mesmo CNPJ raiz).",
         ),
     ),

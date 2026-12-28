@@ -22,6 +22,25 @@ def test_liga_empresas_pelo_socio_em_comum(empresa):
     }
 
 
+def test_socio_que_entrou_depois_dos_contratos_nao_liga(empresa):
+    from datetime import date
+
+    socios = [("JOAO", "***1**")]
+    emps = {A: empresa(A, socios=socios), B: empresa(B, socios=socios)}
+    emps[B].socios[0].data_entrada = date(2024, 9, 8)
+    ultimo = {A: date(2024, 6, 1), B: date(2024, 6, 1)}
+    assert montar_grafo([A, B], emps, ultimo_contrato=ultimo).vazio
+    assert not montar_grafo([A, B], emps).vazio  # sem datas de contrato, o quadro de hoje
+
+
+def test_administrador_leva_o_papel_no_rotulo(empresa):
+    socios = [("JOAO SILVA", "***1**")]
+    emps = {A: empresa(A, socios=socios), B: empresa(B, socios=socios)}
+    emps[B].socios[0].qualificacao = "Administrador"
+    rotulos = {n.tipo: n.rotulo for n in montar_grafo([A, B], emps).nos}
+    assert rotulos["socio"] == "Joao Silva (administrador)"
+
+
 def test_sem_ligacoes_compartilhadas_grafo_vazio(empresa):
     emps = {A: empresa(A, socios=[("X", "1")]), B: empresa(B, socios=[("Y", "2")])}
     assert montar_grafo([A, B], emps).vazio

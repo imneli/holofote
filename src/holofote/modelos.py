@@ -84,7 +84,12 @@ class Socio(BaseModel):
     nome: str
     documento_mascarado: str | None = None
     qualificacao: str | None = None
-    data_entrada: date | None = None
+    codigo_qualificacao: int | None = Field(
+        default=None, description="Código da qualificação na tabela da Receita (49 = sócio-adm.)"
+    )
+    data_entrada: date | None = Field(
+        default=None, description="Entrada no quadro desta empresa (data_entrada_sociedade)"
+    )
 
     @property
     def chave(self) -> str:
