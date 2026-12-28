@@ -6,6 +6,8 @@ Todas as mudanças relevantes do Holofote. O formato segue o
 
 ## [Não lançado]
 
+## [0.9.2] - 2026-12-28
+
 ### Adicionado
 - **Medição dirigida das regras raras** em `docs/precisao.md`: órgãos escolhidos para cada
   regra disparar (mede a precisão de quando dispara, não a frequência). Remédio acima do teto
@@ -483,7 +485,8 @@ Primeira versão pública.
 - Servidor MCP com 5 ferramentas para Claude e outros agentes.
 - Cache em disco das consultas à Receita.
 
-[Não lançado]: https://github.com/imneli/holofote/compare/v0.9.1...HEAD
+[Não lançado]: https://github.com/imneli/holofote/compare/v0.9.2...HEAD
+[0.9.2]: https://github.com/imneli/holofote/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/imneli/holofote/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/imneli/holofote/compare/v0.8.2...v0.9.0
 [0.8.2]: https://github.com/imneli/holofote/compare/v0.8.1...v0.8.2
