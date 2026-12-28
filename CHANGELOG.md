@@ -12,6 +12,15 @@ Todas as mudanças relevantes do Holofote. O formato segue o
   ou `@` recebem um `'` na frente, para o Excel não os interpretar como fórmula.
 
 ### Mudado
+- **Regras de valor e ranking usam o valor de cada empenho, não o total da compra
+  repetido.** Quando dois ou mais contratos da mesma compra e do mesmo fornecedor têm o mesmo
+  valor global e os valores iniciais deles somam esse valor, cada um entra com o seu valor
+  inicial em `valor_atipico`, `capital_incompativel`, `mei_acima_do_limite`,
+  `concentracao_fornecedor` e no valor contratado do ranking. Quando os valores iniciais não
+  ajudam mas o valor global é o total da compra, o total entra uma vez na soma do fornecedor
+  (o contrato publicado junto com o seu empenho conta uma vez) e, se só houver empenhos,
+  nenhum vira `valor_atipico`. A descrição do alerta avisa; as evidências ganham
+  `valor_inicial_usado`, `total_repetido_fora` e, em `valor_atipico`, `valor_publicado`.
 - **Sócios em comum na época dos contratos, e sócio separado de administrador**:
   `socios_em_comum` passa a usar a data de entrada de cada pessoa no quadro da Receita. Ela só
   liga as empresas em que já estava quando foi assinado o último contrato delas; vínculo
@@ -38,6 +47,14 @@ Todas as mudanças relevantes do Holofote. O formato segue o
 - `--csv` usa `;` como separador, para abrir com dois cliques no Excel em português, e as
   listas de fornecedores e contratos passam a ser separadas por `, `. Quem lê o arquivo com um
   script precisa ajustar o separador.
+
+### Corrigido
+- **`valor_atipico` falso em empenhos que repetem o total da compra.** Na segunda medição de
+  precisão, um empenho de menos de 6% do total da compra virou alerta porque o PNCP repetia o
+  total no valor global dele e no de outro empenho do mesmo fornecedor; o valor certo estava
+  no valor inicial. Reaplicado nas análises salvas da medição, o falso positivo sai e os
+  alertas confirmados continuam (veja `docs/regras-do-radar.md`, "Empenhos que repetem o
+  total da compra").
 
 ## [0.8.2] - 2026-12-25
 

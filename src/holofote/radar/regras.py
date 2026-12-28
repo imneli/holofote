@@ -27,10 +27,11 @@ from datetime import date, timedelta
 
 from holofote.modelos import Alerta, Contrato, Empresa, Severidade, Socio
 from holofote.radar.credenciamento import (
+    Valores,
     anos_de_vigencia,
     e_credenciamento,
     valor_por_ano,
-    valores_compartilhados,
+    valores_para_regras,
 )
 from holofote.radar.limites import LIMITE_FATURAMENTO_MEI, limite_dispensa
 from holofote.util import formatar_reais, normalizar
@@ -252,30 +253,31 @@ def pessoas_em_comum(
 # =========================================================================== cadastrais
 
 
-def _sem_credenciamento_inteiro(
-    contratos: list[Contrato],
-) -> tuple[list[Contrato], dict[str, list[Contrato]]]:
-    """Separa os contratos cujo valor é o do credenciamento inteiro (radar/credenciamento.py).
-
-    Retorna (contratos que entram na conta, contratos que ficaram fora, por fornecedor). O
-    valor desses contratos é dividido entre os credenciados e a fatia de cada um não é
-    publicada: somar o valor cheio para uma empresa só gera indício falso.
-    """
-    fora = valores_compartilhados(contratos)
-    por_fornecedor: dict[str, list[Contrato]] = defaultdict(list)
-    for c in contratos:
-        if c.id in fora:
-            por_fornecedor[c.fornecedor_documento].append(c)
-    return [c for c in contratos if c.id not in fora], por_fornecedor
+def _separar_fora(fora: list[Contrato], valores: Valores) -> tuple[list[Contrato], list[Contrato]]:
+    """(credenciamentos inteiros, totais da compra repetidos) entre os contratos fora."""
+    ids = {c.id for c in valores.credenciamentos}
+    return [c for c in fora if c.id in ids], [c for c in fora if c.id not in ids]
 
 
-def _notas_credenciamento(contados: list[Contrato], fora: list[Contrato]) -> str:
-    """Frases para o fim da descrição do alerta, sobre credenciamentos na conta ou fora dela."""
+def _notas_valor(contados: list[Contrato], fora: list[Contrato], valores: Valores) -> str:
+    """Frases para o fim da descrição do alerta, sobre contratos cujo valor publicado não é o
+    da empresa (radar/credenciamento.py): corrigidos, fora da conta ou só a conferir."""
     notas = []
-    if fora:
+    credenciamentos, repetidos = _separar_fora(fora, valores)
+    if credenciamentos:
         notas.append(
-            f"{len(fora)} contrato(s) de credenciamento ficaram fora da conta: o valor "
-            "publicado é o do credenciamento inteiro, dividido entre os credenciados."
+            f"{len(credenciamentos)} contrato(s) de credenciamento ficaram fora da conta: o "
+            "valor publicado é o do credenciamento inteiro, dividido entre os credenciados."
+        )
+    if repetidos:
+        notas.append(
+            f"{len(repetidos)} contrato(s) ou empenho(s) repetem o total da compra de outro "
+            "da mesma compra e ficaram fora da conta: o total entra uma vez."
+        )
+    if corrigidos := [c for c in contados if c.id in valores.publicados]:
+        notas.append(
+            f"{len(corrigidos)} empenho(s) da mesma compra repetem o total da compra no PNCP "
+            "e entram com o valor inicial de cada um."
         )
     if somados := sum(1 for c in contados if e_credenciamento(c)):
         notas.append(
@@ -363,11 +365,12 @@ def capital_incompativel(
     relevante para MEI é o de faturamento — ver regra `mei_acima_do_limite`).
 
     Contratos com o valor do credenciamento inteiro (radar/credenciamento.py) ficam fora da
-    soma: a parte da empresa não é publicada.
+    soma: a parte da empresa não é publicada. Empenhos que repetem o total da compra entram
+    com o valor inicial de cada um, ou uma vez só se ele não aparecer.
     """
-    contados, fora = _sem_credenciamento_inteiro(contratos)
+    valores = valores_para_regras(contratos)
     alertas = []
-    for doc, cs in _por_fornecedor(contados).items():
+    for doc, cs in _por_fornecedor(valores.contados).items():
         emp = empresas.get(doc)
         if not emp or emp.mei or not emp.capital_social or emp.capital_social <= 0:
             continue
@@ -384,7 +387,7 @@ def capital_incompativel(
                     f"{emp.razao_social} declara capital social de "
                     f"{formatar_reais(emp.capital_social)} e recebeu "
                     f"{formatar_reais(valor)} em contratos."
-                    + _notas_credenciamento(cs, fora.get(doc, []))
+                    + _notas_valor(cs, valores.fora(doc), valores)
                 ),
                 contratos=[c.id for c in cs],
                 fornecedores=[doc],
@@ -393,7 +396,7 @@ def capital_incompativel(
                     "capital_social": emp.capital_social,
                     "valor_total": valor,
                     "razao": round(razao, 1),
-                    **_evidencia_fora(fora.get(doc, [])),
+                    **_evidencia_fora(cs, valores.fora(doc), valores),
                 },
             )
         )
@@ -409,11 +412,12 @@ def mei_acima_do_limite(contratos: list[Contrato], empresas: dict[str, Empresa])
 
     O limite é anual: um contrato de mais de 12 meses conta só o valor de um ano
     (proporcional à vigência). Contratos com o valor do credenciamento inteiro
-    (radar/credenciamento.py) ficam fora da soma.
+    (radar/credenciamento.py) ficam fora da soma; empenhos que repetem o total da compra
+    entram com o valor inicial de cada um, ou uma vez só se ele não aparecer.
     """
-    contados, fora = _sem_credenciamento_inteiro(contratos)
+    valores = valores_para_regras(contratos)
     por_ano: dict[tuple[str, int], list[Contrato]] = defaultdict(list)
-    for c in contados:
+    for c in valores.contados:
         emp = empresas.get(c.fornecedor_documento)
         if emp and emp.mei and c.data_assinatura:
             por_ano[(c.fornecedor_documento, c.data_assinatura.year)].append(c)
@@ -423,7 +427,7 @@ def mei_acima_do_limite(contratos: list[Contrato], empresas: dict[str, Empresa])
         valor = sum(valor_por_ano(c) for c in cs)
         if valor <= LIMITE_FATURAMENTO_MEI:
             continue
-        fora_ano = [c for c in fora.get(doc, []) if _do_ano(c, ano)]
+        fora_ano = [c for c in valores.fora(doc) if _do_ano(c, ano)]
         longos = [c for c in cs if valor_por_ano(c) != c.valor_global]
         evidencias: dict = {"cnpj": doc, "ano": ano, "valor_total": valor}
         nota_longos = ""
@@ -448,11 +452,11 @@ def mei_acima_do_limite(contratos: list[Contrato], empresas: dict[str, Empresa])
                     f"{formatar_reais(LIMITE_FATURAMENTO_MEI)}, mas assinou {len(cs)} contrato(s) "
                     f"somando {formatar_reais(valor)} só com este órgão em {ano}."
                     + nota_longos
-                    + _notas_credenciamento(cs, fora_ano)
+                    + _notas_valor(cs, fora_ano, valores)
                 ),
                 contratos=[c.id for c in cs],
                 fornecedores=[doc],
-                evidencias=evidencias | _evidencia_fora(fora_ano),
+                evidencias=evidencias | _evidencia_fora(cs, fora_ano, valores),
             )
         )
     return alertas
@@ -462,14 +466,18 @@ def _do_ano(c: Contrato, ano: int) -> bool:
     return bool(c.data_assinatura and c.data_assinatura.year == ano)
 
 
-def _evidencia_fora(fora: list[Contrato]) -> dict:
-    """Evidência dos contratos de credenciamento que ficaram fora da conta (se houver)."""
-    if not fora:
-        return {}
-    return {
-        "credenciamentos_fora": [c.id for c in fora],
-        "valor_credenciamentos_fora": sum(c.valor_global for c in fora),
-    }
+def _evidencia_fora(contados: list[Contrato], fora: list[Contrato], valores: Valores) -> dict:
+    """Evidência dos contratos que ficaram fora da conta ou entraram com o valor inicial."""
+    evidencias: dict = {}
+    credenciamentos, repetidos = _separar_fora(fora, valores)
+    if credenciamentos:
+        evidencias["credenciamentos_fora"] = [c.id for c in credenciamentos]
+        evidencias["valor_credenciamentos_fora"] = sum(c.valor_global for c in credenciamentos)
+    if repetidos:
+        evidencias["total_repetido_fora"] = [c.id for c in repetidos]
+    if corrigidos := {c.id: c.valor_global for c in contados if c.id in valores.publicados}:
+        evidencias["valor_inicial_usado"] = corrigidos
+    return evidencias
 
 
 @regra("situacao_irregular", cadastro=True)
@@ -1008,15 +1016,16 @@ def concentracao_fornecedor(
 
     O valor de um credenciamento repetido em cada contrato (radar/credenciamento.py) entra uma
     vez no total do órgão e não entra na conta de nenhum fornecedor: a fatia de cada
-    credenciado não é publicada.
+    credenciado não é publicada. O total da compra repetido em vários empenhos do mesmo
+    fornecedor entra uma vez (ou cada empenho com o seu valor inicial, quando eles o
+    repartem).
     """
-    contados, fora = _sem_credenciamento_inteiro(contratos)
-    repartidos = {(c.compra_id, round(c.valor_global, 2)) for cs in fora.values() for c in cs}
-    total = sum(c.valor_global for c in contados) + sum(v for _, v in repartidos)
+    valores = valores_para_regras(contratos)
+    total = sum(c.valor_global for c in valores.contados) + valores.credenciamentos_no_total()
     if len(contratos) < minimo_contratos or total <= 0:
         return []
     alertas = []
-    for doc, cs in _por_fornecedor(contados).items():
+    for doc, cs in _por_fornecedor(valores.contados).items():
         valor = sum(c.valor_global for c in cs)
         fatia = valor / total
         if fatia < limite:
@@ -1029,10 +1038,12 @@ def concentracao_fornecedor(
                 descricao=(
                     f"{_nome(doc, empresas, cs)} recebeu {formatar_reais(valor)} de "
                     f"{formatar_reais(total)} ({len(cs)} de {len(contratos)} contratos) no período."
+                    + _notas_valor(cs, valores.fora(doc), valores)
                 ),
                 contratos=[c.id for c in cs],
                 fornecedores=[doc],
-                evidencias={"documento": doc, "fatia": round(fatia, 3), "valor": valor},
+                evidencias={"documento": doc, "fatia": round(fatia, 3), "valor": valor}
+                | _evidencia_fora(cs, valores.fora(doc), valores),
             )
         )
     return alertas
@@ -1051,11 +1062,14 @@ def valor_atipico(
     próprios outliers como a média e o desvio padrão seriam.
 
     Um contrato com o valor do credenciamento inteiro (radar/credenciamento.py) não vira
-    alerta: o valor publicado não é o daquele contrato.
+    alerta: o valor publicado não é o daquele contrato. Empenhos que repetem o total da
+    compra entram com o valor inicial de cada um, ou não viram alerta se ele não aparecer.
+    Repetições do mesmo valor (o contrato e o seu empenho) entram uma vez.
     """
-    fora = valores_compartilhados(contratos)
+    valores = valores_para_regras(contratos)
+    fora = {c.id for c in valores.credenciamentos} | valores.so_o_total
     grupos: dict[str, list[Contrato]] = defaultdict(list)
-    for c in contratos:
+    for c in valores.contados + valores.credenciamentos:
         if c.valor_global > 0:
             grupos[c.categoria or "Sem categoria"].append(c)
 
@@ -1073,6 +1087,19 @@ def valor_atipico(
             z = 0.6745 * (x - mediana) / mad
             if z < limiar or c.id in fora:  # só valores acima do padrão
                 continue
+            evidencias = {
+                "categoria": categoria,
+                "z_robusto": round(z, 2),
+                "mediana_categoria": round(mediana_reais, 2),
+                "tamanho_grupo": len(cs),
+            }
+            nota = ""
+            if (publicado := valores.publicados.get(c.id)) is not None:
+                evidencias["valor_publicado"] = publicado
+                nota = (
+                    f" O PNCP registra {formatar_reais(publicado)}, o total da compra repetido "
+                    "noutro(s) empenho(s) do mesmo fornecedor; aqui vale o valor inicial deste."
+                )
             alertas.append(
                 Alerta(
                     regra="valor_atipico",
@@ -1081,16 +1108,11 @@ def valor_atipico(
                     descricao=(
                         f"Contrato de {formatar_reais(c.valor_global)} com {c.fornecedor_nome} "
                         f"na categoria '{categoria}', cujo valor típico (mediana) é "
-                        f"{formatar_reais(mediana_reais)}. Objeto: {c.objeto[:150]}"
+                        f"{formatar_reais(mediana_reais)}. Objeto: {c.objeto[:150]}" + nota
                     ),
                     contratos=[c.id],
                     fornecedores=[c.fornecedor_documento],
-                    evidencias={
-                        "categoria": categoria,
-                        "z_robusto": round(z, 2),
-                        "mediana_categoria": round(mediana_reais, 2),
-                        "tamanho_grupo": len(cs),
-                    },
+                    evidencias=evidencias,
                 )
             )
     return alertas

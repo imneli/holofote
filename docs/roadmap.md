@@ -151,15 +151,18 @@ o radar diz. Esta etapa troca regra nova por uso real.
 - [x] `contato_em_comum` separa salas diferentes do mesmo prédio e `fracionamento` descarta
       dispensas que não são por valor (emergência etc.), os dois falsos positivos corrigíveis
       da segunda medição
-- [ ] Valor atípico (e capital/MEI): quando vários empenhos da mesma compra e do mesmo
+- [x] Valor atípico (e capital/MEI): quando vários empenhos da mesma compra e do mesmo
       fornecedor repetem o total da compra, usar o valor inicial de cada um (falso positivo
-      da segunda medição)
+      da segunda medição); sem ele, o total entra uma vez na soma do fornecedor
 - [x] Fracionamento por unidade gestora (art. 75, §1º, I), não só pelo CNPJ do órgão: soma
       por unidade do órgão no PNCP, com o órgão como reserva; naturezas diferentes (remédio x
       material hospitalar) ficam para quem confere, sem código de catálogo no PNCP
 - [x] Sócios em comum: considerar a data de entrada no quadro (vínculo formado depois dos
       contratos) e separar administradores e dirigentes de sócios (também na rede e no grafo)
-- [ ] Avisar quando a análise para no limite de 2.000 contratos (hoje é silencioso)
+- [x] Avisar quando a análise para no limite de 2.000 contratos (v0.8.2, `--max-contratos`)
+- [ ] Contrato publicado junto com a sua nota de empenho, os dois com o mesmo valor que não é o
+      total da compra, ainda conta duas vezes nas regras de valor (92 grupos numa varredura de
+      ~75 mil contratos); hoje só o caso do total repetido é tratado
 - [ ] Medir remédios (CMED), combustível (ANP), MEI, aditivos e contrato fora do PNCP, que
       não apareceram nas duas amostras
 

@@ -130,7 +130,9 @@ o início, conta da assinatura). Um contrato de 5 anos e R$ 345 mil conta R$ 69 
 de até 12 meses contam inteiros no ano da assinatura, mesmo se atravessarem a virada do ano:
 é o faturamento de 12 meses com o mesmo órgão. Sem a data de fim, conta inteiro.
 **Credenciamentos:** o valor do credenciamento inteiro fica fora da soma (veja
-[Credenciamentos](#credenciamentos-valor-dividido-entre-os-credenciados)).
+[Credenciamentos](#credenciamentos-valor-dividido-entre-os-credenciados)). Empenhos que
+repetem o total da compra entram com o valor de cada um (veja
+[Empenhos](#empenhos-que-repetem-o-total-da-compra)).
 **Atenção:** valor contratado não é igual a valor pago. Confira os pagamentos.
 **Falsos positivos conhecidos** ([precisao.md](precisao.md)): credenciamento com o valor de
 todos os credenciados em cada contrato quando os dados estruturados do PNCP não mostram isso
@@ -435,7 +437,9 @@ Soma dos contratos muito maior que o capital social declarado.
 
 **Ignora:** MEI, valores abaixo de R$ 50 mil e contratos com o valor do credenciamento
 inteiro (veja [Credenciamentos](#credenciamentos-valor-dividido-entre-os-credenciados)). O
-capital não é anual: contratos de vários anos contam inteiros.
+capital não é anual: contratos de vários anos contam inteiros. Empenhos que repetem o total
+da compra entram com o valor de cada um, ou o total uma vez só (veja
+[Empenhos](#empenhos-que-repetem-o-total-da-compra)).
 **Falsos positivos conhecidos:** prestadoras de serviço com capital social baixo e
 faturamento legítimo alto; credenciamentos em que o valor registrado no PNCP é o do
 credenciamento inteiro, mas cada credenciado tem a sua própria inexigibilidade com esse valor
@@ -479,17 +483,23 @@ ajudam: o mesmo nome sem "LTDA" indica mudança de tipo; o nome de outra pessoa 
 Z-score robusto (mediana e MAD sobre log do valor) dentro da mesma categoria. Exige pelo
 menos 8 contratos na categoria.
 
-Contratos com o valor do credenciamento inteiro não viram alerta.
+Contratos com o valor do credenciamento inteiro não viram alerta. Empenhos que repetem o
+total da compra entram com o valor inicial de cada um; sem ele, não viram alerta (veja
+[Empenhos](#empenhos-que-repetem-o-total-da-compra)).
 
 **Falsos positivos conhecidos:** categorias amplas misturam itens baratos e caros. Uma
-evolução natural é comparar por objeto semelhante (ver roadmap).
+evolução natural é comparar por objeto semelhante (ver roadmap). Empenho publicado com o
+total da compra quando o órgão não informa o valor de cada um no valor inicial, ou quando o
+total aparece num empenho só (o radar só corrige quando dois ou mais empenhos do mesmo
+fornecedor repetem o mesmo valor): confira o valor na nota de empenho.
 Comparar o preço unitário do mesmo item entre órgãos foi investigado e, por ora, não é
 viável com os dados do PNCP: veja [investigacao-precos.md](investigacao-precos.md).
 
 ## `concentracao_fornecedor` (média)
 Um fornecedor com 50% ou mais do valor contratado no período (com pelo menos 10 contratos).
 O valor de um credenciamento repetido em cada contrato entra uma vez no total do órgão e não
-entra na conta de nenhum fornecedor.
+entra na conta de nenhum fornecedor. O total da compra repetido em vários empenhos do mesmo
+fornecedor entra uma vez, na conta dele.
 
 ## Credenciamentos: valor dividido entre os credenciados
 Num credenciamento (Lei 14.133/2021, art. 79; contratação por inexigibilidade, art. 74, IV), o
@@ -517,6 +527,34 @@ tem outros contratos e o alerta sai mesmo assim, a descrição diz quantos crede
 ficaram fora (`credenciamentos_fora` nas evidências). Contratos de credenciamento que não
 passam no filtro continuam na conta, e a descrição avisa para conferir a cláusula de valor.
 O total de contratos do relatório continua sendo a soma dos valores publicados.
+
+## Empenhos que repetem o total da compra
+Alguns órgãos publicam cada nota de empenho como um "contrato" no PNCP (tipo "Empenho") e
+repetem, no valor global e na parcela de cada empenho, o **total da compra**; o valor de
+cada empenho só aparece no **valor inicial**. Na segunda [medição de precisão](precisao.md),
+dois empenhos da mesma compra e do mesmo fornecedor vinham cada um com o total da compra;
+um deles valia menos de 6% disso e virou `valor_atipico` falso. O mesmo padrão inflava a
+soma do fornecedor em `capital_incompativel`, `mei_acima_do_limite`,
+`concentracao_fornecedor` e no ranking (o total contado uma vez por empenho).
+
+O radar olha só os dados estruturados: dois ou mais contratos da **mesma compra**, do
+**mesmo fornecedor** e com o **mesmo valor global**. Então:
+
+1. se os **valores iniciais somam exatamente o valor global**, cada contrato passa a valer o
+   seu valor inicial (`valor_inicial_usado` nas evidências; em `valor_atipico`,
+   `valor_publicado` guarda o que o PNCP mostra);
+2. se não somam, mas o valor global é o **total da compra** (estimado ou homologado, pela
+   consulta à compra que as regras de valor já fazem), o total entra **uma vez** na soma do
+   fornecedor e as repetições ficam fora (`total_repetido_fora`). É o que o fornecedor pode
+   ter recebido daquela compra. Fica o contrato que não é empenho, se houver: há órgãos que
+   publicam o contrato e também a nota de empenho dele, com o mesmo valor. Se só houver
+   empenhos, nenhum vira `valor_atipico`, porque o valor de cada um não é conhecido;
+3. valores iguais que **não** são o total da compra (parcelas mensais do mesmo valor, vários
+   empenhos de uma ata) continuam na conta como estão.
+
+A descrição do alerta diz quantos contratos entraram com o valor inicial ou ficaram fora.
+Um empenho sozinho com valor global acima do inicial continua com o valor global: pode ser
+aditivo. O total de contratos do relatório continua sendo a soma dos valores publicados.
 
 ---
 

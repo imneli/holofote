@@ -52,7 +52,7 @@ from holofote.radar.coleta import (
 from holofote.radar.coleta.diario import MAXIMO_DIARIOS, MAXIMO_FORNECEDORES_DIARIO
 from holofote.radar.coleta.remedios import MAXIMO_COMPRAS_REMEDIOS
 from holofote.radar.combustivel import combustivel_acima_da_anp
-from holofote.radar.credenciamento import REGRAS_DE_VALOR, valores_compartilhados
+from holofote.radar.credenciamento import REGRAS_DE_VALOR, valores_para_regras
 from holofote.radar.diario_oficial import contrato_fora_do_pncp
 from holofote.radar.grafo import montar_grafo
 from holofote.radar.regras import REGRAS, precisa_cadastro, ultima_assinatura
@@ -121,7 +121,8 @@ def ranquear(
     um único indício alto — é o acúmulo que diferencia acaso de padrão.
 
     O valor contratado não soma contratos com o valor do credenciamento inteiro
-    (radar/credenciamento.py): a fatia da empresa não é publicada.
+    (radar/credenciamento.py): a fatia da empresa não é publicada. Empenhos que repetem o
+    total da compra entram com o valor inicial de cada um, ou uma vez só se ele não aparecer.
     """
     pontos: dict[str, int] = defaultdict(int)
     regras: dict[str, set[str]] = defaultdict(set)
@@ -134,10 +135,9 @@ def ranquear(
 
     valor: dict[str, float] = defaultdict(float)
     nomes: dict[str, str] = {}
-    repartidos = valores_compartilhados(contratos)  # valor do credenciamento inteiro
+    for c in valores_para_regras(contratos).contados:  # o valor que é de cada empresa
+        valor[c.fornecedor_documento] += c.valor_global
     for c in contratos:
-        if c.id not in repartidos:
-            valor[c.fornecedor_documento] += c.valor_global
         nomes.setdefault(c.fornecedor_documento, c.fornecedor_nome)
 
     ranking = [
