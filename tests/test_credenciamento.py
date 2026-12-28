@@ -98,6 +98,43 @@ class TestDeteccao:
         ]
         assert valores_compartilhados(cs) == set()
 
+    def test_credenciados_que_juntos_passam_do_estimado_sao_compartilhados(self, contrato):
+        # Medição dirigida: cada credenciado recebe o total dos lotes em que se credenciou,
+        # com as quantidades de toda a demanda. Nenhum valor é o total da compra, e um
+        # deles nem se repete, mas juntos passam (muito) do estimado da compra inteira.
+        estimado = 500_000.0
+        cs = [
+            _credenciado(contrato, A, 300_000.0, compra_valor_estimado=estimado),
+            _credenciado(contrato, B, 200_000.0, compra_valor_estimado=estimado),
+            _credenciado(contrato, C, 180_000.0, compra_valor_estimado=estimado),
+        ]
+        assert valores_compartilhados(cs) == {c.id for c in cs}
+
+    def test_tetos_que_cabem_no_estimado_continuam_na_conta(self, contrato):
+        # Se a soma cabe no estimado, cada valor pode ser a parte de cada credenciado.
+        cs = [
+            _credenciado(contrato, A, 300_000.0, compra_valor_estimado=500_000.0),
+            _credenciado(contrato, B, 190_000.0, compra_valor_estimado=500_000.0),
+        ]
+        assert valores_compartilhados(cs) == set()
+
+    def test_um_credenciado_so_nao_basta_para_a_soma(self, contrato):
+        # Dois contratos do mesmo credenciado não mostram demanda repartida.
+        cs = [
+            _credenciado(contrato, A, 400_000.0, compra_valor_estimado=500_000.0),
+            _credenciado(contrato, A, 300_000.0, compra_valor_estimado=500_000.0),
+        ]
+        assert valores_compartilhados(cs) == set()
+
+    def test_mei_credenciado_com_tetos_repetidos_nao_alerta(self, contrato, empresa):
+        estimado = 800_000.0
+        cs = [
+            _credenciado(contrato, A, 700_000.0, compra_valor_estimado=estimado),
+            _credenciado(contrato, B, 700_000.0, compra_valor_estimado=estimado),
+            _credenciado(contrato, C, 250_000.0, compra_valor_estimado=estimado),
+        ]
+        assert mei_acima_do_limite(cs, {C: empresa(C, mei=True)}) == []
+
     def test_compra_que_nao_e_credenciamento_fica_de_fora(self, contrato):
         # Ex.: chamada da agricultura familiar (art. 74, I), dois fornecedores, mesmo valor.
         cs = [

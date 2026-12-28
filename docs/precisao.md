@@ -12,6 +12,14 @@ falsos positivos concentrados em contato em comum, fracionamento e valor atípic
 remedição dela servem de histórico: a remedição foi feita na mesma amostra que motivou as
 correções, por isso é otimista. Todas as amostras são pequenas; leia os intervalos.
 
+As regras que não apareceram nas amostras por sorteio foram medidas numa
+[amostra dirigida](#medição-dirigida-das-regras-raras-28122026) (órgãos escolhidos para a
+regra disparar; mede a precisão de quando ela dispara, não a frequência): **remédio acima do
+teto da CMED, 9 de 9 (IC 70% a 100%)**; aditivos acima do limite, 1 de 3 com resposta (7
+inconclusivos, termos sem arquivo); MEI acima do limite, 0 de 9, todos por um padrão de
+credenciamento que foi corrigido em seguida. Combustível acima da ANP não deu nenhum alerta em
+105 órgãos, e contrato fora do PNCP não foi medido (Querido Diário fora do ar).
+
 ## O que conta como confirmado
 
 Cada alerta conferido recebe um de três vereditos:
@@ -104,6 +112,120 @@ Por isso:
 - aqui só entram o formato, o código e a **tabela agregada por regra**, sem nenhuma cidade,
   empresa ou pessoa;
 - as notas de cada rótulo devem descrever o que foi conferido, não julgar ninguém.
+
+## Medição dirigida das regras raras (28/12/2026)
+
+Cinco regras não apareceram em nenhuma das duas amostras por sorteio: remédio acima do teto
+da CMED, combustível acima da ANP, MEI acima do limite (só na primeira, antes da correção de
+credenciamentos), aditivos acima do limite e contrato fora do PNCP. Sortear mais prefeituras
+não resolve, porque elas disparam pouco. Esta medição foi **dirigida**: procurou órgãos onde
+cada regra tende a aparecer e mediu **a precisão de quando a regra dispara, não a
+frequência**. Os números não dizem quantos alertas uma prefeitura qualquer vai ter, e não
+devem ser somados às tabelas das amostras por sorteio.
+
+**Como os órgãos foram escolhidos.** Para cada regra, uma busca na API de busca do PNCP
+montou um quadro de órgãos municipais candidatos, e a ordem saiu de
+`sha256("2026" + CNPJ)`, de cima para baixo. Ficaram de fora capitais e todo órgão ou cidade
+(por CNPJ, código IBGE ou nome) usado nas medições anteriores, nas validações das correções
+ou nas listas de desenvolvimento. As análises usaram a versão da `main` da época, só com a
+regra-alvo (`--regras`).
+
+| Regra | Quadro (de onde) | Período analisado | Órgãos analisados | Contratos | Alertas | Órgãos com alerta |
+|---|---|---|---:|---:|---:|---:|
+| Remédio acima do teto CMED | editais de pregão com "medicamento" publicados de 07/2025 a 09/2026 | 07/2025 a 12/2026 | 38 (13 UFs) | ~14,5 mil | 15 | 6 |
+| Combustível acima da ANP | editais com combustível, gasolina ou diesel (sem gerenciamento de frota nem cartão) | 07/2025 a 12/2026 | 105 (19 UFs) | ~46 mil | 0 | 0 |
+| MEI acima do limite | contratos de serviço de fornecedor com nome no padrão do MEI (CNPJ + nome) e valor acima de R$ 81 mil, assinados de 07/2025 a 11/2026 | 07/2025 a 12/2026 | 7 (3 UFs) | ~3,3 mil | 37 | 6 |
+| Aditivos acima do limite | contratos de obra e serviço de engenharia assinados em 2025 | 2025 | 82 (17 UFs) | ~34 mil | 19 | 7 |
+| Contrato fora do PNCP | cidades do Querido Diário com extratos de contrato | — | 0 | — | — | — |
+
+Daí, `holofote precisao --para-conferir` com a semente `2026` e até 10 alertas por regra,
+conferidos de cima para baixo, sem pular. Os critérios foram escritos **antes** de conferir:
+
+| Regra | Confirmado quando | Falso positivo quando | Inconclusivo quando |
+|---|---|---|---|
+| Remédio (CMED) | a unidade do item é a mesma da CMED (comprimido, cápsula), o produto é a mesma substância e dose, e o preço homologado passa do maior PF 23% dessas apresentações | a unidade é caixa ou frasco, o produto é outro, o valor publicado está errado, ou há teto maior que a regra não viu | os dados do item no PNCP são incoerentes e o arquivo não resolve |
+| MEI | a empresa era MEI na data do contrato (Receita) e os contratos somam mais de R$ 81 mil no ano, na conta da própria regra | o valor não é o da empresa (credenciamento inteiro, ata, total repetido) ou ela não era MEI na data | não dá para saber de quem é o valor |
+| Aditivos | os termos somados são acréscimos de objeto ou quantidade (texto do termo ou arquivo), os valores conferem e passam de 25% (50% em reforma) | algum termo somado é prorrogação ou reajuste, o valor inicial ou a base está errada, o objeto é de reforma, termo duplicado | o termo não tem arquivo e o texto não separa acréscimo de prorrogação |
+
+Fontes: PNCP (contrato, compra, itens, resultados, termos e arquivos; PDFs escaneados lidos
+com OCR), lista de preços da CMED de dezembro de 2026 (Anvisa), levantamento de preços da ANP,
+cadastro da Receita (BrasilAPI). Todos os 30 alertas sorteados foram conferidos.
+
+| Regra | Alertas | Conferidos | Confirmados | Falsos positivos | Inconclusivos | Precisão | IC 95% (Wilson) |
+|---|---:|---:|---:|---:|---:|---:|---|
+| Remédio acima do teto CMED | 15 | 10 | 9 | 0 | 1 | 100% ⚠️ | 70% a 100% |
+| Aditivos acima do limite | 19 | 10 | 1 | 2 | 7 | 33% ⚠️ | 6% a 79% |
+| MEI acima do limite | 37 | 10 | 0 | 9 | 1 | 0% ⚠️ | 0% a 30% |
+| Combustível acima da ANP | 0 | — | — | — | — | sem alerta | — |
+| Contrato fora do PNCP | — | — | — | — | — | não medida | — |
+
+⚠️ amostra pequena. Não há linha de total: são regras muito diferentes, numa amostra
+escolhida para fazê-las disparar.
+
+**Remédio (CMED): a regra se sustenta.** Os 9 confirmados vão de 11% a 56% acima do maior
+teto, todos por comprimido ou cápsula, com o preço estimado do próprio edital também por
+unidade (o que descarta preço de caixa). Em 2 deles, a única apresentação da CMED com aquela
+dose tinha uma forma específica (liberação prolongada, sublingual) que o item não dizia; como
+não havia outra, o teto é o mesmo. O inconclusivo é um item com o preço estimado 160 vezes
+menor que o homologado e igual ao do item seguinte, provável deslocamento de linhas no PNCP,
+num arquivo escaneado. A lista usada é de dezembro de 2026, posterior às compras: como os
+preços só sobem (uma vez por ano), isso deixa o teto mais folgado, não mais apertado.
+
+**Combustível (ANP): nenhum alerta em 105 órgãos.** Para saber se a regra estava cega ou se
+o fato é raro, a comparação foi refeita sem a margem em 66 dos órgãos: 132 itens de
+combustível casados com o levantamento da ANP, mediana 15% **abaixo** do preço máximo
+pesquisado, 2 itens acima (6% e 7%) e nenhum acima dos 10% de margem. A regra lê os preços
+(o casamento funciona); prefeitura pagando mais que o posto mais caro pesquisado é raro de
+fato. Continua sem medida de precisão.
+
+**MEI: o padrão de credenciamento que sobrou.** Os 10 conferidos eram mesmo MEI na data. Em
+9, o valor era de um credenciamento: cada credenciado aparece no PNCP com o total dos lotes
+ou itens em que se credenciou, com as quantidades de toda a demanda, e o mesmo valor se
+repete para outros credenciados, mas **não** é o total da compra, que era o que o filtro de
+credenciamentos exigia. Em todos, os contratos dos credenciados somam mais que o valor
+estimado da compra inteira (de pouco acima até cerca de 11 vezes). O inconclusivo é uma rota
+de transporte escolar com o mesmo valor em contratos de dois fornecedores, só um deles
+vencedor homologado do item. **Corrigido nesta versão:** contrato de credenciamento cuja
+compra tem dois ou mais credenciados com contratos que, somados, passam do estimado da compra
+conta como valor do credenciamento (vale para MEI, capital social, concentração, valor
+atípico e ranking).
+
+**Aditivos: muitos inconclusivos, e dois padrões de lançamento.** O confirmado é um
+acréscimo de 147% em contrato com consórcio público, descrito no termo como inclusão de
+serviços. Os 2 falsos positivos:
+
+- **Reajuste somado ao acréscimo.** O PNCP registrou o apostilamento de reajuste com valor
+  zero e o aditivo seguinte com o novo total menos o valor original; o termo diz que o acréscimo é de
+  cerca de 20% "do valor atualizado". Erro de registro, que o radar não tem como separar sem ler o
+  arquivo.
+- **Repintura e impermeabilização de um estádio** tratadas com limite de 25%: é recuperação
+  de edifício existente (reforma), limite de 50%, e o acréscimo de 36% cabe nele.
+  **Corrigido:** repintura e impermeabilização entram no limite de 50% ("na dúvida, o limite
+  maior").
+
+Seis dos 7 inconclusivos têm o mesmo desenho: um termo só de prorrogação e, no mesmo dia ou
+até 18 dias depois, um "acréscimo" de 100% a 102% do valor inicial, com o fim de vigência da
+prorrogação. Tudo indica que é o valor do novo período publicado à parte, mas os termos não
+têm arquivo, e o critério definido antes manda chamar de inconclusivo. Fora do sorteio, num
+dos órgãos analisados, havia mais dois padrões de lançamento: prorrogação e acréscimo do
+mesmo valor no mesmo dia, e quatro acréscimos e supressões no dia da assinatura que se
+anulam. **Corrigido:** o acréscimo assinado no mesmo dia de um termo só de prorrogação e os
+acréscimos e supressões do mesmo dia que se anulam ficam fora da soma. O acréscimo de ~100%
+dias depois da prorrogação continua contando: separar isso de um acréscimo de verdade pede
+uma regra de datas que esta amostra não sustenta (fica no roadmap).
+
+**Contrato fora do PNCP: não medida.** A API de busca do Querido Diário respondeu com erro
+(500/520) durante toda a medição, nas buscas por texto e na lista de cidades; a regra não
+roda sem ela.
+
+**Remedição com as correções (mesma amostra, otimista).** Rodando de novo, nos dados já
+baixados, as análises com alerta: em MEI, saem 33 dos 37 alertas (os 9 falsos positivos
+conferidos entre eles; o inconclusivo continua); em aditivos, saem 6 dos 19 (do sorteio, o
+falso positivo do estádio e os 2 inconclusivos com prorrogação no mesmo dia; fora dele, um
+terceiro caso igual e os 2 padrões de lançamento; o confirmado continua). Nas cinco prefeituras
+da segunda medição que responderam de novo, as correções não mudam nenhum alerta (todas as
+regras). Como nas outras remedições, isso mostra que as correções resolvem os casos que as
+motivaram, não a precisão nova: para MEI e aditivos, ela precisa de outra amostra.
 
 ## Segunda medição (amostra independente, 25/12/2026)
 

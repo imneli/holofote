@@ -19,7 +19,14 @@ credenciamento inteiro** o que os dados estruturados do PNCP mostram, sem ler te
 - há sinal de que outros credenciados receberam o mesmo valor: outro fornecedor com o mesmo
   valor na mesma compra, ou valor homologado de pelo menos duas vezes o do contrato.
 
-O que não passa nesse filtro continua na conta, e o alerta avisa que é credenciamento, para
+Também conta como valor do credenciamento, e não da empresa, o contrato de um credenciamento
+cuja compra tem dois ou mais credenciados com contratos que, **somados, passam do valor
+estimado da compra inteira**: se cada contrato fosse a parte de uma empresa, a soma caberia
+no estimado. Foi o padrão de 9 dos 10 alertas de MEI conferidos na medição dirigida
+(docs/precisao.md): cada credenciado recebe, no PNCP, o total dos lotes em que se credenciou,
+com as quantidades máximas de toda a demanda, e vários têm o mesmo valor.
+
+O que não passa nesses filtros continua na conta, e o alerta avisa que é credenciamento, para
 quem confere olhar a cláusula de valor.
 
 **Empenhos que repetem o total da compra.** Alguns órgãos publicam cada nota de empenho como
@@ -72,6 +79,10 @@ _AMPARO_CREDENCIAMENTO = re.compile(r"\bart\.?\s*(79\b|74\s*,\s*iv\b)")
 
 _TOLERANCIA = 0.01  # um centavo: o valor tem que ser o mesmo, não parecido
 
+SOBRA_DA_SOMA = 0.01
+"""Os contratos dos credenciados de uma compra precisam somar mais que o estimado da compra
+com esta folga (1%) para contar como tetos repetidos sobre a mesma demanda."""
+
 DIAS_NO_ANO = 365.25
 _UM_ANO_COM_FOLGA = 366
 """Contratos de até um ano (com um dia de folga) contam inteiros."""
@@ -95,9 +106,27 @@ def valores_compartilhados(contratos: list[Contrato]) -> set[str]:
         if c.compra_id:
             mesmo_valor[(c.compra_id, round(c.valor_global, 2))].add(c.fornecedor_documento)
 
+    # Soma dos contratos e fornecedores de cada compra de credenciamento: se os credenciados,
+    # juntos, passam do valor estimado da compra inteira, os valores publicados não são a
+    # parte de cada um (são tetos sobre a mesma demanda, repetidos entre eles).
+    soma: dict[str, float] = defaultdict(float)
+    fornecedores: dict[str, set[str]] = defaultdict(set)
+    for c in contratos:
+        if c.compra_id and c.valor_global > 0 and e_credenciamento(c):
+            soma[c.compra_id] += c.valor_global
+            fornecedores[c.compra_id].add(c.fornecedor_documento)
+
     ids = set()
     for c in contratos:
         if not c.compra_id or c.valor_global <= 0 or not e_credenciamento(c):
+            continue
+        estimado = c.compra_valor_estimado or 0.0
+        if (
+            estimado > 0
+            and len(fornecedores[c.compra_id]) >= 2
+            and soma[c.compra_id] > (1 + SOBRA_DA_SOMA) * estimado
+        ):
+            ids.add(c.id)
             continue
         total = c.compra_valor_estimado, c.compra_valor_homologado
         if not any(_igual(c.valor_global, t) for t in total):

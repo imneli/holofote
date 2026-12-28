@@ -55,7 +55,12 @@ _ACRESCIMO = re.compile(
 )
 _RETIFICACAO = re.compile(r"retifica|erro material|corrig\w* (o )?valor|correcao (do|de) valor")
 _PERCENTUAL = re.compile(r"(\d{1,3}(?:,\d+)?)\s*%")
-_REFORMA = re.compile(r"\breforma(s|r|do|da|dos|das)?\b|\brestaur(o|os|acao|ar)\b")
+_REFORMA = re.compile(
+    r"\breforma(s|r|do|da|dos|das)?\b|\brestaur(o|os|acao|ar)\b"
+    # repintura e impermeabilização de edifício recuperam a construção existente (reforma,
+    # no sentido da NBR 16280); na dúvida, o limite maior
+    r"|\brepintura\b|\bimpermeabiliza"
+)
 """Restauro de prédio (ex.: um teatro tombado) é reforma de edifício para o art. 125."""
 _REFORMA_NAO = re.compile(r"reforma (agraria|tributaria|administrativa|previdenciaria)")
 PRAZO_DE_RENOVACAO = 300
@@ -122,7 +127,8 @@ def limite_do_objeto(objeto: str) -> tuple[float, str]:
     texto = normalizar(objeto)
     if _REFORMA.search(texto) and not _REFORMA_NAO.search(texto):
         return LIMITE_REFORMA, (
-            "o objeto fala em reforma ou restauro (edifício ou equipamento), limite de 50%"
+            "o objeto fala em reforma, restauro, repintura ou impermeabilização (edifício ou "
+            "equipamento), limite de 50%"
         )
     return LIMITE_PADRAO, "limite geral de 25% para obras, serviços e compras"
 
@@ -225,6 +231,48 @@ def classificar(
     return "ignorado", "sem acréscimo de valor"
 
 
+MESMO_DIA_DA_PRORROGACAO = (
+    "acréscimo assinado no mesmo dia de uma prorrogação: pode ser o valor do novo prazo"
+)
+SE_ANULAM_NO_MESMO_DIA = (
+    "acréscimos e supressões do mesmo dia que se anulam: provável correção de lançamento"
+)
+
+
+def termos_do_mesmo_dia(ts: list[TermoContrato], fim_contrato: date | None) -> dict[int, str]:
+    """Termos de acréscimo que não entram na soma por causa de outro termo do mesmo dia
+    (sequencial -> motivo). Dois padrões da medição dirigida de precisão (docs/precisao.md):
+
+    - a prorrogação e o valor do novo prazo publicados como dois termos, assinados no mesmo
+      dia (um marcado como vigência, outro como acréscimo): o "acréscimo" é o preço do
+      período prorrogado, não aumento de quantidade;
+    - acréscimos e supressões lançados no mesmo dia que somam zero: correção de lançamento
+      no PNCP, não alteração do contrato.
+    """
+    por_dia: dict[date, list[TermoContrato]] = defaultdict(list)
+    for t in ts:
+        if t.data_assinatura:
+            por_dia[t.data_assinatura].append(t)
+    fora: dict[int, str] = {}
+    for dia_ts in por_dia.values():
+        if len(dia_ts) < 2:
+            continue
+        com_valor = [t for t in dia_ts if t.acrescimo_supressao and t.valor_acrescido]
+        positivos = sum(t.valor_acrescido or 0.0 for t in com_valor if (t.valor_acrescido or 0) > 0)
+        negativos = sum(t.valor_acrescido or 0.0 for t in com_valor if (t.valor_acrescido or 0) < 0)
+        if positivos > 0 and negativos < 0 and abs(positivos + negativos) <= 0.01 * positivos:
+            fora |= {t.sequencial: SE_ANULAM_NO_MESMO_DIA for t in com_valor}
+            continue
+        prorrogacoes = [
+            t for t in dia_ts if _prorroga(t, fim_contrato) and not t.acrescimo_supressao
+        ]
+        if prorrogacoes:
+            for t in com_valor:
+                if (t.valor_acrescido or 0) > 0:
+                    fora[t.sequencial] = MESMO_DIA_DA_PRORROGACAO
+    return fora
+
+
 def _termo(t: TermoContrato, motivo: str) -> dict:
     return {
         "sequencial": t.sequencial,
@@ -268,8 +316,11 @@ def aditivo_acima_do_limite(
         fim_atual = c.vigencia_fim
         # período de vigência -> termos de acréscimo somados nele
         acrescimos: dict[int, list[tuple[TermoContrato, str]]] = defaultdict(list)
+        mesmo_dia = termos_do_mesmo_dia(ts, c.vigencia_fim)
         for t in ts:
             tipo, motivo = classificar(t, inicial, fim_atual)
+            if tipo == "acrescimo" and t.sequencial in mesmo_dia:
+                tipo, motivo = "ignorado", mesmo_dia[t.sequencial]
             if tipo == "acrescimo":
                 acrescimos[periodo].append((t, motivo))
             elif tipo == "reajuste":
