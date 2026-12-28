@@ -161,9 +161,12 @@ uv run holofote demo --csv alertas.csv
 uv run holofote demo --rede --csv alertas-regionais.csv
 ```
 
-O CSV usa UTF-8 com BOM (compatível com Excel) e contém severidade, nome da regra,
-título, fornecedores e contratos. Listas são separadas por `;`. Na análise regional,
-inclui alertas de cada órgão e da rede. Um relatório sem alertas gera só o cabeçalho.
+O CSV usa UTF-8 com BOM e separador `;`, então abre com dois cliques no Excel em português.
+Contém órgão, severidade, nome da regra, título, descrição (a explicação do alerta),
+fornecedores e contratos; dentro de uma coluna, as listas são separadas por vírgula. Na
+análise regional, inclui alertas de cada órgão e da rede (com `rede` na coluna do órgão).
+Textos que começam com `=`, `+`, `-` ou `@` ganham um `'` na frente, para a planilha não os
+interpretar como fórmula. Um relatório sem alertas gera só o cabeçalho.
 O arquivo existente é substituído; as saídas de texto, JSON e HTML continuam disponíveis.
 Alertas são indícios para análise humana, não provas de irregularidade.
 
