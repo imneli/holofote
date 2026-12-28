@@ -147,7 +147,8 @@ def total_repetido(contratos: list[Contrato]) -> TotalRepetido:
     for cs in _mesma_compra_e_valor(contratos):
         total = cs[0].valor_global
         iniciais = [c.valor_inicial or 0.0 for c in cs]
-        if all(v > 0 for v in iniciais) and abs(sum(iniciais) - total) <= _TOLERANCIA * len(cs):
+        repartem = all(0 < v < total - _TOLERANCIA for v in iniciais)
+        if repartem and abs(sum(iniciais) - total) <= _TOLERANCIA * len(cs):
             achado.corrigidos.update((c.id, v) for c, v in zip(cs, iniciais, strict=True))
             continue
         compra = {t for c in cs for t in (c.compra_valor_estimado, c.compra_valor_homologado)}

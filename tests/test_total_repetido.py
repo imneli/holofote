@@ -92,6 +92,12 @@ class TestDeteccao:
         cs = [_empenho(contrato, 50_000.0), _empenho(contrato, 900_000.0)]
         assert total_repetido(cs) == TotalRepetido()
 
+    def test_centavos_iguais_nao_sao_reparticao(self, contrato):
+        # Seis contratos de R$ 0,01 com valor inicial de R$ 0,01: a tolerância de um centavo
+        # por contrato não pode transformar isso em repartição.
+        cs = [_empenho(contrato, 0.01, total=0.01) for _ in range(6)]
+        assert total_repetido(cs) == TotalRepetido()
+
     def test_valor_corrigido_guarda_o_publicado(self, contrato):
         pequeno, grande = _empenho(contrato, 50_000.0), _empenho(contrato, 950_000.0)
         valores = valores_para_regras([pequeno, grande])
