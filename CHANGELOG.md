@@ -16,6 +16,10 @@ Todas as mudanças relevantes do Holofote. O formato segue o
   fora do PNCP não foi medido: a busca do Querido Diário ficou fora do ar.
 
 ### Corrigido
+- **Resposta vazia ou quebrada do PNCP não derruba mais a análise.** Um "200 OK" sem corpo
+  passa a valer como "sem dados" (como o 204), e um corpo que não é JSON (resposta cortada,
+  página de erro do gateway) é tentado de novo como uma falha passageira. A vitrine perdeu
+  São Paulo e Curitiba por isso em 28/12/2026.
 - **Credenciamento com tetos repetidos entre os credenciados.** Contrato de credenciamento
   cuja compra tem dois ou mais credenciados com contratos que, somados, passam do valor
   estimado da compra inteira passa a contar como valor do credenciamento, não da empresa
