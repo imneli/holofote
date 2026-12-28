@@ -21,7 +21,13 @@ PNCP_ITEM = {
     "orgaoEntidade": {"cnpj": "44705055000172", "razaoSocial": "FUNDO MUNICIPAL DE CULTURA"},
     "sequencialContrato": 10,
     "tipoPessoa": "PJ",
-    "unidadeOrgao": {"codigoIbge": "4203006", "municipioNome": "Caçador", "ufSigla": "SC"},
+    "unidadeOrgao": {
+        "codigoIbge": "4203006",
+        "codigoUnidade": "0042",
+        "municipioNome": "Caçador",
+        "nomeUnidade": "FUNDO MUNICIPAL DE CULTURA",
+        "ufSigla": "SC",
+    },
     "valorGlobal": 15000.0,
     "valorInicial": 15000.0,
 }
@@ -35,6 +41,12 @@ def test_converte_contrato_pncp():
     assert c.uf == "SC" and c.municipio == "Caçador"
     assert c.url == "https://pncp.gov.br/app/contratos/44705055000172/2024/10"
     assert c.fornecedor_e_empresa
+    assert c.unidade_codigo == "0042" and c.unidade_nome == "FUNDO MUNICIPAL DE CULTURA"
+
+
+def test_contrato_sem_unidade():
+    c = contrato_de_pncp(PNCP_ITEM | {"unidadeOrgao": {"codigoUnidade": " ", "nomeUnidade": ""}})
+    assert c.unidade_codigo is None and c.unidade_nome is None
 
 
 def test_valor_global_zero_cai_para_valor_inicial():

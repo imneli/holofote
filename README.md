@@ -236,7 +236,7 @@ Aí é só perguntar: *"Analise os contratos da prefeitura de Exemplo no último
 | `rede_entre_orgaos` | Grupo de empresas ligadas entre si fornecendo para vários órgãos (análise regional) |
 | `socios_em_comum` | "Concorrentes" que são, na verdade, dos mesmos donos |
 | `contato_em_comum` | Fornecedores com o mesmo endereço, telefone ou e-mail (ignorando contadores) |
-| `fracionamento` | Dispensas fatiadas para ficar abaixo do limite legal (Lei 14.133, art. 75) |
+| `fracionamento` | Dispensas da mesma unidade gestora fatiadas para ficar abaixo do limite legal (Lei 14.133, art. 75) |
 | `mei_acima_do_limite` | MEI recebendo mais que o faturamento anual permitido |
 | `empresa_punida` | Contrato com empresa que cumpria punição que impede contratar com o governo (CEIS/CNEP, da CGU), considerando o alcance da punição |
 | `combustivel_acima_da_anp` | Litro de gasolina, etanol ou diesel homologado bem acima do posto mais caro que a ANP pesquisou na cidade (ou no estado) na mesma época |

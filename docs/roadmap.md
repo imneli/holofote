@@ -154,7 +154,9 @@ o radar diz. Esta etapa troca regra nova por uso real.
 - [ ] Valor atípico (e capital/MEI): quando vários empenhos da mesma compra e do mesmo
       fornecedor repetem o total da compra, usar o valor inicial de cada um (falso positivo
       da segunda medição)
-- [ ] Fracionamento por unidade gestora (art. 75, §1º, I), não só pelo CNPJ do órgão
+- [x] Fracionamento por unidade gestora (art. 75, §1º, I), não só pelo CNPJ do órgão: soma
+      por unidade do órgão no PNCP, com o órgão como reserva; naturezas diferentes (remédio x
+      material hospitalar) ficam para quem confere, sem código de catálogo no PNCP
 - [ ] Sócios em comum: considerar a data de entrada no quadro (vínculo formado depois dos
       contratos) e separar administradores e dirigentes de sócios
 - [ ] Avisar quando a análise para no limite de 2.000 contratos (hoje é silencioso)

@@ -67,7 +67,7 @@ Sixteen rules (plus an optional AI one), each a pure function. Some highlights:
 | `remedio_acima_do_teto_cmed` | Medicine bought above the maximum price set by CMED (Anvisa) |
 | `combustivel_acima_da_anp` | Fuel bought well above the most expensive station surveyed by ANP in the same city and period |
 | `contrato_fora_do_pncp` | Contract published in the city's official gazette but missing from the PNCP |
-| `fracionamento` | Direct purchases (*dispensa de licitação*: buying without a tender, allowed below a legal value) split to stay under the limit |
+| `fracionamento` | Direct purchases (*dispensa de licitação*: buying without a tender, allowed below a legal value) split by the same managing unit to stay under the limit |
 | `socios_em_comum` | "Competing" suppliers owned by the same people |
 | `mei_acima_do_limite` | A *MEI* (individual micro-entrepreneur, a simplified tax regime with a yearly revenue cap) receiving more than its cap allows |
 | `empresa_recente` | Company opened shortly before being hired |
