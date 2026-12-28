@@ -143,10 +143,10 @@ def test_valor_do_novo_prazo_em_termo_separado_no_mesmo_dia_fica_de_fora(grande)
 
 
 def test_acrescimos_e_supressoes_que_se_anulam_no_mesmo_dia_ficam_de_fora(grande):
-    """Lançamentos de correção no PNCP: +720 mil, -715 mil, +55 mil, -60 mil no mesmo dia."""
+    """Lançamentos de correção no PNCP: +700 mil, -690 mil, +50 mil, -60 mil no mesmo dia."""
     c = grande(valor_inicial=60_000.0, valor_global=60_000.0)
     dia = date(2024, 3, 31)
-    valores = [720_000.0, -715_000.0, 55_000.0, -60_000.0]
+    valores = [700_000.0, -690_000.0, 50_000.0, -60_000.0]
     ts = [termo(i, data_assinatura=dia, valor_acrescido=v) for i, v in enumerate(valores, 1)]
     assert aditivo_acima_do_limite([c], {c.id: ts}) == []
     # se não se anulam, os acréscimos continuam somando (supressão não compensa)
