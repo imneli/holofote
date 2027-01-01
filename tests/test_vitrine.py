@@ -1,3 +1,4 @@
+import re
 from datetime import timedelta
 
 from holofote import cli
@@ -150,7 +151,8 @@ def test_evolucao_com_duas_semanas_tem_linhas_legenda_e_tabela():
 def test_evolucao_com_zeros_nao_quebra():
     hist = [_semana(0, 0, 0), _semana(1, 0, 0), _semana(2, 3, 0, None)]
     html = gerar_vitrine("Vila Serena", hist)
-    assert 'class="evol"' in html and "nan" not in html.lower()
+    sem_estilo = re.sub(r"<style>.*?</style>", "", html, flags=re.S)  # fontes em base64
+    assert 'class="evol"' in html and "nan" not in sem_estilo.lower()
     pagina = gerar_vitrine("Vila Serena", hist[:2])
     assert 'class="linha total" points="0.00,100.00 100.00,100.00"' in pagina
 

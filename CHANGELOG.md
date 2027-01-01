@@ -16,6 +16,11 @@ Todas as mudanças relevantes do Holofote. O formato segue o
 - Quando o ano do contrato ainda não tem limite cadastrado, o alerta de fracionamento diz
   que usou o do último ano conhecido.
 
+### Alterado
+
+- A vitrine pública (página de cada cidade e página inicial) passa a usar o mesmo visual do
+  relatório e do dossiê: folha branca, fontes embutidas, títulos na margem e sem cartões.
+
 ## [0.10.0] - 2027-01-01
 
 ### Adicionado
