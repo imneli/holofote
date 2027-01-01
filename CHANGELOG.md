@@ -6,6 +6,8 @@ Todas as mudanças relevantes do Holofote. O formato segue o
 
 ## [Não lançado]
 
+## [0.11.0] - 2027-01-01
+
 ### Adicionado
 
 - **Regra `publicacao_atrasada`** (baixa): contratos divulgados no PNCP depois do prazo do
@@ -559,7 +561,8 @@ Primeira versão pública.
 - Servidor MCP com 5 ferramentas para Claude e outros agentes.
 - Cache em disco das consultas à Receita.
 
-[Não lançado]: https://github.com/imneli/holofote/compare/v0.10.1...HEAD
+[Não lançado]: https://github.com/imneli/holofote/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/imneli/holofote/compare/v0.10.1...v0.11.0
 [0.10.1]: https://github.com/imneli/holofote/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/imneli/holofote/compare/v0.9.3...v0.10.0
 [0.9.3]: https://github.com/imneli/holofote/compare/v0.9.2...v0.9.3
