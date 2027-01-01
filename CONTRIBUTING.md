@@ -54,5 +54,7 @@ uv run holofote demo --html demo.html
 ## Fluxo
 
 1. Abra (ou comente) uma issue dizendo no que vai trabalhar.
+   Nas issues marcadas como `good first issue` ou `help wanted`, um comentário como "vou
+   pegar esta" já atribui a issue a você.
 2. Crie um branch, faça commits pequenos e abra um PR explicando o que mudou e por quê.
 3. O CI roda testes e lint. Com tudo verde, alguém revisa.
