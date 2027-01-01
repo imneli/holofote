@@ -43,7 +43,8 @@ mcp = MCPServer(
         "aponta indícios em contratações de um órgão. Alertas do radar são indícios, não "
         "provas: ao apresentá-los, deixe isso claro e cite os links dos contratos. Para "
         "explicar um alerta ao usuário (o que a regra verifica, de onde vieram os dados, o "
-        "que conferir), use explicar_alerta."
+        "que conferir), use explicar_alerta; para aprofundar um alerta (linha do tempo, ficha da "
+        "empresa, documentos do contrato e pedido pela LAI), use montar_dossie."
     ),
 )
 
@@ -301,6 +302,63 @@ def explicar_alerta(
     from holofote.explicacao import explicar_alerta as explicar
 
     return explicar(alerta, numero).como_dict()
+
+
+@mcp.tool()
+async def montar_dossie(
+    alerta: Annotated[
+        Alerta | None,
+        Field(
+            description="O alerta, como veio de analisar_orgao_publico ou da análise regional. "
+            "Use este OU arquivo_analise."
+        ),
+    ] = None,
+    arquivo_analise: Annotated[
+        str | None,
+        Field(
+            description="Caminho de uma análise salva com `holofote radar --json`; com ele, "
+            "informe numero"
+        ),
+    ] = None,
+    numero: Annotated[
+        int | None,
+        Field(description="Número do alerta na análise salva (o mesmo do holofote lai)"),
+    ] = None,
+    orgao_nome: Annotated[str | None, Field(description="Nome do órgão, se conhecido")] = None,
+    salvar_em: Annotated[
+        str | None,
+        Field(
+            description="Pasta onde gravar o dossiê (página HTML, Markdown, CSVs, pedido LAI). "
+            "Só se o usuário pedir os arquivos."
+        ),
+    ] = None,
+) -> dict:
+    """Monta o dossiê de apuração de um alerta: a linha do tempo (abertura da empresa,
+    entrada de sócios, punições, assinatura de contratos e aditivos, publicação), a ficha da
+    empresa na Receita e na CGU, os contratos completos no PNCP com os documentos publicados
+    (o contrato assinado ou a nota de empenho, quando o órgão publicou), os outros alertas do
+    mesmo fornecedor, a precisão medida da regra, o que conferir e o pedido pela Lei de Acesso
+    à Informação. Use quando o usuário quiser aprofundar um alerta específico. O dossiê tem
+    nomes reais: apresente como material para apuração, nunca como acusação.
+    """
+    from holofote.dossie import FontesPublicas, montar, relatorio_de_um_alerta
+    from holofote.dossie_saida import escrever, pasta_padrao
+    from holofote.radar.novidades import carregar_relatorio
+
+    if arquivo_analise:
+        if numero is None:
+            raise ValueError("informe numero junto com arquivo_analise")
+        rel, n, arquivo = carregar_relatorio(arquivo_analise), numero, arquivo_analise
+    elif alerta is not None:
+        rel, n, arquivo = relatorio_de_um_alerta(alerta, orgao_nome=orgao_nome), 1, "conversa"
+    else:
+        raise ValueError("informe alerta ou arquivo_analise")
+    d = await montar(rel, n, FontesPublicas(_pncp, _cnpj, _sancoes), arquivo=arquivo)
+    resultado = d.model_dump(mode="json", exclude={"explicacao"})
+    resultado["como_conferir"] = d.explicacao
+    if salvar_em:
+        resultado["pasta"] = str(escrever(d, salvar_em or pasta_padrao(d)).resolve())
+    return resultado
 
 
 @mcp.resource("holofote://regras")

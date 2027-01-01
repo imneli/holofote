@@ -6,6 +6,31 @@ Todas as mudanças relevantes do Holofote. O formato segue o
 
 ## [Não lançado]
 
+### Adicionado
+
+- **Dossiê de um alerta** (`holofote dossie ANALISE.json --alerta N`): uma pasta com tudo o
+  que a apuração de um alerta precisa, com o caminho de volta para cada fonte oficial.
+  - Linha do tempo do caso: abertura da empresa, entrada de sócios, punições na CGU (início
+    e fim), assinatura de contratos e termos aditivos, publicação no PNCP e fim da vigência.
+    O fato que a regra aponta fica em destaque, com o intervalo até o contrato.
+  - Ficha da empresa na Receita e punições no CEIS e no CNEP; outros alertas da mesma empresa
+    na análise e a posição no ranking.
+  - Contratos completos no PNCP, com processo, número, os documentos publicados (contrato
+    assinado, nota de empenho) e os termos aditivos; nos aditivos, quais entraram na conta
+    do limite e por quê.
+  - A precisão medida da regra, o que conferir, as explicações alternativas e o pedido pela
+    LAI.
+  - Arquivos: página HTML (com modo escuro e impressão em PDF), Markdown, linha do tempo e
+    contratos em CSV (separador `;`), pedido em texto, JSON e LEIA-ME. `--zip` gera um .zip;
+    `--sem-consulta` usa só a análise salva; `--demo` usa a prefeitura fictícia.
+  - Se uma fonte falha, o dossiê sai mesmo assim e diz o que não foi consultado.
+- Visual novo do relatório HTML e do dossiê, num estilo de caderno de apuração: folha branca,
+  títulos em Archivo condensado, texto corrido em Newsreader e um marca-texto amarelo só no
+  que o radar aponta. As fontes (licença OFL) vão embutidas no arquivo, que continua abrindo
+  sem internet; modo escuro e impressão em PDF mantidos.
+- Ferramenta MCP `montar_dossie`: o mesmo dossiê a partir de um alerta da conversa ou de uma
+  análise salva, com a opção de gravar a pasta.
+
 ## [0.9.3] - 2027-01-01
 
 ### Corrigido

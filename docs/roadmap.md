@@ -167,6 +167,9 @@ o radar diz. Esta etapa troca regra nova por uso real.
       não apareceram nas duas amostras (medição dirigida em `docs/precisao.md`: remédio 9 de
       9; aditivos 1 de 3 com resposta e 7 inconclusivos; MEI 0 de 9, corrigido; combustível
       sem alerta em 105 órgãos; contrato fora do PNCP não medido, Querido Diário fora do ar)
+- [x] Dossiê de um alerta (`holofote dossie`, ferramenta MCP `montar_dossie`): linha do
+      tempo, ficha da empresa, contratos com os documentos publicados no PNCP, precisão da
+      regra, o que conferir e pedido pela LAI, numa pasta pronta para a apuração
 - [ ] Medir contrato fora do PNCP quando a busca do Querido Diário voltar, e MEI e aditivos
       numa amostra nova, depois das correções da medição dirigida
 - [ ] Aditivos: "acréscimo" de ~100% do valor inicial assinado dias depois de um termo só de

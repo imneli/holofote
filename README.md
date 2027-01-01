@@ -172,6 +172,33 @@ interpretar como fórmula. Um relatório sem alertas gera só o cabeçalho.
 O arquivo existente é substituído; as saídas de texto, JSON e HTML continuam disponíveis.
 Alertas são indícios para análise humana, não provas de irregularidade.
 
+## Aprofunde um alerta: o dossiê
+
+O relatório mostra todos os alertas de uma vez. Para apurar **um** deles, o `holofote dossie`
+junta numa pasta tudo o que a apuração precisa, com o caminho de volta para cada fonte oficial:
+
+- a **linha do tempo** do caso: abertura da empresa, entrada de sócios, punições na CGU,
+  assinatura de cada contrato e de cada aditivo, publicação no PNCP e fim da vigência. O fato
+  que a regra aponta fica em destaque, com o intervalo até o contrato ("40 dias depois");
+- a **ficha da empresa** na Receita (sócios, atividade, endereço) e as punições no CEIS e no CNEP;
+- os **contratos completos**, com os **documentos publicados no PNCP** (o contrato assinado ou
+  a nota de empenho, quando o órgão publicou) e os termos aditivos;
+- os outros alertas da mesma empresa na análise e a posição dela no ranking;
+- **quanto confiar na regra**: a precisão medida à mão ([precisão](docs/precisao.md));
+- o que conferir e o **pedido pela LAI**, pronto para protocolar.
+
+```bash
+uvx holofote dossie analise.json                       # lista os alertas numerados
+uvx holofote dossie analise.json --alerta 3            # cria a pasta dossie-alerta-3/
+uvx holofote dossie analise.json --alerta 3 --zip      # ou um .zip, para mandar por e-mail
+uvx holofote dossie --demo --alerta 1                  # experimente com a prefeitura fictícia
+```
+
+A pasta traz a página (`index.html`, que dá para imprimir ou salvar em PDF), o mesmo conteúdo
+em Markdown, a linha do tempo e os contratos em CSV, o pedido em texto e tudo em JSON. O
+dossiê consulta o PNCP, a Receita e a CGU na hora; com `--sem-consulta`, usa só a análise
+salva. **Ele tem nomes reais**: é material de apuração, não para publicar como está.
+
 ## Achou um indício? Peça os documentos (LAI)
 
 Indício não é prova: quem confirma ou derruba um alerta são os documentos do próprio órgão.
@@ -224,6 +251,7 @@ Aí é só perguntar: *"Analise os contratos da prefeitura de Exemplo no último
 | `analisar_rede_de_orgaos` | Cruza 2 a 15 órgãos atrás de grupos de empresas ligadas |
 | `analisar_cidade_e_vizinhas` | O mesmo, a partir do nome da cidade: a prefeitura dela e as das vizinhas |
 | `explicar_alerta` | Explica um alerta: o que a regra verifica, fonte de cada dado, links oficiais, o que conferir |
+| `montar_dossie` | Dossiê de um alerta: linha do tempo, ficha da empresa, contratos com os documentos publicados, precisão da regra e pedido pela LAI |
 | `buscar_contratos` | Lista contratos do PNCP por período e órgão |
 | `consultar_empresa` | Cadastro de um CNPJ: abertura, capital, situação, sócios |
 | `consultar_sancoes` | Punições de um CNPJ/CPF no CEIS e no CNEP (CGU) |
