@@ -73,6 +73,7 @@ target-version = "py311"
 # CSS e JavaScript embutidos no relatório
 "src/holofote/relatorio_html.py" = ["E501"]
 "src/holofote/dossie_html.py" = ["E501"]
+"src/holofote/vitrine.py" = ["E501"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "SIM"]

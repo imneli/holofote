@@ -17,10 +17,11 @@ from pathlib import Path
 from pydantic import BaseModel, Field
 
 from holofote import __version__
+from holofote.estilo import BASE, css_fontes
 from holofote.modelos import Relatorio, RelatorioRegional, Severidade
 from holofote.radar.novidades import alertas_por_orgao
 from holofote.radar.regras import nome_regra
-from holofote.relatorio_html import _CSS, _ICONE, _reais_curto
+from holofote.relatorio_html import _ICONE, _reais_curto
 from holofote.util import formatar_reais
 
 O_QUE_PROCURA = {
@@ -103,9 +104,44 @@ def _n(valor: int) -> str:
 
 def _kpis_html(kpis: list[tuple[str, str, bool]]) -> str:
     return "".join(
-        f'<div class="kpi{" luz" if luz else ""}"><b>{escape(v)}</b><span>{escape(t)}</span></div>'
+        f"<div{' class=aponta' if luz else ''}><b>{escape(v)}</b><span>{escape(t)}</span></div>"
         for v, t, luz in kpis
     )
+
+
+def _secao(titulo: str, corpo: str, nota: str = "") -> str:
+    nota = f"<p>{nota}</p>" if nota else ""
+    return (
+        f'<section class="secao"><div class="rotulo"><h2>{titulo}</h2>{nota}</div>'
+        f'<div class="conteudo">{corpo}</div></section>'
+    )
+
+
+def _cabeca(
+    tipo: str, manchete: str, kpis: str, ficha: list[tuple[str, str]] = (), lide: str = ""
+) -> str:
+    itens = "".join(f"<div><dt>{r}</dt><dd>{v}</dd></div>" for r, v in ficha)
+    return (
+        f'<header class="cabeca"><div class="linha"><a class="marca" '
+        f'href="https://github.com/imneli/holofote">{_ICONE}holofote</a>'
+        f'<span class="tipo">{tipo}</span></div>'
+        + (f'<dl class="ficha">{itens}</dl>' if itens else "")
+        + f"<h1>{manchete}</h1>"
+        + (f'<p class="lide">{lide}</p>' if lide else "")
+        + f'<div class="cifras">{kpis}</div></header>'
+    )
+
+
+def _pagina(titulo: str, descricao: str, corpo: str, css_extra: str = "") -> str:
+    return f"""<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{titulo}</title>
+<meta name="description" content="{descricao}">
+<style>{css_fontes()}{BASE}{_CSS_VITRINE}{css_extra}</style></head><body>
+<div class="folha">{corpo}</div>
+</body></html>
+"""
 
 
 def _barras_por_regra(r: ResumoPublico) -> str:
@@ -117,8 +153,8 @@ def _barras_por_regra(r: ResumoPublico) -> str:
         largura = max(2.0, 100 * qtd / maior)
         dica = escape(O_QUE_PROCURA.get(regra, ""))
         linhas.append(
-            f'<div class="linha" title="{escape(nome_regra(regra))}: {qtd}">'
-            f'<div class="rotulo"><b>{escape(nome_regra(regra))}</b><small>{dica}</small></div>'
+            f'<div class="barra-regra" title="{escape(nome_regra(regra))}: {qtd}">'
+            f'<div class="nome"><b>{escape(nome_regra(regra))}</b><small>{dica}</small></div>'
             f'<div class="trilho"><i style="width:{largura:.1f}%"></i></div>'
             f'<div class="qtd">{_n(qtd)}</div></div>'
         )
@@ -312,36 +348,36 @@ def _minilinha(historico: list[ResumoPublico], semanas: int = 12) -> str:
 
 
 _CSS_VITRINE = """
-:root{--serie:#1f5fa8;--grave:#c62828}
-@media (prefers-color-scheme:dark){:root{--serie:#5a9be0;--grave:#f0605a}}
-.barras{display:flex;flex-direction:column;gap:14px;background:var(--cartao);
-border:1px solid var(--borda);border-radius:14px;padding:20px}
-.linha{display:grid;grid-template-columns:minmax(180px,2fr) 3fr 56px;gap:14px;align-items:center}
-.rotulo b{display:block;font-size:15px}.rotulo small{color:var(--suave);font-size:13px}
-.trilho{height:10px;background:var(--trilho);border-radius:99px;overflow:hidden}
-.trilho i{display:block;height:100%;background:var(--luz);border-radius:4px}
-.qtd{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
-@media (max-width:640px){.linha{grid-template-columns:1fr 48px}.trilho{grid-column:1/-1;order:3}}
-.evolucao{background:var(--cartao);border:1px solid var(--borda);border-radius:14px;
-padding:18px 20px 12px}
+:root{--serie:#1b4f8f;--grave:#b42318}
+@media (prefers-color-scheme:dark){:root{--serie:#8db7f5;--grave:#ff8a7a}}
+.barras{display:flex;flex-direction:column;border-top:1px solid var(--fio-forte)}
+.barra-regra{display:grid;grid-template-columns:minmax(180px,2fr) 3fr 56px;gap:16px;
+align-items:center;padding:12px 0;border-bottom:1px solid var(--fio)}
+.barra-regra .nome b{display:block;font-size:15px;font-weight:600}
+.barra-regra .nome small{display:block;color:var(--lapis);font-size:13px;line-height:1.4;margin-top:2px}
+.trilho{height:8px;background:var(--trilho)}
+.trilho i{display:block;height:100%;background:var(--luz)}
+.qtd{text-align:right;font-stretch:80%;font-weight:700;font-size:20px;font-variant-numeric:tabular-nums}
+@media (max-width:640px){.barra-regra{grid-template-columns:1fr 48px}.trilho{grid-column:1/-1;order:3}}
+.evolucao{padding-top:4px}
 .evol{position:relative;margin:0;height:236px}
 .evol .eixo-y{position:absolute;left:0;top:8px;width:36px;height:200px}
-.evol .eixo-y span,.evol .eixo-x .d{position:absolute;font-size:12px;color:var(--suave);
+.evol .eixo-y span,.evol .eixo-x .d{position:absolute;font-size:12px;color:var(--lapis);
 font-variant-numeric:tabular-nums;white-space:nowrap;line-height:1}
 .evol .eixo-y span{right:0;transform:translateY(-50%)}
 .evol .plano{position:absolute;left:46px;right:52px;top:8px;height:200px}
 .evol svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-.evol .grade{stroke:var(--borda);stroke-width:1;vector-effect:non-scaling-stroke}
-.evol .area{fill:var(--serie);opacity:.1}
+.evol .grade{stroke:var(--fio);stroke-width:1;vector-effect:non-scaling-stroke}
+.evol .area{fill:var(--serie);opacity:.08}
 .evol .linha{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round;
 vector-effect:non-scaling-stroke}
 .evol .linha.total{stroke:var(--serie)}.evol .linha.grave{stroke:var(--grave)}
 .evol .sem rect{fill:transparent}
-.evol .guia{stroke:var(--suave);stroke-width:1;vector-effect:non-scaling-stroke;opacity:0}
+.evol .guia{stroke:var(--lapis);stroke-width:1;vector-effect:non-scaling-stroke;opacity:0}
 .evol .sem:hover .guia{opacity:.7}
 .evol .fim{position:absolute;left:100%;top:0;height:100%;pointer-events:none}
 .evol .ponto{position:absolute;left:0;width:10px;height:10px;border-radius:50%;
-transform:translate(-50%,-50%);box-shadow:0 0 0 2px var(--cartao)}
+transform:translate(-50%,-50%);box-shadow:0 0 0 2px var(--papel)}
 .evol .ponto.total{background:var(--serie)}.evol .ponto.grave{background:var(--grave)}
 .evol .valor{position:absolute;left:11px;transform:translateY(-50%);font-weight:700;
 font-size:14px;line-height:1;font-variant-numeric:tabular-nums;color:var(--tinta)}
@@ -349,31 +385,33 @@ font-size:14px;line-height:1;font-variant-numeric:tabular-nums;color:var(--tinta
 .evol .eixo-x .d{top:0;transform:translateX(-50%)}
 .evol .eixo-x .ini{transform:none}.evol .eixo-x .ult{transform:translateX(-100%)}
 .evol .so-estr{display:none}
-@media (max-width:640px){.evolucao{padding:14px 12px 10px}.evol .so-largo{display:none}
-.evol .so-estr{display:block}}
-.legenda .chave{width:16px;height:3px;border-radius:2px;vertical-align:4px}
+@media (max-width:640px){.evol .so-largo{display:none}.evol .so-estr{display:block}}
+.legenda{display:flex;gap:18px;font-size:14px;color:var(--lapis);margin:0 0 10px}
+.legenda i{display:inline-block;margin-right:7px}
+.legenda .chave{width:16px;height:3px;vertical-align:4px}
 .legenda .chave.total{background:var(--serie)}.legenda .chave.grave{background:var(--grave)}
-.nota{color:var(--suave);font-size:13px;margin:6px 0 0}
-.numeros{margin-top:12px}.numeros summary{cursor:pointer;color:var(--link);min-height:32px;
-display:flex;align-items:center;font-size:15px}.numeros .tabela{margin-top:8px}
-th.num{text-align:right}
-.vazio{background:var(--cartao);border:1px solid var(--borda);border-radius:14px;padding:18px 20px}
-.vazio b{display:block;font-size:17px}.vazio p{margin:4px 0 0;color:var(--suave);max-width:70ch}
-.tendencia{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--suave)}
+.nota{color:var(--lapis);font-size:13px;margin:6px 0 0}
+.numeros{margin-top:12px;font-size:15px}.numeros .tabela{margin-top:8px}
+.vazio b{display:block;font-size:17px}.vazio p{margin:4px 0 0;font:400 17px/1.5 var(--texto);
+max-width:64ch}
+.tendencia{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--lapis)}
 .mini{flex:none;overflow:visible}
-.mini polyline{fill:none;stroke:var(--suave);stroke-width:2;stroke-linejoin:round;
-stroke-linecap:round;opacity:.7}
-.mini circle{fill:var(--serie);stroke:var(--cartao);stroke-width:2}
-.legenda{display:flex;gap:18px;font-size:14px;color:var(--suave);margin:0 0 10px}
-.legenda i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;
-vertical-align:-1px}
-.passos{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
-.passo{background:var(--cartao);border:1px solid var(--borda);border-radius:14px;padding:18px}
-.passo b{display:block;font-size:17px;margin-bottom:4px}.passo p{margin:0;color:var(--suave)}
-.cta{display:inline-block;margin-top:18px;background:var(--luz);color:#0b1d33;font-weight:700;
-padding:12px 20px;border-radius:10px;text-decoration:none}
-.aviso{background:var(--cartao);border:1px solid var(--borda);border-left:4px solid var(--luz);
-border-radius:10px;padding:14px 18px;color:var(--suave)}
+.mini polyline{fill:none;stroke:var(--lapis);stroke-width:2;stroke-linejoin:round;
+stroke-linecap:round;opacity:.8}
+.mini circle{fill:var(--serie);stroke:var(--papel);stroke-width:2}
+.passos{counter-reset:p;list-style:none;margin:0;padding:0;display:grid;
+grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:20px 28px}
+.passos li{counter-increment:p}
+.passos li::before{content:counter(p);display:block;font:800 40px/1 var(--sans);font-stretch:75%;
+color:var(--marinho);margin-bottom:8px}
+.passos b{display:block;font-size:17px;font-weight:650;margin-bottom:4px}
+.passos p{margin:0;font:400 16px/1.5 var(--texto)}
+.cta{display:inline-block;margin-top:22px;background:#0b1d33;color:#fff;font-weight:650;
+padding:12px 20px;border-radius:3px;text-decoration:none}
+.cta:hover{background:#15305a}
+@media (prefers-color-scheme:dark){.cta{background:var(--luz);color:#0b1d33}}
+.conteudo>.expl code,.conteudo code{font:500 14px var(--sans);background:var(--trilho);
+padding:1px 6px;border-radius:3px}
 """
 
 
@@ -399,48 +437,57 @@ def gerar_vitrine(titulo: str, historico: list[ResumoPublico]) -> str:
         ),
     ]
     kpis_html = _kpis_html(kpis)
-    return f"""<!DOCTYPE html>
-<html lang="pt-BR"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Vigia de {escape(titulo)} · Holofote</title>
-<meta name="description" content="{_n(r.contratos)} contratos públicos de {escape(titulo)} \
-analisados pelo Holofote: {_n(r.indicios)} pontos para conferir.">
-<style>{_CSS}{_CSS_VITRINE}</style></head><body>
-<header class="topo faixa"><div class="miolo">
-<div class="marca">{_ICONE}<span>Holofote <small>· vigia de {escape(titulo)}</small></span></div>
-<h1>{_n(r.contratos)} contratos de {escape(titulo)} olhados de perto. \
-<em>{_n(r.indicios)} pontos merecem conferência.</em></h1>
-<p class="sub">Contratos publicados {orgaos} no PNCP até {r.data:%d/%m/%Y} · {novos}.</p>
-<div class="kpis">{kpis_html}</div>
-</div></header>
-<main class="faixa"><div class="miolo">
-<section><h2>Que tipo de indício aparece</h2>
-<p class="expl">Cada regra do radar procura um padrão que costuma merecer uma segunda olhada. \
-A barra mostra quantos casos de cada tipo apareceram nos contratos do período.</p>
-{_barras_por_regra(r)}</section>
-<section><h2>Semana a semana</h2>
-<p class="expl">Toda segunda-feira o vigia analisa de novo os últimos {r.dias} dias e \
-compara com a semana anterior. Só os indícios novos viram alerta.</p>
-{_semanas(historico)}</section>
-<section><h2>Como funciona</h2><div class="passos">
-<div class="passo"><b>1. Lê os contratos</b><p>Tudo o que a prefeitura publica no Portal \
-Nacional de Contratações Públicas (PNCP).</p></div>
-<div class="passo"><b>2. Cruza com a Receita</b><p>Data de abertura, capital, sócios, \
-endereço e situação de cada empresa contratada.</p></div>
-<div class="passo"><b>3. Aponta e explica</b><p>Regras transparentes marcam o que merece \
-conferência e dizem por quê, com o link de cada contrato.</p></div>
-</div>
-<a class="cta" href="https://github.com/imneli/holofote/blob/main/docs/vigia.md">\
-Monte o vigia da sua cidade em 5 minutos →</a></section>
-<section><p class="aviso">Indício não é prova: cada ponto é um convite para conferir os \
-documentos originais, e muitos têm explicação perfeitamente legal. Por isso esta página \
-mostra só números: nomes de empresas e pessoas ficam de fora de propósito.</p></section>
-</div></main>
-<footer class="faixa"><div class="miolo"><small>Gerado pelo \
-<a href="https://github.com/imneli/holofote">Holofote</a> {__version__}, open source (MIT). \
-Total analisado: {escape(formatar_reais(r.valor_total))}.</small></div></footer>
-</body></html>
-"""
+    ficha = [
+        ("Cidade", escape(titulo)),
+        ("Contratos", f"publicados {orgaos} no PNCP"),
+        ("Semana até", f"{r.data:%d/%m/%Y}"),
+        ("Esta semana", novos),
+    ]
+    corpo = (
+        _cabeca(
+            "Vigia semanal",
+            f"{_n(r.contratos)} contratos de {escape(titulo)}, {_n(r.indicios)} pontos para "
+            "conferir",
+            kpis_html,
+            ficha,
+        )
+        + _secao(
+            "Que tipo de indício aparece",
+            _barras_por_regra(r),
+            "Cada regra do radar procura um padrão que costuma merecer uma segunda olhada. A "
+            "barra mostra quantos casos de cada tipo apareceram nos contratos do período.",
+        )
+        + _secao(
+            "Semana a semana",
+            _semanas(historico),
+            f"Toda segunda-feira o vigia analisa de novo os últimos {r.dias} dias e compara com "
+            "a semana anterior. Só os indícios novos viram alerta.",
+        )
+        + _secao("Como funciona", _COMO_FUNCIONA)
+        + '<p class="aviso">Indício não é prova: cada ponto é um convite para conferir os '
+        "documentos originais, e muitos têm explicação perfeitamente legal. Por isso esta página "
+        "mostra só números: nomes de empresas e pessoas ficam de fora de propósito.</p>"
+        + '<footer class="rodape"><p>Gerado pelo <a href="https://github.com/imneli/holofote">'
+        f"Holofote</a> {__version__}, software livre (licença MIT). Total analisado: "
+        f"{escape(formatar_reais(r.valor_total))}.</p></footer>"
+    )
+    return _pagina(
+        f"Vigia de {escape(titulo)}: Holofote",
+        f"{_n(r.contratos)} contratos públicos de {escape(titulo)} analisados pelo Holofote: "
+        f"{_n(r.indicios)} pontos para conferir.",
+        corpo,
+    )
+
+
+_COMO_FUNCIONA = (
+    "<ol class=passos><li><b>Lê os contratos</b><p>Tudo o que a prefeitura publica no Portal "
+    "Nacional de Contratações Públicas (PNCP).</p></li><li><b>Cruza com a Receita</b><p>Data de "
+    "abertura, capital, sócios, endereço e situação de cada empresa contratada.</p></li><li><b>"
+    "Aponta e explica</b><p>Regras transparentes marcam o que merece conferência e dizem por "
+    "quê, com o link de cada contrato.</p></li></ol>"
+    '<a class="cta" href="https://github.com/imneli/holofote/blob/main/docs/vigia.md">'
+    "Monte o vigia da sua cidade</a>"
+)
 
 
 def carregar_historico(caminho: Path) -> list[ResumoPublico]:
@@ -464,14 +511,12 @@ def gerar_indice(vigias: list[tuple[str, str, ResumoPublico | list[ResumoPublico
     total_valor = sum(r.valor_total for r in ultimos)
     total_indicios = sum(r.indicios for r in ultimos)
     cartoes = "".join(
-        f'<a class="destaque vigia" href="{escape(link)}">'
-        f'<span class="pos">Vigia semanal · até {h[-1].data:%d/%m/%Y}</span>'
-        f"<h3>{escape(titulo)}</h3>"
-        f'<div class="pts"><b>{_n(h[-1].indicios)}</b><span>pontos para conferir</span></div>'
+        f'<a class="vigia" href="{escape(link)}"><span class="cidade">{escape(titulo)}</span>'
+        f'<span class="pts"><b>{_n(h[-1].indicios)}</b> pontos para conferir</span>'
         f"{_minilinha(h)}"
-        f'<span class="valor">{_n(h[-1].contratos)} contratos · '
-        f"{escape(_reais_curto(h[-1].valor_total))} · {_n(_graves(h[-1]))} graves</span>"
-        f'<span class="ver">Ver a vitrine →</span></a>'
+        f'<span class="valor">{_n(h[-1].contratos)} contratos, '
+        f"{escape(_reais_curto(h[-1].valor_total))}, {_n(_graves(h[-1]))} graves. Semana até "
+        f"{h[-1].data:%d/%m/%Y}.</span></a>"
         for titulo, link, h in cidades
     )
     kpis_html = _kpis_html(
@@ -482,41 +527,58 @@ def gerar_indice(vigias: list[tuple[str, str, ResumoPublico | list[ResumoPublico
             (_n(total_indicios), "pontos para conferir", True),
         ]
     )
-    return f"""<!DOCTYPE html>
-<html lang="pt-BR"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Holofote · vigias de contratos públicos</title>
-<meta name="description" content="Robôs open source que leem os contratos das prefeituras \
-toda semana e apontam o que merece conferência.">
-<style>{_CSS}{_CSS_VITRINE}
-.vigia{{text-decoration:none;color:inherit;transition:border-color .15s}}
-.vigia:hover{{border-color:var(--luz)}}.vigia .ver{{color:var(--link);font-weight:600}}
-</style></head><body>
-<header class="topo faixa"><div class="miolo">
-<div class="marca">{_ICONE}<span>Holofote <small>· radar de contratos públicos</small></span></div>
-<h1>Um robô lê os contratos da sua prefeitura toda semana. \
-<em>E avisa o que merece conferência.</em></h1>
-<p class="sub">Open source e gratuito: cruza o Portal Nacional de Contratações Públicas com \
-a Receita Federal e explica cada indício.</p>
-<div class="kpis">{kpis_html}</div>
-</div></header>
-<main class="faixa"><div class="miolo">
-<section><h2>Cidades vigiadas</h2>
-<p class="expl">Cada vigia roda sozinho toda segunda-feira. As vitrines mostram só números: \
-nomes de empresas e pessoas ficam de fora de propósito.</p>
-<div class="destaques">{cartoes}</div></section>
-<section><h2>Vigie a sua cidade</h2>
-<p class="expl">Leva 5 minutos e não custa nada: um arquivo num repositório do GitHub, e o \
-vigia passa a abrir uma issue para você sempre que aparecer um indício novo.</p>
-<a class="cta" href="https://github.com/imneli/holofote/blob/main/docs/vigia.md">\
-Monte o vigia da sua cidade →</a>
-<p class="expl" style="margin-top:14px">Ou experimente agora, sem instalar nada: \
-<code>uvx holofote demo --html demo.html</code></p></section>
-<section><p class="aviso">Indício não é prova: cada ponto é um convite para conferir os \
-documentos originais, e muitos têm explicação perfeitamente legal.</p></section>
-</div></main>
-<footer class="faixa"><div class="miolo"><small>
-<a href="https://github.com/imneli/holofote">Holofote</a> {__version__} · open source (MIT) · \
-dados: PNCP e Receita Federal (via BrasilAPI).</small></div></footer>
-</body></html>
+    corpo = (
+        _cabeca(
+            "Vigias de contratos públicos",
+            "Um robô lê os contratos da sua prefeitura toda semana e avisa o que merece "
+            "conferência",
+            kpis_html,
+            lide="Open source e gratuito: cruza o Portal Nacional de Contratações Públicas com a "
+            "Receita Federal e explica cada indício.",
+        )
+        + _secao(
+            "Cidades vigiadas",
+            f'<div class="vigias">{cartoes}</div>',
+            "Cada vigia roda sozinho toda segunda-feira. As vitrines mostram só números: nomes de "
+            "empresas e pessoas ficam de fora de propósito.",
+        )
+        + _secao(
+            "Vigie a sua cidade",
+            '<p class="expl">Leva 5 minutos e não custa nada: um arquivo num repositório do '
+            "GitHub, e o vigia passa a abrir uma issue para você sempre que aparecer um indício "
+            'novo.</p><a class="cta" href="https://github.com/imneli/holofote/blob/main/docs/'
+            'vigia.md">Monte o vigia da sua cidade</a><p class="expl" style="margin-top:20px">'
+            "Ou experimente agora, sem instalar nada: <code>uvx holofote demo --html demo.html"
+            "</code></p>",
+        )
+        + '<p class="aviso">Indício não é prova: cada ponto é um convite para conferir os '
+        "documentos originais, e muitos têm explicação perfeitamente legal.</p>"
+        + '<footer class="rodape"><p><a href="https://github.com/imneli/holofote">Holofote</a> '
+        f"{__version__}, software livre (licença MIT), com dados do PNCP e da Receita Federal "
+        "(via BrasilAPI).</p></footer>"
+    )
+    return _pagina(
+        "Holofote: vigias de contratos públicos",
+        "Robôs open source que leem os contratos das prefeituras toda semana e apontam o que "
+        "merece conferência.",
+        corpo,
+        _CSS_INDICE,
+    )
+
+
+_CSS_INDICE = """
+h1{font-size:clamp(38px,5.6vw,68px);max-width:17ch}
+.vigias{border-top:1px solid var(--fio-forte)}
+.vigia{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto;
+grid-template-areas:"cidade pts mini" "cidade valor mini";gap:2px 24px;align-items:center;
+padding:16px 0;border-bottom:1px solid var(--fio);color:inherit;text-decoration:none}
+.vigia .cidade{grid-area:cidade;font-stretch:85%;font-weight:700;font-size:24px;line-height:1.15;
+color:var(--link);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.15em}
+.vigia:hover .cidade{text-decoration-thickness:2px}
+.vigia .pts{grid-area:pts;font-size:15px}
+.vigia .pts b{font-stretch:80%;font-size:24px;font-weight:700;font-variant-numeric:tabular-nums}
+.vigia .valor{grid-area:valor;color:var(--lapis);font-size:14px}
+.vigia .tendencia{grid-area:mini}
+@media (max-width:700px){.vigia{grid-template-columns:1fr;grid-template-areas:"cidade" "pts"
+"valor" "mini"}}
 """
