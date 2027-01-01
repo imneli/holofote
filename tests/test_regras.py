@@ -489,6 +489,32 @@ class TestFracionamento:
         assert alerta.evidencias["limite_dispensa"] == 59_906.02
         assert alerta.evidencias["processos"] == 3
 
+    def test_limites_por_ano(self):
+        from holofote.radar.limites import limite_dispensa
+
+        assert limite_dispensa(2025, "Compras") == (62_725.59, 2025)
+        assert limite_dispensa(2026, "Compras") == (65_492.11, 2026)
+        assert limite_dispensa(2026, "Obras") == (130_984.20, 2026)
+        assert limite_dispensa(2027, "Compras") == (68_817.19, 2027)
+        assert limite_dispensa(2027, "Obras e serviços de engenharia") == (137_634.36, 2027)
+
+    def test_ano_sem_limite_cadastrado_avisa(self, contrato):
+        from holofote.radar.limites import LIMITES_DISPENSA
+
+        ano = max(LIMITES_DISPENSA) + 1
+        cs = [
+            contrato(
+                valor_global=30_000.0,
+                compra_id=f"c{i}",
+                modalidade_id=8,
+                data_assinatura=date(ano, 3, 1),
+            )
+            for i in range(3)
+        ]
+        [alerta] = fracionamento(cs, {})
+        assert alerta.evidencias["limite_referencia_ano"] == ano - 1
+        assert f"O limite de {ano} ainda não está no Holofote" in alerta.descricao
+
     def test_modalidade_desconhecida_gera_alerta_baixo(self, contrato):
         cs = [contrato(valor_global=40_000.0, compra_id=f"c{i}") for i in range(3)]
         [alerta] = fracionamento(cs, {})
