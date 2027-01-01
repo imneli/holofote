@@ -467,14 +467,15 @@ para MEI).
 Empresa aberta pouco antes de assinar o contrato.
 
 **Ignora:** filiais, porque a data de abertura de uma filial é a do estabelecimento, não a
-da empresa (achado da [medição de precisão](precisao.md)).
+da empresa (achado da [medição de precisão](precisao.md)), e consórcios de empresas, cujo
+CNPJ é aberto depois de ganhar a licitação, para assinar o contrato (Lei 14.133, art. 15).
 **Falsos positivos conhecidos:** MEI aberto para um serviço pontual (artistas, oficineiros),
 por isso a severidade é baixa nesse caso.
 
 ## `capital_incompativel` (média ≥ 20×; alta ≥ 100×)
 Soma dos contratos muito maior que o capital social declarado.
 
-**Ignora:** MEI, valores abaixo de R$ 50 mil e contratos com o valor do credenciamento
+**Ignora:** MEI, consórcios (capital simbólico: contam as consorciadas), valores abaixo de R$ 50 mil e contratos com o valor do credenciamento
 inteiro (veja [Credenciamentos](#credenciamentos-valor-dividido-entre-os-credenciados)). O
 capital não é anual: contratos de vários anos contam inteiros. Empenhos que repetem o total
 da compra entram com o valor de cada um, ou o total uma vez só (veja

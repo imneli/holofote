@@ -15,6 +15,13 @@ Todas as mudanças relevantes do Holofote. O formato segue o
   e tolera 3 dias úteis pelos feriados locais. É um alerta do órgão e não entra no ranking de
   empresas ([#70](https://github.com/imneli/holofote/issues/70)).
 
+### Corrigido
+
+- Consórcios de empresas (Lei 14.133, art. 15) não geram mais alerta de empresa recém-aberta
+  nem de capital social baixo: o CNPJ do consórcio é aberto depois de ganhar a licitação, para
+  assinar o contrato, e o capital dele é simbólico. Quem responde pelo contrato são as
+  empresas consorciadas.
+
 ## [0.10.1] - 2027-01-01
 
 ### Corrigido

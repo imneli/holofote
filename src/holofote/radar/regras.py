@@ -307,6 +307,15 @@ def _filial(cnpj: str) -> bool:
     return len(cnpj) == 14 and cnpj.isdigit() and cnpj[8:12] != "0001"
 
 
+def _consorcio(emp: Empresa) -> bool:
+    """Consórcio de empresas (Lei 14.133, art. 15): o CNPJ é aberto para executar um contrato
+    já ganho, então nasce pouco antes da assinatura e costuma ter capital simbólico. Quem
+    responde pelo contrato são as empresas consorciadas, não o CNPJ do consórcio."""
+    return "consorcio" in normalizar(emp.natureza_juridica or "") or normalizar(
+        emp.razao_social
+    ).startswith("consorcio ")
+
+
 @regra("empresa_recente", cadastro=True)
 def empresa_recente(
     contratos: list[Contrato], empresas: dict[str, Empresa], dias: int = 180
@@ -318,12 +327,13 @@ def empresa_recente(
 
     Filiais ficam de fora: a data de abertura de uma filial é a do estabelecimento, não a da
     empresa (na medição de precisão, uma empresa aberta havia anos apareceu como recém-aberta
-    porque contratou pela filial nova).
+    porque contratou pela filial nova). Consórcios também: o CNPJ é aberto depois de ganhar a
+    licitação, para assinar o contrato (ver `_consorcio`).
     """
     alertas = []
     for doc, cs in _por_fornecedor(contratos).items():
         emp = empresas.get(doc)
-        if not emp or not emp.data_inicio_atividade or _filial(doc):
+        if not emp or not emp.data_inicio_atividade or _filial(doc) or _consorcio(emp):
             continue
         recentes = [
             c
@@ -377,7 +387,8 @@ def capital_incompativel(
     empresa de capital R$ 1 gera uma razão enorme, mas não diz nada.
 
     Não se aplica a MEI, cujo capital social não tem significado prático (o limite
-    relevante para MEI é o de faturamento — ver regra `mei_acima_do_limite`).
+    relevante para MEI é o de faturamento — ver regra `mei_acima_do_limite`). Nem a consórcio,
+    cujo capital é simbólico: a capacidade que conta é a das empresas consorciadas.
 
     Contratos com o valor do credenciamento inteiro (radar/credenciamento.py) ficam fora da
     soma: a parte da empresa não é publicada. Empenhos que repetem o total da compra entram
@@ -387,7 +398,13 @@ def capital_incompativel(
     alertas = []
     for doc, cs in _por_fornecedor(valores.contados).items():
         emp = empresas.get(doc)
-        if not emp or emp.mei or not emp.capital_social or emp.capital_social <= 0:
+        if (
+            not emp
+            or emp.mei
+            or _consorcio(emp)
+            or not emp.capital_social
+            or emp.capital_social <= 0
+        ):
             continue
         valor = sum(c.valor_global for c in cs)
         razao = valor / emp.capital_social
