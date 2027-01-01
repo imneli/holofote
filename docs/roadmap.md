@@ -160,7 +160,7 @@ o radar diz. Esta etapa troca regra nova por uso real.
 - [x] Sócios em comum: considerar a data de entrada no quadro (vínculo formado depois dos
       contratos) e separar administradores e dirigentes de sócios (também na rede e no grafo)
 - [x] Avisar quando a análise para no limite de 2.000 contratos (v0.8.2, `--max-contratos`)
-- [ ] Contrato publicado junto com a sua nota de empenho, os dois com o mesmo valor que não é o
+- [x] Contrato publicado junto com a sua nota de empenho, os dois com o mesmo valor que não é o
       total da compra, ainda conta duas vezes nas regras de valor (92 grupos numa varredura de
       ~75 mil contratos); hoje só o caso do total repetido é tratado
 - [x] Medir remédios (CMED), combustível (ANP), MEI, aditivos e contrato fora do PNCP, que
