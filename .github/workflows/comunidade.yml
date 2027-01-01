@@ -1,18 +1,16 @@
 name: Comunidade
 
-# Boas-vindas na primeira issue ou PR e atribuição de issue a quem diz que vai pegá-la.
-# pull_request_target roda no contexto da main e NÃO faz checkout do código do PR: só comenta.
+# Boas-vindas na primeira issue e atribuição de issue a quem diz que vai pegá-la.
+# Sem gatilho de PR: desde dezembro de 2026 o GitHub bloqueia pull_request_target por padrão em
+# repositórios públicos (a execução falhava antes de começar). As boas-vindas em PR são à mão.
 on:
   issues:
     types: [opened]
   issue_comment:
     types: [created]
-  pull_request_target:
-    types: [opened]
 
 permissions:
   issues: write
-  pull-requests: write
 
 jobs:
   responder:

@@ -1,6 +1,8 @@
-// Respostas automáticas para quem chega ao Holofote: boas-vindas na primeira issue ou PR e
-// atribuição de uma issue a quem diz que vai pegá-la. Usado por .github/workflows/comunidade.yml
-// (actions/github-script). Não executa código de PR: só lê o evento e comenta.
+// Respostas automáticas para quem chega ao Holofote: boas-vindas na primeira issue e atribuição
+// de uma issue a quem diz que vai pegá-la. Usado por .github/workflows/comunidade.yml
+// (actions/github-script). Só lê o evento e comenta. As boas-vindas em PR saíram do workflow
+// (o GitHub bloqueia pull_request_target em repositório público): boasVindasPR fica como texto
+// pronto para colar à mão.
 
 const CONTRIBUTING = "https://github.com/imneli/holofote/blob/main/CONTRIBUTING.md";
 const ABERTAS = "https://github.com/imneli/holofote/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22";
@@ -134,14 +136,6 @@ async function responder({ github, context }) {
     const i = p.issue;
     if (deFora(i.user, owner) && PRIMEIRA_VEZ.includes(i.author_association)) {
       await comentar(i.number, boasVindasIssue(i.user.login, idioma(`${i.title}\n${i.body}`)));
-    }
-    return;
-  }
-
-  if (context.eventName === "pull_request_target" && p.action === "opened") {
-    const pr = p.pull_request;
-    if (deFora(pr.user, owner) && PRIMEIRA_VEZ.includes(pr.author_association)) {
-      await comentar(pr.number, boasVindasPR(pr.user.login, idioma(`${pr.title}\n${pr.body}`)));
     }
     return;
   }
