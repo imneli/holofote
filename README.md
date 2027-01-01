@@ -42,7 +42,7 @@ Já existem ótimos projetos que *buscam* dados públicos. O Holofote *interpret
 ## Veja funcionando
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/imneli/holofote/main/assets/demo.gif" alt="O Holofote rodando no terminal e o relatório HTML com destaques, ranking de risco, rede de relações e filtros" width="800">
+  <img src="https://raw.githubusercontent.com/imneli/holofote/main/assets/demo.gif" alt="O Holofote rodando no terminal, o relatório HTML com onde olhar primeiro, ranking de risco, rede de relações e alertas, e o dossiê de um alerta com a linha do tempo e o pedido pela LAI" width="800">
 </p>
 
 *(Prefeitura, empresas e pessoas fictícias, geradas pelo `holofote demo`.)*
