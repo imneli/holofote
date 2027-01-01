@@ -174,7 +174,16 @@ def _contratos(empresas: dict[str, Empresa]) -> list[Contrato]:
         novo(5, "Manutenção predial das unidades de saúde", 58_000.00, 12, "Serviços"),
         novo(5, "Manutenção predial das escolas", 56_400.00, 70, "Serviços"),
         novo(6, "Transporte escolar rural", 34_500.00, 15, "Serviços"),
-        novo(7, "Limpeza e conservação do paço municipal", 29_800.00, 25, "Serviços"),
+        # Divulgado no PNCP 40 dias corridos depois da assinatura: passa do prazo do art. 94.
+        novo(
+            7,
+            "Limpeza e conservação do paço municipal",
+            29_800.00,
+            25,
+            "Serviços",
+            data_publicacao=INICIO + timedelta(days=65),
+            compra_id=f"{ORGAO_CNPJ}-1-000950/2024",
+        ),
         # Cresceu 34% por termos aditivos de acréscimo (ver _termos), acima dos 25% da lei.
         novo(
             11,

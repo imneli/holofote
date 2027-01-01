@@ -371,6 +371,35 @@ PNCP (unidade errada, preço da caixa lançado como unitário) são a explicaç�
 preço muito acima do teto. Para produtos com CAP, o teto real (PMVG) é ainda menor que o PF
 usado aqui. Investigação e números em [investigacao-precos.md](investigacao-precos.md).
 
+## `publicacao_atrasada` (baixa)
+Contratos que o órgão **divulgou no PNCP depois do prazo** do art. 94 da Lei 14.133/2021. A
+divulgação é condição para o contrato valer e tem prazo contado da assinatura:
+
+- **20 dias úteis** quando o contrato veio de licitação (art. 94, I);
+- **10 dias úteis** na contratação direta, ou seja, dispensa e inexigibilidade (art. 94, II).
+  O § 1º manda seguir os mesmos prazos nos contratos de urgência.
+
+Como a regra escolhe o prazo e conta os dias:
+
+- pela modalidade informada pelo PNCP (dispensa e inexigibilidade são contratação direta) ou,
+  sem ela, pelo amparo legal (arts. 74 e 75 da Lei 14.133). Sem nenhuma das duas, usa o prazo
+  mais longo, de 20 dias úteis;
+- conta os dias úteis depois da assinatura até a publicação (art. 183: exclui o dia do começo e
+  inclui o do fim), descontando fins de semana e feriados nacionais (os fixos, a Sexta-feira
+  Santa e, desde 2024, o 20 de novembro). Carnaval e Corpus Christi são ponto facultativo e
+  contam como dia útil;
+- feriados estaduais e municipais não estão em nenhuma base aberta, então a regra **tolera 3
+  dias úteis** além do prazo antes de alertar;
+- ficam de fora notas de empenho (que substituem o contrato, art. 95), contratos sem data de
+  assinatura ou de publicação e contratos sem a compra de origem no PNCP. Sob a Lei 14.133,
+  toda contratação (licitação ou direta) tem a compra publicada no portal; um contrato sem ela
+  pode ser da lei antiga (8.666/1993), que não tinha esse prazo.
+
+O atraso é uma falha do órgão, não do fornecedor: sai **um alerta por órgão**, com os
+contratos atrasados e o pior caso, e ele **não soma pontos** no ranking de empresas. A
+severidade é baixa porque o atraso, sozinho, não diz nada sobre o preço ou a escolha da
+empresa: ele mostra quanto tempo a contratação ficou longe do controle público.
+
 ## `contrato_fora_do_pncp` (média)
 Contrato publicado no **diário oficial** da cidade e que **não aparece no PNCP**. Pela Lei
 14.133/2021 (arts. 94 e 174), todo contrato tem de ser divulgado no PNCP em até 10 dias úteis
