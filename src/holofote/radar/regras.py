@@ -1000,6 +1000,12 @@ def fracionamento(contratos: list[Contrato], empresas: dict[str, Empresa]) -> li
                     f"'{categoria or 'sem categoria'}' em {ano}{onde}, todas abaixo do limite "
                     f"de dispensa ({formatar_reais(limite)}), mas que juntas passam dele. "
                     "Confira se os objetos são da mesma natureza."
+                    + (
+                        f" O limite de {ano} ainda não está no Holofote: a conta usou o de "
+                        f"{ano_ref}, que é menor, então confira o valor do ano."
+                        if ano_ref < ano
+                        else ""
+                    )
                 ),
                 contratos=[c.id for c in abaixo],
                 fornecedores=[doc],
