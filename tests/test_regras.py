@@ -50,8 +50,25 @@ class TestEmpresaRecente:
         emps = {filial: empresa(filial, data_inicio_atividade=date(2024, 5, 1))}
         assert empresa_recente(cs, emps) == []
 
+    def test_ignora_consorcio(self, contrato, empresa):
+        """O CNPJ do consórcio é aberto para assinar o contrato já ganho."""
+        cs = [contrato(data_assinatura=date(2024, 6, 1))]
+        pela_natureza = empresa(
+            A, data_inicio_atividade=date(2024, 5, 1), natureza_juridica="Consórcio de Sociedades"
+        )
+        pelo_nome = empresa(
+            A, data_inicio_atividade=date(2024, 5, 1), razao_social="CONSORCIO VIA NOVA"
+        )
+        assert empresa_recente(cs, {A: pela_natureza}) == []
+        assert empresa_recente(cs, {A: pelo_nome}) == []
+
 
 class TestCapitalIncompativel:
+    def test_ignora_consorcio(self, contrato, empresa):
+        cs = [contrato(valor_global=500_000.0)]
+        emp = empresa(A, capital_social=1.0, natureza_juridica="Consórcio de Sociedades")
+        assert capital_incompativel(cs, {A: emp}) == []
+
     def test_alerta_quando_contratos_superam_muito_o_capital(self, contrato, empresa):
         cs = [contrato(valor_global=500_000.0), contrato(valor_global=500_000.0)]
         [alerta] = capital_incompativel(cs, {A: empresa(A, capital_social=10_000.0)})
