@@ -218,6 +218,9 @@ Ou, em qualquer cliente MCP (Claude Desktop, Cursor...):
 
 Aí é só perguntar: *"Analise os contratos da prefeitura de Exemplo no último trimestre e me explique os indícios mais fortes."*
 
+Para configurar o Holofote em diferentes clientes MCP, consulte o
+[guia de configuração](docs/mcp.md).
+
 | Ferramenta | O que faz |
 |---|---|
 | `analisar_orgao_publico` | Roda o radar completo e devolve alertas + ranking |
