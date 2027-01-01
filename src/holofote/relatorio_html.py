@@ -10,6 +10,7 @@ from __future__ import annotations
 from datetime import datetime
 from html import escape
 
+from holofote.estilo import BASE, css_fontes
 from holofote.explicacao import FONTES, explicar_alerta, numeros, oficial
 from holofote.modelos import (
     Alerta,
@@ -26,142 +27,91 @@ from holofote.util import formatar_reais
 _ROTULO = {"alta": "Alta", "media": "Média", "baixa": "Baixa"}
 
 _CSS = """
-:root{--marca:#0b1d33;--luz:#f5b301;--fundo:#f4f6f9;--cartao:#fff;--tinta:#16212d;
---suave:#5b6b7c;--borda:#e1e6ec;--trilho:#eaeef3;--link:#1f5fa8;
---alta:#c62828;--alta-f:#fdecea;--media:#b45309;--media-f:#fff3e0;--baixa:#6b7380;--baixa-f:#eef1f4;
-color-scheme:light}
-@media (prefers-color-scheme:dark){:root{--fundo:#0d1622;--cartao:#152233;--tinta:#e6edf5;
---suave:#9aabbd;--borda:#24364b;--trilho:#203247;--link:#8cc4ff;--alta:#ff8a80;--alta-f:#3a1c22;
---media:#ffb74d;--media-f:#3a2a14;--baixa:#a7b1bd;--baixa-f:#1f2c3c;color-scheme:dark}}
-*{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--fundo);color:var(--tinta);
-font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
-a{color:var(--link)}
-.faixa{padding:clamp(24px,4vw,48px) max(5vw,16px)}
-.miolo{max-width:1180px;margin:0 auto}
-.topo{background:var(--marca);color:#fff;
-background-image:radial-gradient(ellipse at 88% -20%,rgba(245,179,1,.28),transparent 55%)}
-.marca{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px}
-.marca svg{width:34px;height:34px;flex:none}
-.marca small{font-weight:400;color:#9fb0c3;font-size:14px}
-.topo h1{font-size:clamp(28px,4.4vw,46px);line-height:1.08;margin:28px 0 10px;max-width:24ch}
-.topo h1 em{font-style:normal;color:var(--luz)}
-.topo .sub{color:#c9d4e0;margin:0}
-.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:1px;
-margin-top:32px;background:rgba(255,255,255,.12);border-radius:14px;overflow:hidden}
-.kpi{background:var(--marca);padding:16px 18px}
-.kpi b{display:block;font-size:clamp(22px,2.6vw,30px);line-height:1.15}
-.kpi span{color:#9fb0c3;font-size:14px}
-.kpi.luz b{color:var(--luz)}
-h2{font-size:clamp(22px,2.6vw,28px);line-height:1.15;margin:0 0 6px}
-section{margin-top:clamp(32px,5vw,56px)}
-main .miolo>:first-child{margin-top:0}
-.expl{color:var(--suave);margin:0 0 18px;max-width:70ch}
-.destaques{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
-.destaque{background:var(--cartao);border:1px solid var(--borda);border-radius:14px;padding:18px;
-display:flex;flex-direction:column;gap:10px}
-.destaque .pos{font-size:13px;color:var(--suave)}
-.destaque h3{margin:0;font-size:18px;line-height:1.25;overflow-wrap:anywhere}
-.destaque .doc{color:var(--suave);font-size:13px}
-.destaque .pts{display:flex;align-items:baseline;gap:8px}
-.destaque .pts b{font-size:34px;line-height:1;color:var(--marca)}
-@media (prefers-color-scheme:dark){.destaque .pts b{color:var(--luz)}}
-.destaque .pts span{color:var(--suave);font-size:14px}
-.destaque .valor{margin-top:auto;font-size:14px;color:var(--suave)}
-.barra{height:8px;background:var(--trilho);border-radius:99px;overflow:hidden}
-.barra i{display:block;height:100%;background:var(--luz);border-radius:99px}
-.chips{display:flex;flex-wrap:wrap;gap:6px}
-.chip{font-size:13px;padding:2px 10px;border-radius:99px;background:var(--baixa-f);color:var(--tinta);
-white-space:nowrap}
-.sev{font-weight:600}
-.sev.alta{background:var(--alta-f);color:var(--alta)}
-.sev.media{background:var(--media-f);color:var(--media)}
-.sev.baixa{background:var(--baixa-f);color:var(--baixa)}
-.tabela{overflow-x:auto;background:var(--cartao);border:1px solid var(--borda);border-radius:14px}
-table{width:100%;border-collapse:collapse;font-size:15px}
-th,td{text-align:left;padding:12px 14px;border-bottom:1px solid var(--borda);vertical-align:top}
-tr:last-child td{border-bottom:0}
-th{font-size:13px;color:var(--suave);font-weight:600}
-td small{color:var(--suave)}
-td.num{text-align:right;white-space:nowrap}
-td.risco{min-width:140px}
-td.risco b{display:block;margin-bottom:4px}
-.filtros{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:16px}
-.filtros button,.filtros select{font:inherit;font-size:15px;min-height:44px;padding:0 16px;
-border-radius:99px;border:1px solid var(--borda);background:var(--cartao);color:var(--tinta);
-cursor:pointer}
-.filtros button[aria-pressed=true]{background:var(--marca);color:#fff;border-color:var(--marca)}
-@media (prefers-color-scheme:dark){.filtros button[aria-pressed=true]{background:var(--luz);
-color:#0b1d33;border-color:var(--luz)}}
-.filtros :focus-visible{outline:3px solid var(--luz);outline-offset:2px}
-.filtros .conta{color:var(--suave);font-size:14px;margin-left:auto}
-.alerta{background:var(--cartao);border:1px solid var(--borda);border-radius:14px;
-padding:16px 18px;margin-bottom:12px;display:grid;grid-template-columns:6px 1fr;gap:0 16px}
-.alerta::before{content:"";grid-row:1/span 9;border-radius:99px;background:var(--baixa)}
-.alerta.alta::before{background:var(--alta)}.alerta.media::before{background:var(--media)}
-.alerta h3{margin:8px 0 4px;font-size:17px;line-height:1.3}
-.alerta p{margin:0 0 6px;color:var(--suave);max-width:80ch}
-.alerta details{font-size:14px}
-.alerta summary{cursor:pointer;color:var(--link);min-height:32px;display:flex;align-items:center}
-.alerta:target{outline:3px solid var(--luz);outline-offset:2px}
-.alerta .num{color:var(--suave);font-size:13px;text-decoration:none;margin-left:auto;
-align-self:center}
-.como>div{border-left:3px solid var(--borda);padding:2px 0 4px 14px;margin:4px 0 8px}
-.como h4{font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--suave);
-margin:12px 0 4px}
-.como h4:first-child{margin-top:4px}
-.como ul{margin:0;padding-left:20px}.como li{margin:2px 0;max-width:80ch}
-.como p{color:var(--tinta)}
-.como code{font-size:13px;background:var(--trilho);padding:2px 6px;border-radius:6px;
+.podio{list-style:none;margin:0;padding:0;display:grid;
+grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:22px 0}
+.podio li{display:grid;grid-template-columns:auto 1fr;gap:0 14px;padding:0 20px 0 0}
+.podio li+li{padding-left:20px;border-left:1px solid var(--fio)}
+@media (max-width:760px){.podio li+li{padding-left:0;border-left:0;padding-top:18px;
+border-top:1px solid var(--fio)}}
+.podio .pos{font-stretch:75%;font-weight:800;font-size:58px;line-height:.82;color:var(--marinho);
+font-variant-numeric:lining-nums}
+.podio h3{font-size:17px;font-weight:600;line-height:1.28;margin:0;overflow-wrap:anywhere}
+.podio .doc{display:block;color:var(--lapis);font-size:13px;margin:4px 0 10px;
+font-variant-numeric:tabular-nums}
+.podio .pts{font-size:15px;margin:0 0 4px}
+.podio .pts b{font-stretch:80%;font-size:22px;font-weight:700}
+.podio .valor{font-size:14px;color:var(--lapis);margin:8px 0 0}
+.barra{height:6px;background:var(--trilho);margin:7px 0 0;max-width:160px;border-radius:1px}
+.barra i{display:block;height:100%;background:var(--luz);border-radius:1px}
+td.risco{min-width:120px}
+td.risco b{font-weight:600}
+td.pos{color:var(--lapis);width:2.2em}
+.filtros{display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;margin:0 0 6px;
+padding-bottom:10px;border-bottom:1px solid var(--fio-forte)}
+.filtros button{font:inherit;font-size:15px;background:none;border:0;color:var(--lapis);
+padding:10px 0 7px;border-bottom:3px solid transparent;cursor:pointer;min-height:44px}
+.filtros button[aria-pressed=true]{color:var(--tinta);font-weight:650;border-color:var(--luz)}
+.filtros select{font:inherit;font-size:15px;min-height:40px;padding:0 10px;border:1px solid var(--fio);
+border-radius:3px;background:var(--papel);color:var(--tinta)}
+.filtros .conta{color:var(--lapis);font-size:14px;margin-left:auto}
+.alerta{display:grid;grid-template-columns:76px minmax(0,1fr);gap:0 18px;padding:18px 0 14px;
+border-bottom:1px solid var(--fio)}
+.alerta .marg{display:flex;flex-direction:column;gap:8px;padding-top:2px}
+.alerta .num{font-stretch:80%;font-weight:700;font-size:20px;line-height:1;color:var(--lapis);
+text-decoration:none;font-variant-numeric:tabular-nums}
+.alerta .num:hover{color:var(--tinta)}
+.alerta .regra{color:var(--lapis);font-size:14px}
+.alerta h3{margin:3px 0 6px;font-size:19px;font-weight:650;line-height:1.28;letter-spacing:-.005em}
+.alerta p{margin:0 0 8px;font:400 17px/1.55 var(--texto);max-width:68ch}
+.alerta details{font-size:15px}
+.alerta:target h3{background:var(--marca-texto)}
+@media (max-width:620px){.alerta{grid-template-columns:1fr}
+.alerta .marg{flex-direction:row;align-items:center;gap:14px;margin-bottom:6px}}
+.como>div{padding:4px 0 8px 14px;border-left:2px solid var(--fio);margin:4px 0 10px}
+.como h4{font-size:15px;font-weight:650;margin:16px 0 4px}
+.como h4:first-child{margin-top:6px}
+.como p,.como li{font:400 16px/1.55 var(--texto);max-width:68ch}
+.como ul{margin:0;padding-left:18px}.como li{margin:2px 0}
+.como code{font:500 14px var(--sans);background:var(--trilho);padding:1px 5px;border-radius:3px;
 overflow-wrap:anywhere}
-.contratos{display:flex;flex-wrap:wrap;gap:6px 14px;padding:4px 0}
-.contratos a{font-size:13px;font-variant-numeric:tabular-nums}
+.contratos{display:flex;flex-wrap:wrap;gap:4px 16px;padding:2px 0 6px 20px}
+.contratos a,.contratos small{font-size:14px;font-variant-numeric:tabular-nums}
 .oculto{display:none}
-.aviso{background:var(--media-f);border:1px solid var(--borda);border-radius:14px;padding:14px 18px;
-font-size:15px;margin-top:20px}
-.aviso.final{margin-top:clamp(32px,5vw,56px)}
-.legenda{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--suave);margin-bottom:10px}
-.legenda i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;
-vertical-align:-1px}
-.grafo{background:#fff;border:1px solid var(--borda);border-radius:14px;overflow:auto}
+.legenda{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--lapis);margin:0 0 10px}
+.legenda i{display:inline-block;width:10px;height:10px;margin-right:7px;vertical-align:0}
+.grafo{background:#fff;border:1px solid var(--fio);overflow:auto}
 .grafo svg{display:block;height:auto}
-.grafo .arestas line{stroke:#c5d0dc;stroke-width:1.6}
+.grafo .arestas line{stroke:#c3ccd6;stroke-width:1.4}
 .grafo .forn{stroke:#0b1d33;stroke-width:1.5}
-.grafo text{text-anchor:middle;font-family:inherit;paint-order:stroke;stroke:#fff;
+.grafo text{text-anchor:middle;font-family:var(--sans);paint-order:stroke;stroke:#fff;
 stroke-width:4px;stroke-linejoin:round}
-.grafo .lf{font-size:12px;font-weight:600;fill:#1c2733}
-.grafo .ll{font-size:11px;fill:#5b6b7c}
+.grafo .lf{font-size:12px;font-weight:600;fill:#16202b}
+.grafo .ll{font-size:11px;fill:#5b6774}
 .grafo .pts{font-size:11px;font-weight:700;fill:#0b1d33;stroke:none}
-.orgao{background:var(--cartao);border:1px solid var(--borda);border-radius:14px;margin-bottom:10px}
-.orgao>summary{cursor:pointer;padding:14px 18px;font-weight:600;display:flex;flex-wrap:wrap;
-gap:4px 12px;align-items:center;min-height:44px}
-.orgao>summary small{color:var(--suave);font-weight:400}
-.orgao>div{padding:0 14px 4px}
-.orgao .alerta{border-color:var(--borda)}
-.vazio{color:var(--suave)}
-.grupo{background:var(--cartao);border:1px solid var(--borda);border-radius:14px;padding:18px;
-margin-bottom:14px}
-.grupo h3{margin:10px 0 4px;font-size:19px;line-height:1.3}
-.grupo .lig{color:var(--suave);margin:0 0 14px}
-.grupo .tabela{border-radius:10px}
+.orgao{border-bottom:1px solid var(--fio)}
+.orgao>summary{padding:12px 0;font-weight:650;color:var(--tinta);display:flex;flex-wrap:wrap;
+gap:4px 12px;min-height:48px;width:100%}
+.orgao>summary small{color:var(--lapis);font-weight:400}
+.orgao>div{padding:0 0 8px 20px}
+.orgao .alerta:last-child{border-bottom:0}
+.conteudo>h3{font-size:17px;font-weight:650;margin:26px 0 0}
+.vazio{font:400 17px/1.5 var(--texto);color:var(--lapis)}
+.grupo{padding:4px 0 26px;margin-bottom:22px;border-bottom:1px solid var(--fio)}
+.grupo h3{margin:8px 0 4px;font-size:20px;font-weight:650;line-height:1.28}
+.grupo .lig{font:400 17px/1.5 var(--texto);margin:0 0 14px}
 .matriz th{white-space:nowrap}
-.matriz td.num,.matriz th.num{text-align:right}
-.matriz .disp{background:var(--media-f)}
-.matriz th.disp{color:var(--media)}
-.matriz td.vz{color:var(--suave);text-align:right}
+.matriz .disp{background:var(--marca-texto)}
+.matriz td.vz{color:var(--lapis);text-align:right}
 .matriz td:first-child{min-width:190px}
-.matriz tfoot td{font-weight:600}
-.nota{font-size:14px;color:var(--suave);margin:10px 0 0}
-footer{color:var(--suave);font-size:13px;padding:32px max(5vw,16px);text-align:center}
+.matriz tfoot td{font-weight:650;border-bottom:0;border-top:1px solid var(--fio-forte)}
+.nota{font-size:14px;color:var(--lapis);margin:10px 0 0}
 @media (max-width:640px){table{font-size:14px}.stack thead{display:none}
-.stack tr{display:grid;padding:10px 0;border-bottom:1px solid var(--borda)}
-.stack td{display:flow-root;border:0;padding:3px 14px 3px 8.5em;text-align:left}
-.stack td::before{content:attr(data-l);float:left;width:7.5em;margin-left:-7.5em;color:var(--suave);
+.stack tr{display:grid;padding:10px 0;border-bottom:1px solid var(--fio)}
+.stack td{display:flow-root;border:0;padding:3px 0 3px 8.5em;text-align:left}
+.stack td::before{content:attr(data-l);float:left;width:7.5em;margin-left:-8.5em;color:var(--lapis);
 font-size:13px}.stack td.num{text-align:left}}
-@media print{body{background:#fff}.topo{background:#0b1d33!important;-webkit-print-color-adjust:exact;
-print-color-adjust:exact}.filtros{display:none}.oculto{display:flex}.alerta,.destaque,.orgao{
-break-inside:avoid}.grafo{overflow:visible}.grafo svg{width:100%!important}a{color:inherit}}
-@media (prefers-reduced-motion:no-preference){.barra i{transition:width .3s}}
+@media print{.filtros{display:none}.oculto{display:grid}.alerta,.podio li,.grupo{break-inside:avoid}
+.grafo{overflow:visible}.grafo svg{width:100%!important}}
 """
 
 _ICONE = (
@@ -199,6 +149,16 @@ addEventListener('hashchange',abrir);abrir();
 {let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;
 c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,
 {childList:true,subtree:true})</script>"""
+
+
+def _secao(titulo: str, conteudo: str, nota: str = "", expl: str = "") -> str:
+    """Bloco da folha: título (e nota curta) na margem, conteúdo à direita."""
+    nota = f"<p>{nota}</p>" if nota else ""
+    expl = f"<p class=expl>{expl}</p>" if expl else ""
+    return (
+        f'<section class="secao"><div class="rotulo"><h2>{titulo}</h2>{nota}</div>'
+        f'<div class="conteudo">{expl}{conteudo}</div></section>'
+    )
 
 
 def _link_contrato(id_pncp: str) -> str:
@@ -316,22 +276,23 @@ def svg_grafo(grafo: Grafo) -> str:
         for rotulo, cor, tipo in _LEGENDA
         if tipo in presentes
     )
-    return (
-        "<section><h2>Quem está ligado a quem</h2>"
-        "<p class=expl>Fornecedores ligados por sócios, endereços, telefones ou e-mails em "
-        "comum na Receita Federal. Empresas que se apresentam como concorrentes, mas têm os "
-        "mesmos donos ou o mesmo endereço, merecem atenção. O número no círculo é a pontuação "
-        "de risco. Telefones e e-mails aparecem mascarados.</p>"
+    return _secao(
+        "Quem está ligado a quem",
         f'<div class="legenda">{legenda}</div>'
         f'<div class="grafo"><svg viewBox="0 0 {grafo.largura} {grafo.altura}" '
         f'style="width:{grafo.largura:.0f}px;max-width:none;margin:0 auto" '
         f'role="img" aria-label="Rede de relações entre fornecedores">'
-        f'<g class="arestas">{linhas}</g>{"".join(nos)}</svg></div></section>'
+        f'<g class="arestas">{linhas}</g>{"".join(nos)}</svg></div>',
+        nota="O número no círculo é a pontuação de risco. Telefones e e-mails aparecem mascarados.",
+        expl="Fornecedores ligados por sócios, endereços, telefones ou e-mails em comum na "
+        "Receita Federal. Empresas que se apresentam como concorrentes, mas têm os mesmos donos "
+        "ou o mesmo endereço, merecem atenção.",
     )
 
 
 def _chips_regras(regras: list[str]) -> str:
-    return "".join(f"<span class=chip>{escape(nome_regra(r))}</span>" for r in regras)
+    itens = "".join(f"<span>{escape(nome_regra(r))}</span>" for r in regras)
+    return f"<span class=regras>{itens}</span>"
 
 
 def _como_conferir(a: Alerta, numero: int | None) -> str:
@@ -402,16 +363,16 @@ def _cartao(a: Alerta, max_links: int, numero: int | None = None) -> str:
     contratos += _extrato_do_diario(a) + _como_conferir(a, numero)
     ancora = f' id="alerta-{numero}"' if numero is not None else ""
     marca = (
-        f'<a class=num href="#alerta-{numero}" title="Link para este alerta">#{numero}</a>'
+        f'<a class=num href="#alerta-{numero}" title="Link para este alerta">{numero}</a>'
         if numero is not None
         else ""
     )
     return (
         f'<article{ancora} class="alerta {a.severidade}" data-sev="{a.severidade}" '
-        f'data-regra="{escape(a.regra)}"><div class=chips><span class="chip sev {a.severidade}">'
-        f"{_ROTULO[a.severidade]}</span><span class=chip>{escape(nome_regra(a.regra))}</span>"
-        f"{marca}</div><h3>{escape(a.titulo)}</h3><p>{escape(a.descricao)}</p>{contratos}"
-        "</article>"
+        f'data-regra="{escape(a.regra)}"><div class=marg>{marca}'
+        f'<span class="sev {a.severidade}">{_ROTULO[a.severidade]}</span></div><div>'
+        f"<span class=regra>{escape(nome_regra(a.regra))}</span><h3>{escape(a.titulo)}</h3>"
+        f"<p>{escape(a.descricao)}</p>{contratos}</div></article>"
     )
 
 
@@ -519,9 +480,9 @@ def _nota_ia(rel: Relatorio) -> str:
 
 def _kpis(itens: list[tuple[str, str, bool]]) -> str:
     return (
-        '<div class="kpis">'
+        '<div class="cifras">'
         + "".join(
-            f'<div class="kpi{" luz" if destaque else ""}"><b>{v}</b><span>{r}</span></div>'
+            f"<div{' class=aponta' if destaque else ''}><b>{v}</b><span>{r}</span></div>"
             for v, r, destaque in itens
         )
         + "</div>"
@@ -537,18 +498,19 @@ def _destaques(ranking: list, extra=None) -> str:
     for i, r in enumerate(ranking[:3], start=1):
         complemento = extra(r) if extra else ""
         cartoes.append(
-            f'<div class="destaque"><span class="pos">{i}º em risco</span>'
-            f"<h3>{escape(r.nome)}</h3><span class=doc>CNPJ {escape(r.documento)}</span>"
-            f'<div class="pts"><b>{r.pontos}</b><span>{"ponto" if r.pontos == 1 else "pontos"}</span></div>'
+            f'<li><span class="pos" aria-label="{i}º em risco">{i}</span><div>'
+            f'<h3><span class="mt">{escape(r.nome)}</span></h3>'
+            f"<span class=doc>CNPJ {escape(r.documento)}</span>"
+            f'<p class="pts"><b>{r.pontos}</b> {"ponto" if r.pontos == 1 else "pontos"}</p>'
             f'<div class="barra"><i style="width:{100 * r.pontos / maximo:.0f}%"></i></div>'
-            f'<div class="chips">{_chips_regras(r.regras)}</div>{complemento}'
-            f'<span class="valor">{formatar_reais(r.valor_contratado)} contratados</span></div>'
+            f'<p class="valor">{_chips_regras(r.regras)}</p>{complemento}'
+            f'<p class="valor">{formatar_reais(r.valor_contratado)} contratados</p></div></li>'
         )
-    return (
-        "<section><h2>Onde olhar primeiro</h2><p class=expl>Os fornecedores que somam mais "
-        "indícios. Indícios de regras diferentes na mesma empresa pesam mais que um alerta "
-        "isolado.</p>"
-        f'<div class="destaques">{"".join(cartoes)}</div></section>'
+    return _secao(
+        "Onde olhar primeiro",
+        f'<ol class="podio">{"".join(cartoes)}</ol>',
+        nota="Indícios de regras diferentes na mesma empresa pesam mais que um alerta isolado.",
+        expl="Os fornecedores que somam mais indícios nesta análise.",
     )
 
 
@@ -585,12 +547,12 @@ def _matriz_grupo(g: GrupoRegional) -> str:
         else ""
     )
     titulo = (
-        f"{len(g.empresas)} empresas ligadas em {len(g.orgaos)} órgãos · "
-        f"{formatar_reais(g.valor_total)}"
+        f"{len(g.empresas)} empresas ligadas em {len(g.orgaos)} órgãos, "
+        f"{formatar_reais(g.valor_total)} no total"
     )
     return (
-        f'<div class="grupo"><div class=chips><span class="chip sev {g.severidade}">'
-        f"{_ROTULO[g.severidade]}</span></div><h3>{titulo}</h3>"
+        f'<div class="grupo"><span class="sev {g.severidade}">'
+        f"{_ROTULO[g.severidade]}</span><h3>{titulo}</h3>"
         f'<p class="lig">Ligadas por: {escape(", ".join(g.ligacoes))}</p>'
         f'<div class="tabela"><table class="matriz"><thead><tr><th>Empresa</th>{cab}</tr>'
         f"</thead><tbody>{''.join(linhas)}</tbody><tfoot><tr><td>Total do grupo</td>{totais}"
@@ -601,51 +563,59 @@ def _matriz_grupo(g: GrupoRegional) -> str:
 def _grupos(grupos: list[GrupoRegional]) -> str:
     if not grupos:
         return ""
-    return (
-        "<section><h2>Grupos que circulam entre órgãos</h2><p class=expl>Empresas com sócios, "
-        "endereço ou contatos em comum, e quanto cada uma recebeu de cada órgão. Um grupo "
-        "econômico atuar em várias cidades é legal; o que merece atenção é as empresas dele "
-        "aparecerem como concorrentes.</p>"
-        + "".join(_matriz_grupo(g) for g in grupos)
-        + "</section>"
+    return _secao(
+        "Grupos que circulam entre órgãos",
+        "".join(_matriz_grupo(g) for g in grupos),
+        nota="Um grupo econômico atuar em várias cidades é legal; o que merece atenção é as "
+        "empresas dele aparecerem como concorrentes.",
+        expl="Empresas com sócios, endereço ou contatos em comum, e quanto cada uma recebeu de "
+        "cada órgão.",
     )
 
 
 def _celula_risco(pontos: int, maximo: int) -> str:
     return (
-        f'<td class="risco"><b>{pontos} {"pt" if pontos == 1 else "pts"}</b><div class="barra">'
-        f'<i style="width:{100 * pontos / (maximo or 1):.0f}%"></i></div></td>'
+        f'<td class="risco"><b>{pontos} {"ponto" if pontos == 1 else "pontos"}</b>'
+        f'<div class="barra"><i style="width:{100 * pontos / (maximo or 1):.0f}%"></i></div></td>'
     )
 
 
 def _pagina(
-    titulo_aba: str, manchete: str, subtitulo: str, kpis: str, corpo: str, aviso: str
+    titulo_aba: str,
+    manchete: str,
+    ficha: list[tuple[str, str]],
+    kpis: str,
+    corpo: str,
+    aviso: str,
+    tipo: str = "Relatório de indícios",
 ) -> str:
     descricao = (
         "Relatório do Holofote, radar de indícios em contratações públicas brasileiras: "
         "cruza contratos do PNCP com o cadastro da Receita Federal e mostra fornecedores, "
         "alertas e a rede de relações entre empresas."
     )
+    itens = "".join(f"<div><dt>{r}</dt><dd>{v}</dd></div>" for r, v in ficha)
     return f"""<!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Holofote: {titulo_aba}</title>
 <meta name="description" content="{descricao}">
-<style>{_CSS}</style></head>
-<body>
-<header class="topo faixa"><div class="miolo">
-<div class="marca">{_ICONE}holofote <small>radar de contratações públicas</small></div>
+<style>{css_fontes()}{BASE}{_CSS}</style></head>
+<body><div class="folha">
+<header class="cabeca">
+<div class="linha"><span class="marca">{_ICONE}holofote</span><span class="tipo">{tipo}</span></div>
+<dl class="ficha">{itens}</dl>
 <h1>{manchete}</h1>
-<p class="sub">{subtitulo}</p>
 {kpis}
-</div></header>
-<main class="faixa"><div class="miolo">
+</header>
+<main>
 {corpo}
-<div class="aviso final">{escape(aviso)}</div>
-</div></main>
-<footer>Gerado pelo Holofote em {datetime.now():%d/%m/%Y %H:%M} · dados: PNCP, Receita Federal
-(via BrasilAPI) e empresas punidas CEIS/CNEP (CGU) · software livre (MIT) ·
-github.com/imneli/holofote</footer>
+<div class="aviso">{escape(aviso)}</div>
+</main>
+<footer class="rodape"><p>Gerado pelo Holofote em {datetime.now():%d/%m/%Y às %H:%M}, com dados do
+PNCP, da Receita Federal (via BrasilAPI) e das listas de empresas punidas da CGU (CEIS e CNEP).</p>
+<p>Software livre (licença MIT): github.com/imneli/holofote</p></footer>
+</div>
 {_SCRIPT}
 </body></html>
 """
@@ -654,9 +624,9 @@ github.com/imneli/holofote</footer>
 def _manchete(altas: int, total_alertas: int, contratos: int) -> str:
     base = f"em {_numero(contratos)} {'contrato' if contratos == 1 else 'contratos'}"
     if altas:
-        return f"<em>{_plural(altas, 'indício grave', 'indícios graves')}</em> {base}"
+        return f"{_plural(altas, 'indício grave', 'indícios graves')} {base}"
     if total_alertas:
-        return f"<em>{_plural(total_alertas, 'indício', 'indícios')}</em> {base}"
+        return f"{_plural(total_alertas, 'indício', 'indícios')} {base}"
     return f"Nenhum indício {base}"
 
 
@@ -667,17 +637,20 @@ def gerar_html(rel: Relatorio, max_links: int = 8) -> str:
     maximo = max((r.pontos for r in rel.ranking), default=1)
 
     linhas = "".join(
-        f"<tr><td>{i}</td><td>{escape(r.nome)}<br><small>{escape(r.documento)}</small></td>"
-        f"{_celula_risco(r.pontos, maximo)}<td><div class=chips>{_chips_regras(r.regras)}</div>"
+        f"<tr><td class=pos>{i}</td><td>{escape(r.nome)}<br><small>{escape(r.documento)}</small></td>"
+        f"{_celula_risco(r.pontos, maximo)}<td>{_chips_regras(r.regras)}"
         f"</td><td class=num>{formatar_reais(r.valor_contratado)}</td></tr>"
         for i, r in enumerate(rel.ranking[:15], start=1)
     )
     ranking = (
-        "<section><h2>Ranking de risco</h2><p class=expl>Pontos: alta vale 5, média 3, baixa 1, "
-        "e cada regra diferente na mesma empresa soma 3.</p>"
-        '<div class="tabela"><table class="stack"><thead><tr><th>#</th><th>Fornecedor</th>'
-        "<th>Risco</th><th>Indícios</th><th>Contratado</th></tr></thead>"
-        f"<tbody>{linhas}</tbody></table></div></section>"
+        _secao(
+            "Ranking de risco",
+            '<div class="tabela"><table class="stack"><thead><tr><th>#</th><th>Fornecedor</th>'
+            "<th>Risco</th><th>Indícios</th><th class=num>Contratado</th></tr></thead>"
+            f"<tbody>{linhas}</tbody></table></div>",
+            nota="Alta vale 5 pontos, média 3, baixa 1, e cada regra diferente na mesma "
+            "empresa soma 3.",
+        )
         if rel.ranking
         else ""
     )
@@ -690,11 +663,13 @@ def gerar_html(rel: Relatorio, max_links: int = 8) -> str:
         + _destaques(rel.ranking)
         + ranking
         + svg_grafo(rel.grafo)
-        + "<section><h2>Todos os alertas</h2><p class=expl>Cada alerta diz qual regra disparou, "
-        "por quê, e leva aos contratos originais no PNCP.</p>"
-        + _filtros(rel.alertas)
-        + _cartoes(rel.alertas, max_links, numeros(rel))
-        + "</section>"
+        + _secao(
+            "Todos os alertas",
+            _filtros(rel.alertas) + _cartoes(rel.alertas, max_links, numeros(rel)),
+            nota="O número de cada alerta é o mesmo dos comandos holofote explicar, lai e dossie.",
+            expl="Cada alerta diz qual regra disparou, por quê, e leva aos contratos originais "
+            "no PNCP.",
+        )
     )
     kpis = _kpis(
         [
@@ -706,14 +681,15 @@ def gerar_html(rel: Relatorio, max_links: int = 8) -> str:
             else ("—", "cadastro da Receita não consultado", False),
         ]
     )
-    subtitulo = (
-        f"{nome} · CNPJ {escape(rel.orgao_cnpj)} · "
-        f"{rel.data_inicial:%d/%m/%Y} a {rel.data_final:%d/%m/%Y}"
-    )
+    ficha = [
+        ("Órgão", nome),
+        ("CNPJ", escape(rel.orgao_cnpj)),
+        ("Período", f"{rel.data_inicial:%d/%m/%Y} a {rel.data_final:%d/%m/%Y}"),
+    ]
     return _pagina(
         nome,
         _manchete(altas, len(rel.alertas), rel.total_contratos),
-        subtitulo,
+        ficha,
         kpis,
         corpo,
         rel.aviso,
@@ -736,16 +712,11 @@ def gerar_html_regional(rel: RelatorioRegional, max_links: int = 8) -> str:
         for o in rel.orgaos
     )
     linhas_ranking = "".join(
-        f"<tr><td>{i}</td><td>{escape(r.nome)}<br><small>{escape(r.documento)}</small></td>"
-        f"<td><div class=chips>"
-        + (
-            "".join(
-                f"<span class=chip>{escape(_curto(_nome_orgao(o), 32))}</span>" for o in r.orgaos
-            )
-            or "—"
-        )
-        + f"</div></td>{_celula_risco(r.pontos, maximo)}"
-        f"<td><div class=chips>{_chips_regras(r.regras)}</div></td>"
+        f"<tr><td class=pos>{i}</td><td>{escape(r.nome)}<br><small>{escape(r.documento)}</small>"
+        f"</td><td><span class=regras>"
+        + ("".join(f"<span>{escape(_curto(_nome_orgao(o), 32))}</span>" for o in r.orgaos) or "—")
+        + f"</span></td>{_celula_risco(r.pontos, maximo)}"
+        f"<td>{_chips_regras(r.regras)}</td>"
         f"<td class=num>{formatar_reais(r.valor_contratado)}</td></tr>"
         for i, r in enumerate(rel.ranking[:20], start=1)
     )
@@ -762,33 +733,42 @@ def gerar_html_regional(rel: RelatorioRegional, max_links: int = 8) -> str:
     def onde(r) -> str:
         if not r.orgaos:
             return ""
-        return f"<span class=doc>Com indícios em {_plural(len(r.orgaos), 'órgão', 'órgãos')}</span>"
+        return f"<p class=valor>Com indícios em {_plural(len(r.orgaos), 'órgão', 'órgãos')}</p>"
 
     corpo = (
         _incompleto(rel.cnpjs_nao_verificados)
         + _nota_termos(rel)
         + _grupos(rel.grupos)
         + _destaques(em_varios or rel.ranking, onde)
-        + "<section><h2>Órgãos analisados</h2>"
-        '<div class="tabela"><table class="stack"><thead><tr><th>Órgão</th><th>Contratos</th>'
-        f"<th>Valor</th><th>Alertas</th></tr></thead><tbody>{linhas_orgaos}</tbody></table></div>"
-        "</section>"
+        + _secao(
+            "Órgãos analisados",
+            '<div class="tabela"><table class="stack"><thead><tr><th>Órgão</th>'
+            "<th class=num>Contratos</th><th>Valor</th><th class=num>Alertas</th></tr></thead>"
+            f"<tbody>{linhas_orgaos}</tbody></table></div>",
+        )
         + (
-            "<section><h2>Ranking regional de risco</h2><p class=expl>Fornecedores ordenados "
-            "pelo número de órgãos onde têm indícios e, depois, pelos pontos somados.</p>"
-            '<div class="tabela"><table class="stack"><thead><tr><th>#</th><th>Fornecedor</th>'
-            "<th>Órgãos</th><th>Risco</th><th>Indícios</th><th>Contratado</th></tr></thead>"
-            f"<tbody>{linhas_ranking}</tbody></table></div></section>"
+            _secao(
+                "Ranking regional de risco",
+                '<div class="tabela"><table class="stack"><thead><tr><th>#</th>'
+                "<th>Fornecedor</th><th>Órgãos</th><th>Risco</th><th>Indícios</th>"
+                f"<th class=num>Contratado</th></tr></thead><tbody>{linhas_ranking}</tbody>"
+                "</table></div>",
+                nota="Ordenados pelo número de órgãos onde têm indícios e, depois, pelos pontos "
+                "somados.",
+            )
             if rel.ranking
             else ""
         )
         + svg_grafo(rel.grafo)
-        + "<section><h2>Alertas</h2><p class=expl>Primeiro, grupos de empresas ligadas que "
-        "aparecem em mais de um órgão. Depois, os alertas de cada órgão.</p>"
-        + _filtros(todos)
-        + "<h3>Grupos atuando em vários órgãos</h3>"
-        + _cartoes(rel.alertas_rede, max_links, numeracao)
-        + f"<h3>Por órgão</h3>{por_orgao}</section>"
+        + _secao(
+            "Alertas",
+            _filtros(todos)
+            + "<h3>Grupos atuando em vários órgãos</h3>"
+            + _cartoes(rel.alertas_rede, max_links, numeracao)
+            + f"<h3>Por órgão</h3>{por_orgao}",
+            expl="Primeiro, grupos de empresas ligadas que aparecem em mais de um órgão. Depois, "
+            "os alertas de cada órgão.",
+        )
     )
     kpis = _kpis(
         [
@@ -801,13 +781,13 @@ def gerar_html_regional(rel: RelatorioRegional, max_links: int = 8) -> str:
     )
     if rel.alertas_rede:
         manchete = (
-            f"<em>{_plural(len(rel.alertas_rede), 'grupo de empresas', 'grupos de empresas')}"
-            f"</em> {'atua' if len(rel.alertas_rede) == 1 else 'atuam'} em vários órgãos"
+            f"{_plural(len(rel.alertas_rede), 'grupo de empresas', 'grupos de empresas')}"
+            f" {'atua' if len(rel.alertas_rede) == 1 else 'atuam'} em vários órgãos"
         )
     else:
         manchete = f"Nenhum grupo atuando em vários dos {len(rel.orgaos)} órgãos"
-    subtitulo = (
-        f"Análise regional de {len(rel.orgaos)} órgãos · "
-        f"{rel.data_inicial:%d/%m/%Y} a {rel.data_final:%d/%m/%Y}"
-    )
-    return _pagina("análise regional", manchete, subtitulo, kpis, corpo, rel.aviso)
+    ficha = [
+        ("Órgãos", str(len(rel.orgaos))),
+        ("Período", f"{rel.data_inicial:%d/%m/%Y} a {rel.data_final:%d/%m/%Y}"),
+    ]
+    return _pagina("análise regional", manchete, ficha, kpis, corpo, rel.aviso, "Análise regional")

@@ -312,3 +312,13 @@ def test_ferramenta_mcp(monkeypatch, tmp_path):
     assert (tmp_path / "d" / "index.html").exists() and r["pasta"].endswith("d")
     with pytest.raises(ValueError):
         asyncio.run(servidor.montar_dossie())
+
+
+def test_fontes_embutidas_nas_paginas():
+    from holofote.estilo import css_fontes
+    from holofote.relatorio_html import gerar_html as relatorio
+
+    css = css_fontes()
+    assert css.count("@font-face") == 2 and "data:font/woff2;base64," in css
+    assert css in relatorio(relatorio_demo())
+    assert css in gerar_html(_montar("empresa_recente"))

@@ -24,6 +24,10 @@ Todas as mudanças relevantes do Holofote. O formato segue o
     contratos em CSV (separador `;`), pedido em texto, JSON e LEIA-ME. `--zip` gera um .zip;
     `--sem-consulta` usa só a análise salva; `--demo` usa a prefeitura fictícia.
   - Se uma fonte falha, o dossiê sai mesmo assim e diz o que não foi consultado.
+- Visual novo do relatório HTML e do dossiê, num estilo de caderno de apuração: folha branca,
+  títulos em Archivo condensado, texto corrido em Newsreader e um marca-texto amarelo só no
+  que o radar aponta. As fontes (licença OFL) vão embutidas no arquivo, que continua abrindo
+  sem internet; modo escuro e impressão em PDF mantidos.
 - Ferramenta MCP `montar_dossie`: o mesmo dossiê a partir de um alerta da conversa ou de uma
   análise salva, com a opção de gravar a pasta.
 

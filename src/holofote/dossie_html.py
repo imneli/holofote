@@ -15,6 +15,7 @@ from datetime import date
 from html import escape
 
 from holofote.dossie import ContratoDossie, Dossie, Evento, Fornecedor
+from holofote.estilo import BASE, css_fontes
 from holofote.explicacao import FONTES, oficial
 from holofote.relatorio_html import _ICONE
 from holofote.util import formatar_cnpj, formatar_reais
@@ -22,142 +23,94 @@ from holofote.util import formatar_cnpj, formatar_reais
 _SEV = {"alta": "Alta", "media": "Média", "baixa": "Baixa"}
 
 _CSS = """
-:root{--marca:#0b1d33;--marca-2:#132a47;--luz:#f5b301;--luz-f:#fff4cf;--fundo:#f3f5f8;
---folha:#fff;--tinta:#16212d;--suave:#56677a;--linha:#dde3ea;--link:#1f5fa8;
---alta:#b42318;--alta-f:#fdecea;--media:#a15c07;--media-f:#fff3e0;--baixa:#5d6773;--baixa-f:#eef1f4;
-color-scheme:light}
-@media (prefers-color-scheme:dark){:root{--fundo:#0a1420;--folha:#111e2e;--tinta:#e6edf5;
---suave:#9aabbd;--linha:#22344a;--link:#8cc4ff;--luz-f:#3a2f0c;--alta:#ff8a80;--alta-f:#3a1c22;
---media:#ffb74d;--media-f:#3a2a14;--baixa:#a7b1bd;--baixa-f:#1f2c3c;color-scheme:dark}}
-*{box-sizing:border-box;min-width:0}
-html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--fundo);color:var(--tinta);
-font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
-font-variant-numeric:tabular-nums}
-a{color:var(--link);text-underline-offset:2px}
-a:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid var(--luz);
-outline-offset:2px;border-radius:4px}
-.topo{background:var(--marca);color:#fff;padding:28px max(5vw,18px) 40px;
-background-image:radial-gradient(ellipse 60% 90% at 100% 0,rgba(245,179,1,.22),transparent 70%)}
-.topo .miolo,.folha{max-width:860px;margin:0 auto}
-.marca{display:flex;align-items:center;gap:10px;color:#c9d4e0;font-size:15px}
-.marca svg{width:30px;height:30px;flex:none}
-.marca b{color:#fff}
-.caso{margin:34px 0 0;color:var(--luz);font-weight:600;font-size:15px}
-h1{font-size:clamp(28px,4.6vw,44px);line-height:1.1;margin:8px 0 14px;font-weight:750;
-letter-spacing:-.01em;max-width:22ch}
-.descricao{color:#d5dee8;margin:0;max-width:62ch;font-size:17px}
-.ficha-topo{display:flex;flex-wrap:wrap;gap:8px 28px;margin:26px 0 0;padding:0;list-style:none;
-color:#b7c5d4;font-size:15px}
-.ficha-topo b{display:block;color:#fff;font-weight:600;font-size:16px}
-.sev{display:inline-block;font-weight:650;font-size:14px;padding:1px 10px;border-radius:99px}
-.sev.alta{background:var(--alta-f);color:var(--alta)}
-.sev.media{background:var(--media-f);color:var(--media)}
-.sev.baixa{background:var(--baixa-f);color:var(--baixa)}
-.topo .sev.alta{background:#fbd5d0;color:#8a1c12}
-.topo .sev.media{background:#ffe3b8;color:#7a4306}
-.topo .sev.baixa{background:#dfe5ec;color:#3c4652}
-.aviso{max-width:860px;margin:-18px auto 0;position:relative;background:var(--folha);
-border:1px solid var(--linha);border-left:5px solid var(--luz);border-radius:10px;
-padding:14px 18px;font-size:15px;color:var(--suave)}
-.aviso b{color:var(--tinta)}
-main{padding:8px max(5vw,18px) 56px}
-section{margin-top:52px}
-h2{font-size:24px;line-height:1.2;margin:0 0 6px;font-weight:720}
-h3{font-size:18px;margin:26px 0 6px;line-height:1.3}
-.explica{color:var(--suave);margin:0 0 18px;max-width:64ch;font-size:16px}
-p{max-width:70ch}
-/* linha do tempo: o elemento principal da página */
-.tempo{list-style:none;margin:22px 0 0;padding:0;position:relative}
-.tempo li{display:grid;grid-template-columns:7.2em 22px 1fr;gap:0 14px;position:relative}
-.tempo li::before{content:"";grid-column:2;grid-row:1/span 2;justify-self:center;width:2px;
-background:var(--linha)}
-.tempo li:first-child::before{margin-top:12px}
-.tempo li:last-child::before{height:14px}
-.tempo time{grid-column:1;text-align:right;color:var(--suave);font-size:15px;padding-top:2px;
-white-space:nowrap}
-.tempo .ponto{grid-column:2;grid-row:1;justify-self:center;margin-top:7px;width:12px;height:12px;
-border-radius:50%;background:var(--folha);border:2px solid var(--suave);position:relative;z-index:1}
-.tempo .fato{grid-column:3;padding:0 0 18px}
-.tempo .fato b{font-weight:600}
-.tempo .fato small{display:block;color:var(--suave);font-size:15px;line-height:1.45}
-.tempo .fato .fonte{display:block;font-size:13px;color:var(--suave)}
-.tempo li.ev-contrato .ponto{border-color:var(--link);background:var(--link)}
-.tempo li.destaque .ponto{width:16px;height:16px;margin-top:5px;background:var(--luz);
-border-color:var(--luz);box-shadow:0 0 0 5px rgba(245,179,1,.25)}
-.tempo li.destaque .fato{background:linear-gradient(90deg,var(--luz-f),transparent 85%);
-border-radius:8px;padding:6px 12px 12px;margin:-6px 0 14px -12px}
-.tempo li.intervalo{grid-template-columns:7.2em 22px 1fr}
-.tempo li.intervalo .gap{grid-column:3;margin:-6px 0 14px;font-weight:650;color:var(--media);
-font-size:15px}
-.tempo li.intervalo::before{background:repeating-linear-gradient(var(--luz) 0 6px,transparent 6px 11px)}
-.tempo li.futuro time,.tempo li.futuro .fato{opacity:.75}
-/* blocos de conteúdo */
-.grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:24px 40px}
-@media (max-width:720px){
-.tempo li,.tempo li.intervalo{grid-template-columns:5.6em 18px 1fr;gap:0 10px}}
-ul.lista{margin:8px 0 0;padding-left:20px}
-ul.lista li{margin:4px 0}
-.empresa{margin-top:22px;padding:22px;background:var(--folha);border:1px solid var(--linha);
-border-radius:12px}
-.empresa h3{margin:26px 0 8px}
-.empresa>h3:first-child{margin:0 0 2px;font-size:20px}
-.empresa .doc{color:var(--suave);font-size:15px;margin:0 0 14px}
-dl.dados{display:grid;grid-template-columns:minmax(9em,auto) 1fr;gap:6px 18px;margin:0}
-dl.dados dt{color:var(--suave);font-size:15px}
-dl.dados dd{margin:0}
-@media (max-width:560px){dl.dados{grid-template-columns:1fr}dl.dados dd{margin-bottom:6px}}
-.marcador{display:inline-block;font-size:13px;font-weight:650;padding:0 8px;border-radius:99px;
-background:var(--alta-f);color:var(--alta);margin-left:6px;vertical-align:1px}
-table{width:100%;border-collapse:collapse;font-size:15px}
-th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--linha);vertical-align:top}
-th{color:var(--suave);font-weight:600}
-.contrato{margin-top:18px;padding:18px 22px;background:var(--folha);border:1px solid var(--linha);
-border-radius:12px;break-inside:avoid}
-.contrato h3{margin:0;font-size:17px;overflow-wrap:anywhere}
-.contrato .objeto{margin:6px 0 12px}
-.contrato .valor{font-size:22px;font-weight:700;margin:2px 0 0}
-.docs{margin:12px 0 0;padding:0;list-style:none}
-.docs li{margin:4px 0;padding-left:22px;position:relative}
-.docs li::before{content:"";position:absolute;left:2px;top:.35em;width:11px;height:14px;
-border:2px solid var(--suave);border-radius:2px}
-.passos{counter-reset:p;list-style:none;padding:0;margin:10px 0 0}
-.passos li{counter-increment:p;position:relative;padding:0 0 12px 38px}
-.passos li::before{content:counter(p);position:absolute;left:0;top:0;width:26px;height:26px;
-border-radius:50%;background:var(--marca);color:#fff;font-size:14px;font-weight:700;
-display:grid;place-items:center}
-@media (prefers-color-scheme:dark){.passos li::before{background:var(--luz);color:var(--marca)}}
-.pedido{margin-top:16px}
-.pedido .barra{display:flex;justify-content:space-between;align-items:center;gap:12px;
-margin:0 0 8px}
-.pedido .barra span{color:var(--suave);font-size:15px}
-.pedido pre{white-space:pre-wrap;font:15px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
-background:var(--folha);border:1px solid var(--linha);border-radius:12px;padding:20px 22px;
-margin:0;max-height:32em;overflow:auto}
-.pedido button{font:inherit;font-size:15px;font-weight:600;
-padding:6px 14px;border-radius:8px;border:0;background:var(--marca);color:#fff;cursor:pointer}
-@media (prefers-color-scheme:dark){.pedido button{background:var(--luz);color:var(--marca)}}
-.confianca{margin-top:18px;padding:14px 18px;border-radius:10px;background:var(--baixa-f);
+h1{font-size:clamp(36px,5.2vw,62px);max-width:18ch;line-height:.98}
+.cabeca .aviso{border-left-color:var(--luz);color:var(--lapis)}
+.cabeca .aviso b{color:var(--tinta)}
+.conteudo>p,.conteudo li{max-width:68ch}
+.conteudo>p{font:400 18px/1.55 var(--texto);margin:0 0 14px}
+.explica{color:var(--lapis);font-size:15px;margin:6px 0 12px;max-width:68ch}
+.conteudo h3{font-size:16px;font-weight:650;margin:24px 0 6px}
+ul.lista{margin:6px 0 0;padding-left:18px;font:400 17px/1.55 var(--texto)}
+ul.lista li{margin:3px 0}
+ul.lista b{font-family:var(--sans);font-weight:600;font-size:15px}
+.grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:8px 40px}
+/* linha do tempo */
+.tempo{list-style:none;margin:6px 0 0;padding:0}
+.tempo li{display:grid;grid-template-columns:6.4em 20px minmax(0,1fr);gap:0 14px}
+.tempo li::before{content:"";grid-column:2;grid-row:1/span 2;justify-self:center;width:1px;
+background:var(--fio)}
+.tempo li:first-child::before{margin-top:10px}
+.tempo li:last-child::before{height:12px}
+.tempo time{grid-column:1;text-align:right;color:var(--lapis);font-size:14px;padding-top:3px;
+white-space:nowrap;font-variant-numeric:tabular-nums}
+.tempo .ponto{grid-column:2;grid-row:1;justify-self:center;margin-top:8px;width:9px;height:9px;
+border-radius:50%;background:var(--papel);border:1.5px solid var(--lapis);position:relative;z-index:1}
+.tempo .fato{grid-column:3;padding:0 0 20px}
+.tempo .fato b{font-weight:600;font-size:16px}
+.tempo .fato small{display:block;font:400 16px/1.5 var(--texto);margin-top:2px}
+.tempo .fato .fonte{display:block;font-size:13px;color:var(--lapis);margin-top:3px}
+.tempo li.ev-contrato .ponto{border-color:var(--tinta);background:var(--tinta)}
+.tempo li.destaque .ponto{width:13px;height:13px;margin-top:6px;border:0;background:var(--luz)}
+.tempo li.destaque .fato b{background:var(--marca-texto);-webkit-box-decoration-break:clone;
+box-decoration-break:clone;padding:0 .25em;margin:0 -.25em}
+.tempo li.intervalo::before{width:2px;background:repeating-linear-gradient(var(--luz) 0 5px,
+transparent 5px 10px)}
+.tempo li.intervalo .gap{grid-column:3;margin:-8px 0 16px;font-stretch:85%;font-weight:700;
 font-size:16px}
+.tempo li.futuro time,.tempo li.futuro .fato{opacity:.7}
+@media (max-width:620px){.tempo li{grid-template-columns:5.4em 14px minmax(0,1fr);gap:0 10px}}
+/* empresa e contratos */
+.empresa{padding:0 0 24px;margin:0 0 24px;border-bottom:1px solid var(--fio)}
+.empresa:last-child{border-bottom:0;margin-bottom:0}
+.empresa>h3:first-child{margin:0;font-size:21px;font-weight:650;line-height:1.25}
+.empresa .doc{color:var(--lapis);font-size:14px;margin:4px 0 14px;font-variant-numeric:tabular-nums}
+dl.dados{display:grid;grid-template-columns:minmax(9em,auto) minmax(0,1fr);margin:0;font-size:15px;
+border-top:1px solid var(--fio)}
+dl.dados dt,dl.dados dd{padding:7px 0;border-bottom:1px solid var(--fio);margin:0}
+dl.dados dt{color:var(--lapis);padding-right:16px}
+dl.dados dd{overflow-wrap:anywhere}
+@media (max-width:560px){dl.dados{grid-template-columns:1fr}dl.dados dt{border:0;padding-bottom:0}}
+.marcador{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:650;
+color:var(--alta);margin-left:8px}
+.marcador::before{content:"";width:8px;height:8px;background:currentColor}
+.contrato{padding:16px 0 22px;border-bottom:1px solid var(--fio);break-inside:avoid}
+.contrato:first-child{padding-top:0}
+.contrato:last-child{border-bottom:0}
+.contrato h3{margin:0;font-size:15px;font-weight:500;overflow-wrap:anywhere}
+.contrato .valor{font-stretch:80%;font-size:30px;font-weight:700;margin:4px 0 0;
+font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.contrato .objeto{font:400 18px/1.5 var(--texto);margin:2px 0 14px}
+.docs{margin:8px 0 0;padding:0;list-style:none}
+.docs li{margin:5px 0;padding-left:20px;position:relative;font-size:15px}
+.docs li::before{content:"";position:absolute;left:1px;top:.3em;width:10px;height:13px;
+border:1.5px solid var(--lapis);border-radius:1px}
+/* como conferir: uma sequência de verdade */
+.passos{counter-reset:p;list-style:none;padding:0;margin:0}
+.passos li{counter-increment:p;display:grid;grid-template-columns:2.2em minmax(0,1fr);
+padding:10px 0;border-bottom:1px solid var(--fio);font:400 17px/1.5 var(--texto)}
+.passos li::before{content:counter(p);font:800 22px/1.1 var(--sans);font-stretch:75%;
+color:var(--marinho)}
+.confianca{margin:18px 0 4px;padding:2px 0 2px 14px;border-left:3px solid var(--marinho);
+font:400 17px/1.5 var(--texto);max-width:66ch}
+.confianca b{font-family:var(--sans);font-size:15px;font-weight:650}
+/* pedido: uma carta, não código */
+.pedido{margin-top:18px;max-width:70ch}
+.pedido .barra{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 0 8px}
+.pedido .barra span{color:var(--lapis);font-size:14px}
+.pedido pre{white-space:pre-wrap;font:400 16px/1.6 var(--texto);background:var(--papel);
+border:1px solid var(--fio);border-top:3px solid var(--fio-forte);padding:22px 26px;margin:0;
+max-height:34em;overflow:auto}
+.pedido button{font:inherit;font-size:15px;font-weight:650;padding:8px 16px;border-radius:3px;
+border:0;background:#0b1d33;color:#fff;cursor:pointer;min-height:40px}
+@media (prefers-color-scheme:dark){.pedido button{background:var(--luz);color:#0b1d33}}
 .falhas{color:var(--media)}
-footer{padding:0 max(5vw,18px) 48px;color:var(--suave);font-size:14px}
-footer p{max-width:860px;margin:0 auto;padding-top:22px;border-top:1px solid var(--linha)}
-@media print{
-body{background:#fff;font-size:12pt;color:#000}
-.topo{-webkit-print-color-adjust:exact;print-color-adjust:exact;padding:18px 20px 26px}
-.aviso{margin-top:12px}
-main{padding:0 20px}
-section{margin-top:28px;break-inside:auto}
+code{font:500 14px var(--sans);background:var(--trilho);padding:1px 5px;border-radius:3px}
+@media print{body{font-size:11pt}
 .empresa,.contrato,.tempo li,.confianca,.passos li{break-inside:avoid}
-h2,h3{break-after:avoid}
-.pedido button{display:none}
-.pedido pre{max-height:none;overflow:visible}
-.tempo li.destaque .fato{-webkit-print-color-adjust:exact;print-color-adjust:exact}
-main a[href^="http"]::after{content:" (" attr(href) ")";font-size:9pt;color:#555;
-overflow-wrap:anywhere}
-a{color:#000}}
-@media (prefers-reduced-motion:no-preference){.tempo li.destaque .ponto{animation:acende 1.2s ease-out 1}}
-@keyframes acende{from{box-shadow:0 0 0 0 rgba(245,179,1,.6)}to{box-shadow:0 0 0 5px rgba(245,179,1,.25)}}
+h2,h3{break-after:avoid}.pedido button{display:none}
+.pedido pre{max-height:none;overflow:visible;max-width:none}
+main a[href^="http"]::after{content:" (" attr(href) ")";font-size:8.5pt;color:#555;
+overflow-wrap:anywhere}}
 """
 
 _JS = """
@@ -239,12 +192,12 @@ def _linha_do_tempo(d: Dossie) -> str:
         detalhe = f"<small>{_e(e.detalhe)}</small>" if e.detalhe else ""
         quem = ""
         if e.tipo in ("contrato", "termo") and e.quem:
-            quem = f" · contrato {_e(e.quem)}"
+            quem = f", contrato {_e(e.quem)}"
         itens.append(
             f'<li class="{" ".join(classes)}"><time datetime="{e.data.isoformat()}">'
             f"{_data(e.data)}</time><span class=ponto></span>"
             f"<div class=fato><b>{titulo}</b>{detalhe}<span class=fonte>{_e(fonte)}{quem}"
-            f"{' · previsto' if e.data > hoje else ''}</span></div></li>"
+            f"{', previsto' if e.data > hoje else ''}</span></div></li>"
         )
         if gap and i == gap[0]:
             itens.append(
@@ -360,7 +313,7 @@ def _ficha(f: Fornecedor, d: Dossie) -> str:
     receita = ""
     if len(f.documento) == 14:
         receita = (
-            f" · {_link(FONTES['receita'].url + '?cnpj=' + f.documento, 'comprovante na Receita')}"
+            f". {_link(FONTES['receita'].url + '?cnpj=' + f.documento, 'Comprovante na Receita')}"
         )
     return (
         f"<div class=empresa><h3>{_e(f.nome)}</h3><p class=doc>{_e(_doc(f.documento))}{receita}</p>"
@@ -411,8 +364,8 @@ def _contrato(cd: ContratoDossie) -> str:
     if cd.documentos:
         itens = "".join(
             f"<li>{_link(x.url, x.titulo)}"
-            f"{' · ' + _e(x.tipo) if x.tipo else ''}"
-            f"{' · publicado em ' + _data(x.publicado_em) if x.publicado_em else ''}</li>"
+            f"{', ' + _e(x.tipo).lower() if x.tipo else ''}"
+            f"{', publicado em ' + _data(x.publicado_em) if x.publicado_em else ''}</li>"
             for x in cd.documentos
         )
         docs = f"<h3>Documentos publicados com o contrato</h3><ul class=docs>{itens}</ul>"
@@ -450,10 +403,11 @@ def gerar_html(d: Dossie) -> str:
     sev = a.severidade.value
     orgao = d.orgao_nome or d.orgao_cnpj
     ficha_topo = [
+        ("Alerta", f"{d.numero} de {_e(d.arquivo_analise)}"),
         ("Severidade", f"<span class='sev {sev}'>{_SEV[sev]}</span>"),
         ("Regra", _e(d.nome_regra)),
         ("Órgão", _e(orgao)),
-        ("Período analisado", f"{_data(d.data_inicial)} a {_data(d.data_final)}"),
+        ("Período", f"{_data(d.data_inicial)} a {_data(d.data_final)}"),
     ]
     if d.contratos:
         total = d.valor_contratos
@@ -464,7 +418,7 @@ def gerar_html(d: Dossie) -> str:
                 f"{qtd}" + (f", {_e(formatar_reais(total))}" if total else ""),
             )
         )
-    topo_itens = "".join(f"<li>{k}<b>{v}</b></li>" for k, v in ficha_topo)
+    topo_itens = "".join(f"<div><dt>{k}</dt><dd>{v}</dd></div>" for k, v in ficha_topo)
 
     caminho = "".join(
         f"<li><b>{_e(c['dado'])}</b>: {_link(c['pagina'], c['fonte'])}</li>"
@@ -507,79 +461,93 @@ def gerar_html(d: Dossie) -> str:
     )
     titulo_pagina = f"Dossiê do alerta {d.numero}: {a.titulo}"
 
+    def secao(ident: str, titulo: str, corpo: str, nota: str = "") -> str:
+        nota = f"<p>{nota}</p>" if nota else ""
+        return (
+            f'<section class="secao" id="{ident}"><div class="rotulo"><h2>{titulo}</h2>{nota}'
+            f'</div><div class="conteudo">{corpo}</div></section>'
+        )
+
+    regra = (
+        f"<p>{_e(x['o_que_verifica'])} {_e(x['por_que_importa'])}</p>{confianca}"
+        f"<div class=grade><div><h3>De onde vieram os dados</h3><ul class=lista>{caminho}</ul>"
+        "</div>"
+        + (
+            f"<div><h3>Números para procurar na fonte</h3><ul class=lista>{detalhes}</ul></div>"
+            if detalhes
+            else ""
+        )
+        + "</div>"
+    )
+    conferir_html = f"<ol class=passos>{conferir}</ol>" + (
+        f"<h3>Explicações que não são irregularidade</h3><ul class=lista>{alternativas}</ul>"
+        if alternativas
+        else ""
+    )
+    pedido = (
+        f"<ul class=lista>{documentos}</ul><div class=pedido><div class=barra>"
+        "<span>Texto do pedido</span><button type=button>Copiar pedido</button></div>"
+        f"<pre id=texto-pedido>{_e(d.pedido_lai)}</pre></div>"
+    )
+    corpo = (
+        secao(
+            "linha-do-tempo",
+            "Linha do tempo",
+            _linha_do_tempo(d),
+            "Os fatos datados deste alerta, nas fontes oficiais. Marcado, o que a regra aponta.",
+        )
+        + secao("regra", "O que a regra verificou", regra)
+        + secao(
+            "empresas",
+            "Empresa" if len(d.fornecedores) == 1 else "Empresas",
+            empresas,
+            "Cadastro atual na Receita Federal e punições na CGU. O cadastro pode ter mudado "
+            "depois dos contratos: confira a data de cada informação.",
+        )
+        + secao(
+            "contratos",
+            "Contratos",
+            contratos,
+            "Como estão publicados no PNCP. Os documentos publicados junto costumam incluir o "
+            "contrato assinado ou a nota de empenho.",
+        )
+        + secao("conferir", "Como conferir", conferir_html)
+        + secao(
+            "pedido",
+            "Peça os documentos ao órgão",
+            pedido,
+            "Pedido pela Lei de Acesso à Informação, para protocolar no e-SIC do órgão. O texto "
+            "é neutro: não diz o que o radar encontrou. Complete os campos entre colchetes.",
+        )
+        + secao(
+            "fontes",
+            "Fontes e limites",
+            f"<p>Fontes consultadas: {_e(fontes)}.</p>{falhas}",
+        )
+    )
+
     return f"""<!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
 <title>{_e(titulo_pagina)}</title>
-<style>{_CSS}</style></head>
-<body>
-<header class=topo><div class=miolo>
-<div class=marca>{_ICONE}<span><b>Holofote</b>, dossiê de apuração</span></div>
-<p class=caso>Alerta {d.numero} da análise {_e(d.arquivo_analise)}</p>
+<style>{css_fontes()}{BASE}{_CSS}</style></head>
+<body><div class="folha">
+<header class="cabeca">
+<div class="linha"><span class="marca">{_ICONE}holofote</span>
+<span class="tipo">Dossiê de apuração</span></div>
+<dl class="ficha">{topo_itens}</dl>
 <h1>{_e(a.titulo)}</h1>
-<p class=descricao>{_e(a.descricao)}</p>
-<ul class=ficha-topo>{topo_itens}</ul>
-</div></header>
-<div class=aviso><b>Indício não é prova.</b> {_e(d.aviso.split(". ", 1)[1])}</div>
-<main><div class=folha>
-
-<section id=linha-do-tempo>
-<h2>Linha do tempo</h2>
-<p class=explica>Os fatos datados deste alerta, nas fontes oficiais. Em destaque, o que a regra
-aponta.</p>
-{_linha_do_tempo(d)}
-</section>
-
-<section id=regra>
-<h2>O que a regra verificou</h2>
-<p>{_e(x["o_que_verifica"])} {_e(x["por_que_importa"])}</p>
-{confianca}
-<div class=grade>
-<div><h3>De onde vieram os dados</h3><ul class=lista>{caminho}</ul></div>
-{f"<div><h3>Números para procurar na fonte</h3><ul class=lista>{detalhes}</ul></div>" if detalhes else ""}
+<p class="lide">{_e(a.descricao)}</p>
+<div class="aviso"><b>Indício não é prova.</b> {_e(d.aviso.split(". ", 1)[1])}</div>
+</header>
+<main>
+{corpo}
+</main>
+<footer class="rodape"><p>Gerado pelo Holofote {_e(d.versao)} em
+{d.gerado_em.strftime("%d/%m/%Y às %H:%M")}. Software livre (licença MIT):
+github.com/imneli/holofote.</p><p>{_e(d.aviso)}</p></footer>
 </div>
-</section>
-
-<section id=empresas>
-<h2>{"Empresa" if len(d.fornecedores) == 1 else "Empresas"}</h2>
-<p class=explica>Cadastro atual na Receita Federal e punições na CGU. O cadastro pode ter mudado
-depois dos contratos: confira a data de cada informação.</p>
-{empresas}
-</section>
-
-<section id=contratos>
-<h2>Contratos</h2>
-<p class=explica>Como estão publicados no PNCP. Os documentos publicados junto costumam incluir
-o contrato assinado ou a nota de empenho.</p>
-{contratos}
-</section>
-
-<section id=conferir>
-<h2>Como conferir</h2>
-<ol class=passos>{conferir}</ol>
-{f"<h3>Explicações que não são irregularidade</h3><ul class=lista>{alternativas}</ul>" if alternativas else ""}
-</section>
-
-<section id=pedido>
-<h2>Peça os documentos ao órgão</h2>
-<p class=explica>Pedido pela Lei de Acesso à Informação, para protocolar no e-SIC do órgão. O
-texto é neutro: não diz o que o radar encontrou. Complete os campos entre colchetes.</p>
-<ul class=lista>{documentos}</ul>
-<div class=pedido><div class=barra><span>Texto do pedido</span>
-<button type=button>Copiar pedido</button></div>
-<pre id=texto-pedido>{_e(d.pedido_lai)}</pre></div>
-</section>
-
-<section id=fontes>
-<h2>Fontes e limites deste dossiê</h2>
-<p>Fontes consultadas: {_e(fontes)}.</p>
-{falhas}
-</section>
-
-</div></main>
-<footer><p>Gerado pelo Holofote {_e(d.versao)} em {d.gerado_em.strftime("%d/%m/%Y às %H:%M")}.
-Software livre (licença MIT): https://github.com/imneli/holofote. {_e(d.aviso)}</p></footer>
 <script>{_JS}</script>
 </body></html>
 """
