@@ -6,6 +6,8 @@ Todas as mudanças relevantes do Holofote. O formato segue o
 
 ## [Não lançado]
 
+## [0.10.1] - 2027-01-01
+
 ### Corrigido
 
 - Limites de dispensa por valor de 2026 (Decreto 12.807/2025: R$ 130.984,20 para obras e
@@ -541,7 +543,8 @@ Primeira versão pública.
 - Servidor MCP com 5 ferramentas para Claude e outros agentes.
 - Cache em disco das consultas à Receita.
 
-[Não lançado]: https://github.com/imneli/holofote/compare/v0.10.0...HEAD
+[Não lançado]: https://github.com/imneli/holofote/compare/v0.10.1...HEAD
+[0.10.1]: https://github.com/imneli/holofote/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/imneli/holofote/compare/v0.9.3...v0.10.0
 [0.9.3]: https://github.com/imneli/holofote/compare/v0.9.2...v0.9.3
 [0.9.2]: https://github.com/imneli/holofote/compare/v0.9.1...v0.9.2
