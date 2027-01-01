@@ -1,7 +1,8 @@
 import math
+from itertools import combinations
 
-from holofote.modelos import RiscoFornecedor
-from holofote.radar.grafo import montar_grafo
+from holofote.modelos import No, RiscoFornecedor
+from holofote.radar.grafo import ALTURA_ROTULO, _meia_largura, _separar_rotulos, montar_grafo
 from holofote.relatorio_html import svg_grafo
 
 A, B, C = "11222333000181", "44555666000181", "77888999000181"
@@ -92,6 +93,38 @@ def test_layout_deterministico_e_sem_nos_sobrepostos(empresa):
         assert 0 <= a.x <= g1.largura and 0 <= a.y <= g1.altura
         for b in g1.nos[i + 1 :]:
             assert math.hypot(a.x - b.x, a.y - b.y) > 20
+
+
+def _rotulos_sobrepostos(a: No, b: No) -> bool:
+    return abs(a.x - b.x) < _meia_largura(a) + _meia_largura(b) and abs(a.y - b.y) < ALTURA_ROTULO
+
+
+def test_separar_rotulos_afasta_todos_os_pares():
+    nos = [
+        No(id="f:a", tipo="fornecedor", rotulo="Fornecedor fictício A", x=0, y=0),
+        No(id="o:b", tipo="orgao", rotulo="Órgão fictício B", x=0, y=0),
+        No(id="s:c", tipo="socio", rotulo="Sócio fictício C", x=3, y=5),
+    ]
+    assert all(_rotulos_sobrepostos(a, b) for a, b in combinations(nos, 2))
+
+    _separar_rotulos(nos)
+
+    for a, b in combinations(nos, 2):
+        assert not _rotulos_sobrepostos(a, b), f"Rótulos sobrepostos: {a.id} e {b.id}"
+
+
+def test_separar_rotulos_preserva_nos_ja_afastados():
+    nos = [
+        No(id="f:a", tipo="fornecedor", rotulo="Fornecedor fictício A", x=0, y=0),
+        No(id="o:b", tipo="orgao", rotulo="Órgão fictício B", x=300, y=1),
+        No(id="s:c", tipo="socio", rotulo="Sócio fictício C", x=0, y=ALTURA_ROTULO + 10),
+    ]
+    assert not any(_rotulos_sobrepostos(a, b) for a, b in combinations(nos, 2))
+    posicoes = [(no.x, no.y) for no in nos]
+
+    _separar_rotulos(nos)
+
+    assert [(no.x, no.y) for no in nos] == posicoes
 
 
 def test_svg_escapa_nomes(empresa):
