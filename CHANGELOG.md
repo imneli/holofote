@@ -6,6 +6,8 @@ Todas as mudanças relevantes do Holofote. O formato segue o
 
 ## [Não lançado]
 
+## [0.10.0] - 2027-01-01
+
 ### Adicionado
 
 - **Dossiê de um alerta** (`holofote dossie ANALISE.json --alerta N`): uma pasta com tudo o
@@ -524,7 +526,8 @@ Primeira versão pública.
 - Servidor MCP com 5 ferramentas para Claude e outros agentes.
 - Cache em disco das consultas à Receita.
 
-[Não lançado]: https://github.com/imneli/holofote/compare/v0.9.3...HEAD
+[Não lançado]: https://github.com/imneli/holofote/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/imneli/holofote/compare/v0.9.3...v0.10.0
 [0.9.3]: https://github.com/imneli/holofote/compare/v0.9.2...v0.9.3
 [0.9.2]: https://github.com/imneli/holofote/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/imneli/holofote/compare/v0.9.0...v0.9.1
