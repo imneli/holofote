@@ -418,6 +418,35 @@ def _parser() -> argparse.ArgumentParser:
     exp.add_argument("analise", metavar="ANALISE.json", help="análise salva com --json")
     exp.add_argument("--alerta", type=int, metavar="N", help="número do alerta (veja a lista)")
 
+    dos = sub.add_parser(
+        "dossie",
+        help="monta o dossiê de um alerta: linha do tempo, empresa, contratos, documentos e LAI",
+        description="Junta numa pasta tudo o que é preciso para apurar um alerta: a linha do "
+        "tempo (abertura da empresa, sócios, punições, contratos, aditivos), a ficha da empresa "
+        "na Receita e na CGU, os contratos completos no PNCP com os documentos publicados, o que "
+        "conferir e o pedido pela Lei de Acesso à Informação. Consulta o PNCP, a Receita e a CGU "
+        "(use --sem-consulta para montar só com a análise salva). O dossiê tem nomes reais: é "
+        "para apuração, não para publicar como está.",
+    )
+    dos.add_argument("analise", metavar="ANALISE.json", nargs="?", help="análise salva com --json")
+    dos.add_argument("--alerta", type=int, metavar="N", help="número do alerta (veja a lista)")
+    dos.add_argument(
+        "--saida",
+        metavar="PASTA",
+        help="onde criar o dossiê (padrão: dossie-alerta-N na pasta atual)",
+    )
+    dos.add_argument("--zip", action="store_true", help="cria um arquivo .zip em vez da pasta")
+    dos.add_argument(
+        "--sem-consulta",
+        action="store_true",
+        help="não consulta a internet: usa só o que a análise salva guarda",
+    )
+    dos.add_argument(
+        "--demo",
+        action="store_true",
+        help="usa a prefeitura fictícia da demonstração, sem internet",
+    )
+
     av = sub.add_parser(
         "avisar",
         help="manda os indícios novos de uma análise para o Telegram, um webhook ou e-mail",
@@ -723,6 +752,50 @@ def _explicar(args) -> None:
         raise SystemExit(f"Erro: {e}") from None
 
 
+def _dossie(args) -> None:
+    from holofote.dossie import FontesDemo, FontesPublicas, montar
+    from holofote.dossie_saida import escrever, pasta_padrao
+    from holofote.radar.novidades import carregar_relatorio
+
+    if args.demo:
+        from holofote.demo import relatorio_demo
+
+        rel, arquivo, fontes = relatorio_demo(), "demo", FontesDemo()
+    elif args.analise:
+        rel, arquivo = carregar_relatorio(args.analise), args.analise
+        fontes = None if args.sem_consulta else FontesPublicas()
+    else:
+        raise SystemExit("Erro: informe a análise (ANALISE.json) ou use --demo")
+    if args.alerta is None:
+        comando = "--demo --alerta 1" if args.demo else "--alerta 1"
+        _listar_alertas(rel, comando)
+        return
+    if fontes is not None and not args.demo:
+        print("Consultando PNCP, Receita e CGU...", file=sys.stderr)
+    try:
+        d = asyncio.run(montar(rel, args.alerta, fontes, arquivo=arquivo))
+    except ValueError as e:
+        raise SystemExit(f"Erro: {e}") from None
+    criado = escrever(d, args.saida or pasta_padrao(d), zip_=args.zip)
+    eventos = len(d.linha_do_tempo)
+    docs = d.documentos
+    print(f"Dossiê do alerta {d.numero} ({d.nome_regra}): {criado}")
+    print(
+        f"  {eventos} fatos na linha do tempo, {len(d.contratos)} contrato(s), "
+        f"{docs} documento(s) publicado(s), {len(d.fornecedores)} empresa(s)"
+    )
+    for f in d.falhas[:5]:
+        print(f"  ⚠️  não consultado: {f}")
+    if len(d.falhas) > 5:
+        print(f"  ⚠️  e mais {len(d.falhas) - 5} consultas que falharam (veja o dossiê)")
+    if not args.zip:
+        print(f"  Abra {criado / 'index.html'} no navegador.")
+    if args.demo:
+        print("  Dados fictícios da demonstração.")
+    else:
+        print("  O dossiê tem nomes reais: é para apuração. Indício não é prova.")
+
+
 def _lai(args) -> None:
     from holofote.lai import alertas_numerados, pedido
     from holofote.radar.novidades import carregar_relatorio
@@ -845,6 +918,8 @@ def main() -> None:
             _precisao(args)
         elif args.comando == "explicar":
             _explicar(args)
+        elif args.comando == "dossie":
+            _dossie(args)
 
         elif args.comando == "avisar":
             _avisar(p, args)

@@ -99,7 +99,19 @@ Or in any MCP client:
 }
 ```
 
-Tools include `analisar_orgao_publico` (full radar on a public body), `analisar_rede_de_orgaos` and `analisar_cidade_e_vizinhas` (regional analysis), `listar_orgaos_do_municipio` (city name → public bodies and their CNPJs), `consultar_empresa` (company registry and partners) and `consultar_sancoes` (sanctions). Answers are in Portuguese.
+Tools include `analisar_orgao_publico` (full radar on a public body), `analisar_rede_de_orgaos` and `analisar_cidade_e_vizinhas` (regional analysis), `listar_orgaos_do_municipio` (city name → public bodies and their CNPJs), `consultar_empresa` (company registry and partners), `consultar_sancoes` (sanctions), `explicar_alerta` (how to check an alert) and `montar_dossie` (full dossier of one alert). Answers are in Portuguese.
+
+## Dig into one alert: the dossier
+
+`holofote dossie analise.json --alerta N` builds a folder with everything needed to investigate one alert, each fact linked back to its official source. It holds a timeline of the case (company opening, partners joining, CGU sanctions, each contract and amendment signed, publication on PNCP), the company's registry record and sanctions, the full contracts with the documents published on PNCP (signed contract or commitment note, when the public body published them), the rule's measured precision, what to check and a ready-to-file freedom-of-information request.
+
+```bash
+uvx holofote dossie analise.json --alerta 3         # creates dossie-alerta-3/
+uvx holofote dossie analise.json --alerta 3 --zip   # or a .zip to send by email
+uvx holofote dossie --demo --alerta 1               # try it on the fictional city
+```
+
+The folder has an HTML page (printable, or save as PDF), Markdown, two CSV files, the request as text and everything as JSON. From an AI assistant, use the `montar_dossie` tool. The dossier contains real names: it is material for investigation, not for publishing as is. Pages are in Portuguese.
 
 ## Watch a city every week
 
