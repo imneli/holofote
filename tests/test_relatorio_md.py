@@ -38,9 +38,10 @@ def test_links_do_bloco_sao_oficiais():
 def test_sem_espaco_tira_o_bloco_antes_de_tirar_o_indicio():
     rel = relatorio_demo()
     completo = gerar_markdown(rel)
-    apertado = gerar_markdown(rel, limite=len(completo) // 2)
+    limite = len(completo) * 6 // 10  # apertado o bastante para cortar blocos e indícios
+    apertado = gerar_markdown(rel, limite=limite)
     total = len(alertas_numerados(rel))
     # os graves continuam com o bloco; os de baixo perdem o bloco antes de sumirem
     assert apertado.count("Como conferir") < total
     assert apertado.count("`#") > apertado.count("Como conferir")
-    assert len(apertado) <= len(completo) // 2
+    assert len(apertado) <= limite

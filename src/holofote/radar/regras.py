@@ -33,6 +33,7 @@ from holofote.radar.credenciamento import (
     valor_por_ano,
     valores_para_regras,
 )
+from holofote.radar.feriados import dias_uteis_entre
 from holofote.radar.limites import LIMITE_FATURAMENTO_MEI, limite_dispensa
 from holofote.util import formatar_reais, normalizar
 
@@ -60,6 +61,7 @@ NOMES: dict[str, str] = {
     "aditivo_acima_do_limite": "Aditivos acima do limite",  # em radar/aditivos.py, termos do PNCP
     "remedio_acima_do_teto_cmed": "Remédio acima do teto CMED",  # radar/remedios.py, Anvisa
     "contrato_fora_do_pncp": "Contrato fora do PNCP",  # radar/diario_oficial.py, Querido Diário
+    "publicacao_atrasada": "Publicação atrasada no PNCP",
     "cnae_incompativel": "Fora do ramo (IA)",  # regra opcional, em radar/ia.py
 }
 """Nome legível de cada regra, para relatórios e para quem não programa."""
@@ -1140,6 +1142,98 @@ def valor_atipico(
 
 
 # =========================================================================== entre órgãos
+
+
+PRAZO_LICITACAO = 20
+"""Dias úteis para divulgar no PNCP o contrato que veio de licitação (Lei 14.133, art. 94, I)."""
+PRAZO_CONTRATACAO_DIRETA = 10
+"""Dias úteis na contratação direta: dispensa e inexigibilidade (art. 94, II)."""
+FOLGA_FERIADOS_LOCAIS = 3
+"""Dias úteis de tolerância: a contagem só desconta feriados nacionais, e um feriado estadual ou
+municipal no meio do prazo faria um contrato em dia parecer atrasado."""
+_CONTRATACAO_DIRETA = {8, 9}  # códigos PNCP: dispensa e inexigibilidade
+_AMPARO_DIRETA = re.compile(r"\bart\.?\s*7[45]\b")  # art. 74 (inexigibilidade), 75 (dispensa)
+_MAX_NA_EVIDENCIA = 50
+
+
+def _contratacao_direta(c: Contrato) -> bool | None:
+    """Veio de contratação direta? None quando nem a modalidade nem o amparo legal dizem."""
+    if c.modalidade_id is not None:
+        return c.modalidade_id in _CONTRATACAO_DIRETA
+    if c.amparo_legal and "14.133" in c.amparo_legal:
+        return bool(_AMPARO_DIRETA.search(normalizar(c.amparo_legal)))
+    return None
+
+
+@regra("publicacao_atrasada", cadastro=False)
+def publicacao_atrasada(contratos: list[Contrato], empresas: dict[str, Empresa]) -> list[Alerta]:
+    """Contratos divulgados no PNCP depois do prazo da Lei 14.133/2021, art. 94.
+
+    A divulgação no PNCP é condição de eficácia do contrato e tem prazo contado da assinatura:
+    20 dias úteis quando houve licitação e 10 na contratação direta (dispensa ou
+    inexigibilidade). A regra usa a modalidade ou o amparo legal informados pelo PNCP para
+    escolher o prazo; sem essa informação, usa o de 20 dias, o mais longo. Conta os dias úteis
+    descontando só os feriados nacionais e tolera mais 3 dias úteis pelos feriados locais.
+    Ficam de fora notas de empenho (que substituem o contrato, art. 95), contratos sem as duas
+    datas e contratos sem a compra de origem no PNCP: sob a Lei 14.133 toda contratação,
+    licitação ou direta, tem a compra publicada lá, e um contrato sem ela pode ser da lei antiga
+    (8.666/1993), que não tem esse prazo. O atraso é do órgão, não do fornecedor: um alerta
+    por órgão, que não pesa no ranking de empresas.
+    """
+    atrasados = []
+    avaliados = 0
+    for c in contratos:
+        if not (c.data_assinatura and c.data_publicacao and c.compra_id) or normalizar(
+            c.tipo or ""
+        ).startswith("empenho"):
+            continue
+        avaliados += 1
+        direta = _contratacao_direta(c)
+        prazo = PRAZO_CONTRATACAO_DIRETA if direta else PRAZO_LICITACAO
+        dias = dias_uteis_entre(c.data_assinatura, c.data_publicacao)
+        if dias > prazo + FOLGA_FERIADOS_LOCAIS:
+            atrasados.append((dias, prazo, direta, c))
+    if not atrasados:
+        return []
+    atrasados.sort(key=lambda x: (-x[0], x[3].id))
+    dias, prazo, _, pior = atrasados[0]
+    n = len(atrasados)
+    return [
+        Alerta(
+            regra="publicacao_atrasada",
+            severidade=Severidade.BAIXA,
+            titulo=(
+                f"{n} contrato{'s' if n > 1 else ''} divulgado{'s' if n > 1 else ''} no PNCP "
+                "depois do prazo"
+            ),
+            descricao=(
+                f"{n} de {avaliados} contratos com data de assinatura e de publicação foram "
+                "divulgados no PNCP depois do prazo do art. 94 da Lei 14.133/2021 (20 dias úteis "
+                "na licitação, 10 na contratação direta). O maior atraso: "
+                f"{dias} dias úteis entre a assinatura, em {pior.data_assinatura:%d/%m/%Y}, e a "
+                f"publicação, em {pior.data_publicacao:%d/%m/%Y}, para um prazo de {prazo}."
+            ),
+            contratos=[c.id for *_, c in atrasados],
+            fornecedores=[],
+            evidencias={
+                "avaliados": avaliados,
+                "atrasados": n,
+                "maior_atraso_dias_uteis": dias,
+                "folga_dias_uteis": FOLGA_FERIADOS_LOCAIS,
+                "contratos_atrasados": [
+                    {
+                        "id": c.id,
+                        "assinatura": c.data_assinatura.isoformat(),
+                        "publicacao": c.data_publicacao.isoformat(),
+                        "dias_uteis": d,
+                        "prazo": p,
+                        "contratacao_direta": dir_,
+                    }
+                    for d, p, dir_, c in atrasados[:_MAX_NA_EVIDENCIA]
+                ],
+            },
+        )
+    ]
 
 
 @regra("rede_entre_orgaos", cadastro=True)
