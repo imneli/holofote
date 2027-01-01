@@ -6,6 +6,16 @@ Todas as mudanças relevantes do Holofote. O formato segue o
 
 ## [Não lançado]
 
+### Corrigido
+
+- Limites de dispensa por valor de 2026 (Decreto 12.807/2025: R$ 130.984,20 para obras e
+  R$ 65.492,11 para compras) e de 2027 (Portaria MGI 10.379/2026: R$ 137.634,36 e
+  R$ 68.817,19). Até aqui a regra de fracionamento usava os valores de 2025 nesses anos e
+  podia apontar somas que ficam abaixo do limite certo
+  ([#1](https://github.com/imneli/holofote/issues/1)).
+- Quando o ano do contrato ainda não tem limite cadastrado, o alerta de fracionamento diz
+  que usou o do último ano conhecido.
+
 ## [0.10.0] - 2027-01-01
 
 ### Adicionado
