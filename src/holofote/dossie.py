@@ -633,6 +633,7 @@ _DESTAQUE_POR_REGRA = {
     "empresa_punida": {"sancao"},
     "aditivo_acima_do_limite": {"termo"},
     "contrato_fora_do_pncp": {"diario"},
+    "publicacao_atrasada": {"publicacao"},
 }
 
 _MAX_EVENTOS_DE_CONTRATO = 12

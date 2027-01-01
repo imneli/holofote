@@ -434,6 +434,27 @@ GUIAS: dict[str, Guia] = {
             "mais, que quase sempre são erro de unidade.",
         ),
     ),
+    "publicacao_atrasada": Guia(
+        verifica="Se os contratos do órgão foram divulgados no PNCP dentro do prazo do art. 94 "
+        "da Lei 14.133/2021: 20 dias úteis depois da assinatura quando houve licitação e 10 na "
+        "contratação direta (dispensa ou inexigibilidade).",
+        por_que="A divulgação no PNCP é condição para o contrato valer, e o atraso deixa a "
+        "contratação fora do alcance do controle público nesse tempo. A falha, se confirmada, é "
+        "do órgão: o alerta não pesa no ranking de nenhum fornecedor.",
+        caminho=(("Data de assinatura, data de publicação e modalidade de cada contrato", "pncp"),),
+        conferir=(
+            "Abrir o contrato no PNCP e conferir as datas de assinatura e de inclusão.",
+            "Ver se o processo veio de licitação ou de contratação direta: o prazo muda.",
+            "Conferir se houve feriado estadual ou municipal no período.",
+            "Pedir ao órgão a justificativa do atraso e a data em que o contrato passou a valer.",
+        ),
+        alternativas=(
+            "Data de assinatura lançada errada no PNCP.",
+            "Contrato publicado antes em outro sistema e só depois migrado para o PNCP.",
+            "Feriados locais ou ponto facultativo no período. A regra já desconta os feriados "
+            "nacionais, tolera 3 dias úteis a mais e, sem a modalidade, usa o prazo mais longo.",
+        ),
+    ),
     "contrato_fora_do_pncp": Guia(
         verifica="Se um contrato publicado no diário oficial da cidade não aparece no PNCP, "
         "onde a Lei 14.133/2021 (arts. 94 e 174) manda divulgar todo contrato.",
@@ -700,6 +721,12 @@ def detalhes(alerta: Alerta) -> list[str]:
                 if "unidade_codigo" in ev
                 else ""
             )
+        )
+    elif r == "publicacao_atrasada" and "atrasados" in ev:
+        saida.append(
+            f"{ev['atrasados']} de {ev.get('avaliados')} contratos fora do prazo; o maior atraso "
+            f"foi de {ev.get('maior_atraso_dias_uteis')} dias úteis (tolerância de "
+            f"{ev.get('folga_dias_uteis')} dias úteis pelos feriados locais)."
         )
     elif r == "contrato_fora_do_pncp":
         saida.append(

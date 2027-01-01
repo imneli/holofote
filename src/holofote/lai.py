@@ -105,6 +105,12 @@ _DOCUMENTOS: dict[str, list[str]] = {
         "a pesquisa de preços do processo, incluindo a consulta ao levantamento de preços da ANP;",
         "a proposta da contratada e as notas fiscais de abastecimento, com o preço por litro.",
     ],
+    "publicacao_atrasada": [
+        "a data de assinatura e a data de divulgação no Portal Nacional de Contratações Públicas "
+        "(PNCP) de cada contrato listado, com a justificativa do prazo (art. 94 da Lei "
+        "14.133/2021);",
+        "a indicação da modalidade de cada contratação (licitação, dispensa ou inexigibilidade).",
+    ],
     "contrato_fora_do_pncp": [
         "a íntegra do contrato publicado no diário oficial;",
         "o número de controle do contrato no Portal Nacional de Contratações Públicas (PNCP) ou, "

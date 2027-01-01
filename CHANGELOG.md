@@ -6,6 +6,15 @@ Todas as mudanças relevantes do Holofote. O formato segue o
 
 ## [Não lançado]
 
+### Adicionado
+
+- **Regra `publicacao_atrasada`** (baixa): contratos divulgados no PNCP depois do prazo do
+  art. 94 da Lei 14.133/2021, 20 dias úteis depois da assinatura na licitação e 10 na
+  contratação direta. Conta os dias úteis descontando os feriados nacionais
+  (`holofote.radar.feriados`, que a regra de fim de semana e feriado da #4 pode reaproveitar)
+  e tolera 3 dias úteis pelos feriados locais. É um alerta do órgão e não entra no ranking de
+  empresas ([#70](https://github.com/imneli/holofote/issues/70)).
+
 ### Corrigido
 
 - Consórcios de empresas (Lei 14.133, art. 15) não geram mais alerta de empresa recém-aberta
