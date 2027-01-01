@@ -253,17 +253,25 @@ def pessoas_em_comum(
 # =========================================================================== cadastrais
 
 
-def _separar_fora(fora: list[Contrato], valores: Valores) -> tuple[list[Contrato], list[Contrato]]:
-    """(credenciamentos inteiros, totais da compra repetidos) entre os contratos fora."""
-    ids = {c.id for c in valores.credenciamentos}
-    return [c for c in fora if c.id in ids], [c for c in fora if c.id not in ids]
+def _separar_fora(
+    fora: list[Contrato], valores: Valores
+) -> tuple[list[Contrato], list[Contrato], list[Contrato]]:
+    """(credenciamentos inteiros, totais da compra repetidos, empenhos do contrato) entre os
+    contratos fora."""
+    cred = {c.id for c in valores.credenciamentos}
+    do_contrato = {c.id for c in valores.do_contrato}
+    return (
+        [c for c in fora if c.id in cred],
+        [c for c in fora if c.id not in cred and c.id not in do_contrato],
+        [c for c in fora if c.id in do_contrato],
+    )
 
 
 def _notas_valor(contados: list[Contrato], fora: list[Contrato], valores: Valores) -> str:
     """Frases para o fim da descrição do alerta, sobre contratos cujo valor publicado não é o
     da empresa (radar/credenciamento.py): corrigidos, fora da conta ou só a conferir."""
     notas = []
-    credenciamentos, repetidos = _separar_fora(fora, valores)
+    credenciamentos, repetidos, do_contrato = _separar_fora(fora, valores)
     if credenciamentos:
         notas.append(
             f"{len(credenciamentos)} contrato(s) de credenciamento ficaram fora da conta: o "
@@ -273,6 +281,11 @@ def _notas_valor(contados: list[Contrato], fora: list[Contrato], valores: Valore
         notas.append(
             f"{len(repetidos)} contrato(s) ou empenho(s) repetem o total da compra de outro "
             "da mesma compra e ficaram fora da conta: o total entra uma vez."
+        )
+    if do_contrato:
+        notas.append(
+            f"{len(do_contrato)} empenho(s) publicado(s) junto com o seu contrato, com o mesmo "
+            "valor, ficaram fora da conta: o valor entra uma vez."
         )
     if corrigidos := [c for c in contados if c.id in valores.publicados]:
         notas.append(
@@ -469,7 +482,9 @@ def _do_ano(c: Contrato, ano: int) -> bool:
 def _evidencia_fora(contados: list[Contrato], fora: list[Contrato], valores: Valores) -> dict:
     """Evidência dos contratos que ficaram fora da conta ou entraram com o valor inicial."""
     evidencias: dict = {}
-    credenciamentos, repetidos = _separar_fora(fora, valores)
+    credenciamentos, repetidos, do_contrato = _separar_fora(fora, valores)
+    if do_contrato:
+        evidencias["empenho_do_contrato_fora"] = [c.id for c in do_contrato]
     if credenciamentos:
         evidencias["credenciamentos_fora"] = [c.id for c in credenciamentos]
         evidencias["valor_credenciamentos_fora"] = sum(c.valor_global for c in credenciamentos)

@@ -6,6 +6,18 @@ Todas as mudanças relevantes do Holofote. O formato segue o
 
 ## [Não lançado]
 
+### Corrigido
+
+- Contrato publicado junto com a sua nota de empenho, os dois com o mesmo valor que não é o
+  total da compra, não conta mais duas vezes nas regras de valor (capital social, MEI,
+  concentração, valor atípico) nem no ranking: cada contrato absorve um empenho do mesmo
+  valor, e o alerta diz quantos ficaram fora da conta.
+
+### Testes
+
+- Separação dos rótulos do grafo de relações coberta por testes, com nós fictícios (por
+  @chenhuaicy, [#57](https://github.com/imneli/holofote/pull/57)).
+
 ## [0.9.2] - 2026-12-28
 
 ### Adicionado

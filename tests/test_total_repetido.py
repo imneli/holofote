@@ -132,6 +132,64 @@ class TestValorAtipico:
         assert alerta.contratos == [termo.id]
 
 
+class TestContratoComOSeuEmpenho:
+    """Contrato publicado junto com a sua nota de empenho, os dois com o mesmo valor, que não
+    é o total da compra (a compra tem outros lotes ou outros fornecedores)."""
+
+    def _par(self, contrato, valor=800_000.0):
+        compra = 3 * valor  # a compra tem outros lotes: o valor não é o total dela
+        termo = _empenho(
+            contrato,
+            valor,
+            total=valor,
+            tipo="Contrato (termo inicial)",
+            compra_valor_homologado=compra,
+        )
+        empenho = _empenho(contrato, valor, total=valor, compra_valor_homologado=compra)
+        return termo, empenho
+
+    def test_empenho_sai_e_o_contrato_fica(self, contrato):
+        termo, empenho = self._par(contrato)
+        achado = total_repetido([termo, empenho])
+        assert achado.do_contrato == {empenho.id}
+        assert achado.repetidos == achado.so_o_total == set()
+        assert achado.corrigidos == {}
+
+    def test_soma_do_fornecedor_conta_o_valor_uma_vez(self, contrato, empresa):
+        termo, empenho = self._par(contrato)
+        [alerta] = capital_incompativel([termo, empenho], {A: empresa(A, capital_social=10_000.0)})
+        assert alerta.evidencias["valor_total"] == 800_000.0  # e não 1,6 milhão
+        assert alerta.evidencias["empenho_do_contrato_fora"] == [empenho.id]
+        assert "junto com o seu contrato" in alerta.descricao
+
+    def test_vira_um_alerta_so(self, contrato):
+        termo, empenho = self._par(contrato)
+        [alerta] = valor_atipico([*_tipicos(contrato), termo, empenho], {})
+        assert alerta.contratos == [termo.id]
+
+    def test_so_tantos_empenhos_quantos_contratos_saem(self, contrato):
+        termo, empenho = self._par(contrato)
+        outro = _empenho(contrato, 800_000.0, total=800_000.0, compra_valor_homologado=2.4e6)
+        achado = total_repetido([termo, empenho, outro])
+        assert len(achado.do_contrato) == 1  # o segundo empenho pode ser outro pagamento
+
+    def test_dois_empenhos_sem_contrato_continuam_na_conta(self, contrato):
+        cs = [
+            _empenho(contrato, 300_000.0, total=300_000.0, compra_valor_homologado=TOTAL),
+            _empenho(contrato, 300_000.0, total=300_000.0, compra_valor_homologado=TOTAL),
+        ]
+        assert total_repetido(cs) == TotalRepetido()  # parcelas do mesmo valor, por exemplo
+
+    def test_dois_contratos_sem_empenho_continuam_na_conta(self, contrato):
+        cs = [
+            _empenho(
+                contrato, 300_000.0, total=300_000.0, tipo="Contrato", compra_valor_homologado=TOTAL
+            )
+            for _ in range(2)
+        ]
+        assert total_repetido(cs) == TotalRepetido()
+
+
 class TestSomas:
     def test_capital_soma_o_valor_inicial(self, contrato, empresa):
         cs = [_empenho(contrato, 50_000.0), _empenho(contrato, 950_000.0)]

@@ -47,8 +47,16 @@ mesmo valor global, e então
   valor); se só houver empenhos, o valor de cada um não é conhecido e nenhum vira
   `valor_atipico`.
 
-Valores iguais que não são o total da compra (parcelas mensais do mesmo valor, por exemplo)
-continuam na conta como estão.
+**Contrato publicado junto com a sua nota de empenho.** Há órgãos que publicam o contrato e
+também a nota de empenho dele, os dois com o mesmo valor, que não é o total da compra (a
+compra tem outros lotes ou outros fornecedores). Numa varredura de ~75 mil contratos foram 92
+grupos assim, contados duas vezes nas somas do fornecedor. No grupo da mesma compra, do mesmo
+fornecedor e com o mesmo valor global que tem contratos e empenhos, cada contrato absorve um
+empenho: saem da conta tantos empenhos quantos contratos houver, e os que sobram continuam
+(podem ser outro pagamento do mesmo valor).
+
+Fora desses casos, valores iguais (parcelas mensais do mesmo valor, dois empenhos sem
+contrato, dois contratos sem empenho) continuam na conta como estão.
 """
 
 from __future__ import annotations
@@ -159,6 +167,9 @@ class TotalRepetido:
     so_o_total: set[str] = field(default_factory=set)
     """Os que ficam na conta, uma vez por grupo, com o total da compra, quando o grupo só tem
     empenhos: o total é do fornecedor, mas não é o valor de um empenho."""
+    do_contrato: set[str] = field(default_factory=set)
+    """Empenhos publicados junto com o seu contrato, com o mesmo valor que não é o total da
+    compra: ficam fora da conta, o contrato fica."""
 
 
 def _empenho(c: Contrato) -> bool:
@@ -182,7 +193,11 @@ def total_repetido(contratos: list[Contrato]) -> TotalRepetido:
             continue
         compra = {t for c in cs for t in (c.compra_valor_estimado, c.compra_valor_homologado)}
         if not any(_igual(total, t) for t in compra):
-            continue  # valores iguais, mas não o total da compra: parcelas, por exemplo
+            # Não é o total da compra: só sai o empenho publicado junto com o seu contrato.
+            contratos = sorted((c for c in cs if not _empenho(c)), key=lambda c: c.id)
+            empenhos = sorted((c for c in cs if _empenho(c)), key=lambda c: c.id)
+            achado.do_contrato.update(c.id for c in empenhos[: len(contratos)])
+            continue
         fica = min(cs, key=lambda c: (_empenho(c), c.id))
         achado.repetidos.update(c.id for c in cs if c.id != fica.id)
         if _empenho(fica):
@@ -202,6 +217,8 @@ class Valores:
     repetidos: list[Contrato] = field(default_factory=list)
     """Fora da conta: repetem o total da compra de outro contrato do mesmo fornecedor, que
     entra uma vez."""
+    do_contrato: list[Contrato] = field(default_factory=list)
+    """Fora da conta: empenhos publicados junto com o seu contrato, com o mesmo valor."""
     publicados: dict[str, float] = field(default_factory=dict)
     """Valor publicado no PNCP dos contratos que entram com o valor inicial."""
     so_o_total: set[str] = field(default_factory=set)
@@ -210,7 +227,8 @@ class Valores:
 
     def fora(self, doc: str) -> list[Contrato]:
         """Contratos do fornecedor que ficaram fora da conta."""
-        return [c for c in self.credenciamentos + self.repetidos if c.fornecedor_documento == doc]
+        fora = self.credenciamentos + self.repetidos + self.do_contrato
+        return [c for c in fora if c.fornecedor_documento == doc]
 
     def credenciamentos_no_total(self) -> float:
         """O que os credenciamentos inteiros valem no total do órgão: cada um entra uma vez."""
@@ -231,6 +249,8 @@ def valores_para_regras(contratos: list[Contrato]) -> Valores:
             valores.credenciamentos.append(c)
         elif c.id in achado.repetidos:
             valores.repetidos.append(c)
+        elif c.id in achado.do_contrato:
+            valores.do_contrato.append(c)
         elif (inicial := achado.corrigidos.get(c.id)) is not None:
             valores.publicados[c.id] = c.valor_global
             valores.contados.append(c.model_copy(update={"valor_global": inicial}))
