@@ -62,6 +62,7 @@ NOMES: dict[str, str] = {
     "remedio_acima_do_teto_cmed": "Remédio acima do teto CMED",  # radar/remedios.py, Anvisa
     "contrato_fora_do_pncp": "Contrato fora do PNCP",  # radar/diario_oficial.py, Querido Diário
     "socio_doou_a_eleito": "Sócio doou para eleito",  # radar/doacoes.py, TSE
+    "contratacao_direta_sem_pncp": "Contratação direta sem PNCP",  # radar/diretas.py, TCE-SP
     "publicacao_atrasada": "Publicação atrasada no PNCP",
     "cnae_incompativel": "Fora do ramo (IA)",  # regra opcional, em radar/ia.py
 }

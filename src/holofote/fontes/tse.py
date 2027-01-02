@@ -22,7 +22,6 @@ import gzip
 import io
 import json
 import time
-import zipfile
 from collections import defaultdict
 from dataclasses import asdict, dataclass
 from datetime import date, datetime
@@ -30,6 +29,7 @@ from pathlib import Path
 
 import httpx
 
+from holofote.fontes.zip_remoto import membro_de_zip
 from holofote.http import USER_AGENT, ErroFonte, pasta_cache
 from holofote.util import normalizar, so_digitos
 
@@ -150,54 +150,6 @@ def ler_doacoes(
     return dict(por_municipio)
 
 
-class _Remoto(io.RawIOBase):
-    """Arquivo remoto lido por partes (HTTP Range): o zipfile só pede o índice e o membro."""
-
-    def __init__(self, client: httpx.Client, url: str) -> None:
-        self._client, self._url, self._pos = client, url, 0
-        resp = client.head(url)
-        if resp.is_error:
-            raise ErroFonte(f"TSE -> HTTP {resp.status_code} ({url})")
-        self._tamanho = int(resp.headers.get("content-length") or 0)
-
-    def readable(self) -> bool:
-        return True
-
-    def seekable(self) -> bool:
-        return True
-
-    def tell(self) -> int:
-        return self._pos
-
-    def seek(self, deslocamento: int, de_onde: int = 0) -> int:
-        base = {0: 0, 1: self._pos, 2: self._tamanho}[de_onde]
-        self._pos = base + deslocamento
-        return self._pos
-
-    def readinto(self, buffer) -> int:  # type: ignore[no-untyped-def]
-        if self._pos >= self._tamanho:
-            return 0
-        fim = min(self._pos + len(buffer), self._tamanho) - 1
-        resp = self._client.get(self._url, headers={"Range": f"bytes={self._pos}-{fim}"})
-        if resp.status_code != 206:
-            raise ErroFonte(f"TSE não aceitou leitura por partes (HTTP {resp.status_code})")
-        dados = resp.content
-        buffer[: len(dados)] = dados
-        self._pos += len(dados)
-        return len(dados)
-
-
-def _membro(client: httpx.Client, url: str, nome: str) -> io.TextIOWrapper:
-    arquivo = io.BufferedReader(_Remoto(client, url), buffer_size=1 << 20)
-    try:
-        z = zipfile.ZipFile(arquivo)
-        return io.TextIOWrapper(z.open(nome), encoding="latin-1", newline="")
-    except KeyError as e:
-        raise ErroFonte(f"TSE: {nome} não está no arquivo da eleição") from e
-    except zipfile.BadZipFile as e:
-        raise ErroFonte(f"TSE: arquivo da eleição ilegível ({e})") from e
-
-
 class DoacoesTSE:
     """Doações de campanha a eleitos, por eleição e estado, com índice em cache no disco."""
 
@@ -222,12 +174,12 @@ class DoacoesTSE:
             timeout=120.0, follow_redirects=True, headers={"User-Agent": USER_AGENT}
         )
         try:
-            with _membro(
-                client, ZIP_CANDIDATOS.format(ano=ano), f"consulta_cand_{ano}_{uf}.csv"
+            with membro_de_zip(
+                client, ZIP_CANDIDATOS.format(ano=ano), f"consulta_cand_{ano}_{uf}.csv", "TSE"
             ) as f:
                 eleitos = ler_eleitos(f)
-            with _membro(
-                client, ZIP_RECEITAS.format(ano=ano), f"receitas_candidatos_{ano}_{uf}.csv"
+            with membro_de_zip(
+                client, ZIP_RECEITAS.format(ano=ano), f"receitas_candidatos_{ano}_{uf}.csv", "TSE"
             ) as f:
                 return ler_doacoes(f, eleitos, uf, ano)
         except httpx.HTTPError as e:

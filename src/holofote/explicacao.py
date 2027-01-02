@@ -71,6 +71,12 @@ FONTES: dict[str, Fonte] = {
         "dados abertos do Tribunal Superior Eleitoral",
         "https://divulgacandcontas.tse.jus.br/divulga/",
     ),
+    "tcesp": Fonte(
+        "TCE-SP",
+        "despesas dos municípios paulistas enviadas ao Audesp (empenhos, liquidações e "
+        "pagamentos), nos dados abertos do Tribunal de Contas do Estado de São Paulo",
+        "https://transparencia.tce.sp.gov.br/conjunto-de-dados",
+    ),
     "ibge": Fonte(
         "IBGE/CONCLA",
         "descrição oficial das atividades econômicas (CNAE)",
@@ -461,6 +467,31 @@ GUIAS: dict[str, Guia] = {
             "nacionais, tolera 3 dias úteis a mais e, sem a modalidade, usa o prazo mais longo.",
         ),
     ),
+    "contratacao_direta_sem_pncp": Guia(
+        verifica="Se a prefeitura ou a câmara empenhou uma soma alta por dispensa ou "
+        "inexigibilidade para uma empresa, segundo o Tribunal de Contas do Estado, sem que essa "
+        "empresa tenha qualquer contrato ou empenho no PNCP com órgãos da cidade.",
+        por_que="Desde 2024 a contratação direta segue a Lei 14.133/2021, que manda divulgar "
+        "no PNCP o ato que a autoriza e o contrato (arts. 72 e 94). Contratar sem licitação e "
+        "sem divulgar tira a compra do alcance do controle público. A falha, se confirmada, é "
+        "de quem contratou: o alerta não pesa no ranking do fornecedor.",
+        caminho=(
+            ("Empenhos por dispensa ou inexigibilidade, com o credor e o histórico", "tcesp"),
+            ("Contratos e empenhos da empresa em todos os órgãos da cidade", "pncp"),
+        ),
+        conferir=(
+            "Procurar o CNPJ da empresa no PNCP, filtrando pela cidade.",
+            "Ler o histórico dos empenhos: número do processo, objeto e a lei citada.",
+            "Pedir ao órgão o processo de contratação direta e a data da divulgação no PNCP.",
+            "Ver se a contratação é de emergência, de credenciamento ou de ata de outro órgão.",
+        ),
+        alternativas=(
+            "Contrato antigo, da Lei 8.666, ainda em vigor (o histórico costuma dizer; esses "
+            "casos já ficam de fora quando citam a lei).",
+            "Contrato publicado no PNCP com outro CNPJ (matriz, filial ou consórcio).",
+            "Modalidade lançada errada no Audesp.",
+        ),
+    ),
     "socio_doou_a_eleito": Guia(
         verifica="Se algum sócio de um fornecedor do município doou para a campanha de prefeito, "
         "vice ou vereador eleito na mesma cidade, cruzando o quadro de sócios da Receita com a "
@@ -663,6 +694,18 @@ def links(alerta: Alerta, *, contratos: bool = True, max_contratos: int = 8) -> 
         saida.append(
             Link("Diário oficial com o extrato (Querido Diário)", str(diario), "querido_diario")
         )
+    if "tcesp" in fontes:
+        saida.append(Link("Despesas municipais no TCE-SP", FONTES["tcesp"].url, "tcesp"))
+    if alerta.regra == "contratacao_direta_sem_pncp":
+        saida += [
+            Link(
+                "Procurar a empresa no PNCP",
+                f"https://pncp.gov.br/app/contratos?q={d}&pagina=1",
+                "pncp",
+            )
+            for d in [str(alerta.evidencias.get("cnpj_contratado") or "")][:1]
+            if d
+        ]
     if "tse" in fontes:
         saida.append(
             Link(
@@ -774,6 +817,12 @@ def detalhes(alerta: Alerta) -> list[str]:
             f"foi de {ev.get('maior_atraso_dias_uteis')} dias úteis (tolerância de "
             f"{ev.get('folga_dias_uteis')} dias úteis pelos feriados locais)."
         )
+    elif r == "contratacao_direta_sem_pncp" and ev.get("empenhos"):
+        for e in ev["empenhos"][:5]:
+            saida.append(
+                f"Empenho {e.get('numero') or '?'} de {_data(e.get('data'))}: "
+                f"{formatar_reais(e.get('valor') or 0)}. {str(e.get('historico') or '')[:160]}"
+            )
     elif r == "socio_doou_a_eleito" and ev.get("doacoes"):
         for d in ev["doacoes"][:6]:
             saida.append(

@@ -111,6 +111,15 @@ _DOCUMENTOS: dict[str, list[str]] = {
         "14.133/2021);",
         "a indicação da modalidade de cada contratação (licitação, dispensa ou inexigibilidade).",
     ],
+    "contratacao_direta_sem_pncp": [
+        "o processo de contratação direta completo (art. 72 da Lei 14.133/2021): documento de "
+        "formalização da demanda, estimativa de despesa, parecer jurídico, razão da escolha do "
+        "contratado e justificativa de preço;",
+        "o ato que autorizou a contratação direta e o contrato, com a data e o número de "
+        "controle da divulgação no Portal Nacional de Contratações Públicas (PNCP) ou, se não "
+        "foram divulgados, a justificativa;",
+        "as notas de empenho listadas e os comprovantes de liquidação e pagamento.",
+    ],
     "socio_doou_a_eleito": [
         "o processo de contratação completo de cada contrato listado (termo de referência, "
         "pesquisa de preços, propostas de todos os participantes e parecer jurídico);",

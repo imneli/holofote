@@ -400,6 +400,38 @@ contratos atrasados e o pior caso, e ele **não soma pontos** no ranking de empr
 severidade é baixa porque o atraso, sozinho, não diz nada sobre o preço ou a escolha da
 empresa: ele mostra quanto tempo a contratação ficou longe do controle público.
 
+## `contratacao_direta_sem_pncp` (média; alta a partir de R$ 5 milhões; baixa com processo antigo)
+Dispensa ou inexigibilidade **empenhada** pela prefeitura ou pela câmara, segundo o Tribunal de
+Contas do Estado, para uma empresa que **não tem nenhum contrato ou empenho no PNCP** em nenhum
+órgão da cidade. Desde 2024 toda contratação direta segue a Lei 14.133/2021, que manda divulgar
+no PNCP o ato que a autoriza e o contrato (arts. 72, parágrafo único, e 94).
+
+Por enquanto vale só para **São Paulo**, menos a capital: é o único tribunal de contas testado
+que publica os empenhos em lote e aceita acesso de fora do Brasil, de onde rodam os vigias
+(ver [investigacao-pagamentos.md](investigacao-pagamentos.md)).
+
+Como a regra trabalha:
+
+- lê os empenhos do ano no arquivo aberto do TCE-SP (fases empenhado, reforço e anulação), só
+  de dispensa e inexigibilidade e só de credores com CNPJ, e soma por credor;
+- usa o ano do período analisado; se o TCE ainda não publicou esse ano, usa o mais recente a
+  partir de 2024 e o relatório avisa;
+- casa só prefeitura e câmara: o nome das autarquias e fundações no Audesp é livre;
+- credores acima de **R$ 200 mil** no ano, dos que receberam mais: os que já têm contrato com o
+  órgão analisado ficam de fora, e até 25 são procurados no PNCP em todos os órgãos da cidade;
+- ficam de fora: empenhos que citam a **Lei 8.666** (contrato antigo, que não precisava estar no
+  PNCP), serviços bancários, despesas de exercícios anteriores, sentenças, tributos, auxílios e
+  contas de energia, água e telefone;
+- quando o histórico só traz número de processo de 2023 ou antes, o contrato pode ser antigo e
+  ainda valer: o alerta cai para **baixa**.
+
+A falha, se confirmada, é de quem contratou: sai um alerta por credor, que **não soma pontos**
+no ranking de empresas.
+
+**Como os dados chegam.** O TCE-SP publica um zip por ano (~2 GB) com um CSV de ~15 GB. As linhas
+vêm agrupadas por município: o Holofote lê por partes (HTTP Range) até a cidade acabar e guarda
+no cache só os empenhos de contratação direta da cidade, por 30 dias.
+
 ## `socio_doou_a_eleito` (média; baixa quando a doação foi a quem não assina pelo órgão)
 Sócio de um fornecedor do município que **doou para a campanha de quem foi eleito na mesma
 cidade**: prefeito, vice ou vereador. Cruza três bases abertas:

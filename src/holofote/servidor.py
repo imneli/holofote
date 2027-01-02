@@ -367,6 +367,7 @@ def listar_regras() -> str:
     from holofote.radar.aditivos import aditivo_acima_do_limite
     from holofote.radar.combustivel import combustivel_acima_da_anp
     from holofote.radar.diario_oficial import contrato_fora_do_pncp
+    from holofote.radar.diretas import contratacao_direta_sem_pncp
     from holofote.radar.doacoes import socio_doou_a_eleito
     from holofote.radar.remedios import remedio_acima_do_teto_cmed
     from holofote.radar.sancoes import empresa_punida
@@ -379,6 +380,7 @@ def listar_regras() -> str:
         "remedio_acima_do_teto_cmed": remedio_acima_do_teto_cmed,
         "contrato_fora_do_pncp": contrato_fora_do_pncp,
         "socio_doou_a_eleito": socio_doou_a_eleito,
+        "contratacao_direta_sem_pncp": contratacao_direta_sem_pncp,
     }
     return "\n\n".join(f"## {nome}\n{(fn.__doc__ or '').strip()}" for nome, fn in regras.items())
 

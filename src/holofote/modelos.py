@@ -372,6 +372,11 @@ class Relatorio(BaseModel):
         description="O que foi lido do diário oficial da cidade (Querido Diário) e procurado "
         "no PNCP, ou por que não deu; None = regra contrato_fora_do_pncp não rodou",
     )
+    contratacao_direta: str | None = Field(
+        default=None,
+        description="Contratação direta empenhada (TCE-SP) conferida no PNCP, ou por que não "
+        "deu; None = regra contratacao_direta_sem_pncp não rodou",
+    )
     doacoes_eleitorais: str | None = Field(
         default=None,
         description="Doações de campanha (TSE) comparadas aos sócios dos fornecedores, ou por "

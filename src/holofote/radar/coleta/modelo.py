@@ -47,6 +47,41 @@ class DiarioOficial:
 
 
 @dataclass
+class DiretasSemPNCP:
+    """Credores de contratação direta do órgão no TCE-SP e o que foi achado no PNCP."""
+
+    cidade: str
+    ano: int | None
+    orgao: str = ""
+    credores: list = field(default_factory=list)
+    """radar.diretas.Credor, do que mais recebeu ao que menos recebeu."""
+    lei_antiga: int = 0
+    nao_procurados: int = 0
+    fora_das_buscas: int = 0
+    fora_do_ano: bool = False
+    """O ano lido não está no período da análise (o TCE ainda não publicou o do período)."""
+    aviso: str | None = None
+
+    def resumo(self) -> str:
+        if self.aviso:
+            return self.aviso
+        procurados = sum(1 for c in self.credores if c.no_pncp is not None)
+        partes = [
+            f"contratação direta no TCE-SP ({self.cidade}, empenhos de {self.ano}"
+            + (", o ano mais recente publicado" if self.fora_do_ano else "")
+            + f"): {len(self.credores)} credor(es) acima do piso, {procurados} conferido(s) "
+            "no PNCP"
+        ]
+        if self.lei_antiga:
+            partes.append(f"{self.lei_antiga} de contrato da Lei 8.666 ficaram de fora")
+        if self.fora_das_buscas:
+            partes.append(f"{self.fora_das_buscas} menor(es) não procurado(s) pelo limite")
+        if self.nao_procurados:
+            partes.append(f"{self.nao_procurados} não puderam ser procurados")
+        return "; ".join(partes)
+
+
+@dataclass
 class Coleta:
     """Dados brutos de um órgão, antes das regras: base para análises individuais e regionais."""
 
@@ -78,6 +113,8 @@ class Coleta:
     """False quando nenhuma regra pedida usa o cadastro da Receita e ele não foi consultado."""
     doacoes: list[Doacao] | None = None
     """Doações de campanha (TSE) aos eleitos da cidade; None = regra não rodou ou a fonte falhou."""
+    diretas: DiretasSemPNCP | None = None
+    """Contratação direta do TCE-SP procurada no PNCP; None = regra não rodou."""
     doacoes_resumo: str | None = None
     """O que foi comparado (ou por que não deu); None = regra socio_doou_a_eleito não rodou."""
 

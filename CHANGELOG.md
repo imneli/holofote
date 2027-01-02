@@ -6,6 +6,18 @@ Todas as mudanças relevantes do Holofote. O formato segue o
 
 ## [Não lançado]
 
+### Adicionado
+
+- **Regra `contratacao_direta_sem_pncp`** (média; alta a partir de R$ 5 milhões; baixa com
+  processo antigo): dispensa ou inexigibilidade empenhada pela prefeitura ou pela câmara,
+  segundo o TCE-SP, para empresa que não tem nenhum registro no PNCP em nenhum órgão da cidade.
+  Só São Paulo, menos a capital. Primeiro passo de "seguir o dinheiro"
+  ([#74](https://github.com/imneli/holofote/issues/74)).
+- **Fonte `DespesasTCESP`** (`holofote.fontes.tcesp`): lê por partes o arquivo anual do TCE-SP
+  (~15 GB) até o trecho da cidade acabar e guarda no cache só a contratação direta.
+- `holofote.fontes.zip_remoto`: leitura de um membro de zip remoto por partes, usada pelo TSE e
+  pelo TCE-SP.
+
 ## [0.12.0] - 2027-01-02
 
 ### Adicionado
