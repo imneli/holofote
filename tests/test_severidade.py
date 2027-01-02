@@ -103,8 +103,10 @@ def test_markdown_regional_filtrado_preserva_numeracao_do_lai(tmp_path, monkeypa
         if ORDEM[alerta.severidade] >= ORDEM["media"]:
             assert f"`#{n}` **{alerta.titulo}**" in md
             assert f"lai ANALISE.json --alerta {n}`" in md
-    assert "`#16` " not in md  # o primeiro alerta baixa ficou de fora
-    assert "`#21` " in md  # o primeiro alerta do segundo órgão manteve o número 21
+    baixos = [n for n, _, a in alertas_numerados(reg) if a.severidade == "baixa"]
+    assert baixos and all(f"`#{n}` " not in md for n in baixos)  # os baixos ficaram de fora
+    depois = [n for n, _, a in alertas_numerados(reg) if n > baixos[0] and a.severidade != "baixa"]
+    assert depois and f"`#{depois[0]}` " in md  # quem vem depois manteve o número original
 
 
 def test_html_regional_filtrado_preserva_ancoras_e_numeracao(tmp_path, monkeypatch, capsys):

@@ -117,6 +117,8 @@ def imprimir(rel: Relatorio) -> None:
         print(f"   preços de remédios: {rel.lista_cmed}")
     if rel.diario_oficial:
         print(f"   {rel.diario_oficial}")
+    if rel.doacoes_eleitorais:
+        print(f"   {rel.doacoes_eleitorais}")
     print()
     if aviso := aviso_limite_contratos(rel):
         print(f"⚠️  {aviso}\n")
@@ -301,6 +303,7 @@ def _parser() -> argparse.ArgumentParser:
                 "remedio_acima_do_teto_cmed",
                 "combustivel_acima_da_anp",
                 "contrato_fora_do_pncp",
+                "socio_doou_a_eleito",
             ]
         ),
         help="padrão: todas",

@@ -7,6 +7,7 @@ from holofote.fontes.ibge import IBGE
 from holofote.fontes.pncp import PNCP
 from holofote.fontes.pncp_itens import ItensPNCP
 from holofote.fontes.sancoes import CadastroSancoes
+from holofote.fontes.tse import DoacoesTSE
 
 __all__ = [
     "PNCP",
@@ -16,4 +17,5 @@ __all__ = [
     "ItensPNCP",
     "ListaCMED",
     "PrecosANP",
+    "DoacoesTSE",
 ]

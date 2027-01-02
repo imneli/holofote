@@ -25,6 +25,7 @@ from holofote.fontes import (
 from holofote.fontes.base_contratos import contratos_do_orgao
 from holofote.fontes.pncp_busca import BuscaPNCP
 from holofote.fontes.querido_diario import QueridoDiario
+from holofote.fontes.tse import DoacoesTSE
 from holofote.http import ErroFonte
 from holofote.modelos import (
     Alerta,
@@ -50,10 +51,12 @@ from holofote.radar.coleta import (
     diario_oficial,
 )
 from holofote.radar.coleta.diario import MAXIMO_DIARIOS, MAXIMO_FORNECEDORES_DIARIO
+from holofote.radar.coleta.doacoes import coletar_doacoes
 from holofote.radar.coleta.remedios import MAXIMO_COMPRAS_REMEDIOS
 from holofote.radar.combustivel import combustivel_acima_da_anp
 from holofote.radar.credenciamento import REGRAS_DE_VALOR, valores_para_regras
 from holofote.radar.diario_oficial import contrato_fora_do_pncp
+from holofote.radar.doacoes import socio_doou_a_eleito
 from holofote.radar.grafo import montar_grafo
 from holofote.radar.regras import REGRAS, precisa_cadastro, ultima_assinatura
 from holofote.radar.remedios import remedio_acima_do_teto_cmed
@@ -88,10 +91,11 @@ REGRAS_COM_FONTE_PROPRIA = {
     "remedio_acima_do_teto_cmed",
     "combustivel_acima_da_anp",
     "contrato_fora_do_pncp",
+    "socio_doou_a_eleito",
 }
 """Regras que precisam de dados além de contratos + cadastro (o CEIS/CNEP da CGU, os termos
 aditivos do PNCP, a lista de preços da CMED, os preços de combustível da ANP, os itens das
-compras no PNCP e os diários oficiais do Querido Diário)."""
+compras no PNCP, os diários oficiais do Querido Diário e as doações de campanha do TSE)."""
 PESOS = {"alta": 5, "media": 3, "baixa": 1}
 # Indícios de naturezas diferentes se reforçam: cada regra distinta além da primeira soma isto.
 BONUS_REGRA_DISTINTA = 3
@@ -167,6 +171,7 @@ async def coletar(
     itens: ItensPNCP | None = None,
     diarios: QueridoDiario | None = None,
     busca: BuscaPNCP | None = None,
+    tse: DoacoesTSE | None = None,
     limite_contratos: int = 2000,
     verificar_fracionamento: bool = True,
     verificar_aditivos: bool = True,
@@ -255,6 +260,8 @@ async def coletar(
         )
     if diarios is not None:
         etapas.append(("diário oficial", diario()))
+    if tse is not None:
+        etapas.append(("doações de campanha (TSE)", coletar_doacoes(coleta, tse, avisar)))
     await _ao_mesmo_tempo(etapas, avisar)
     coleta.contratos = com_modalidade
     if verificar_credenciamentos:
@@ -317,6 +324,8 @@ def montar_relatorio(
     if coleta.diario and (not regras or "contrato_fora_do_pncp" in regras):
         d = coleta.diario
         alertas += contrato_fora_do_pncp(d.extratos, d.no_pncp, cidade=d.cidade)
+    if coleta.doacoes is not None and (not regras or "socio_doou_a_eleito" in regras):
+        alertas += socio_doou_a_eleito(coleta.contratos, coleta.empresas, coleta.doacoes)
     alertas.sort(key=lambda a: _ORDEM[a.severidade])
     if alertas_extra:
         ordem = {"alta": 0, "media": 1, "baixa": 2}
@@ -347,6 +356,7 @@ def montar_relatorio(
         termos_nao_verificados=coleta.termos_nao_verificados,
         termos_fora_do_limite=coleta.termos_fora_do_limite,
         diario_oficial=coleta.diario.resumo() if coleta.diario else None,
+        doacoes_eleitorais=coleta.doacoes_resumo,
         cadastro_consultado=coleta.cadastro_consultado,
         contratos_no_limite=coleta.contratos_no_limite,
     )
@@ -365,6 +375,7 @@ async def analisar_orgao(
     itens: ItensPNCP | None = None,
     diarios: QueridoDiario | None = None,
     busca: BuscaPNCP | None = None,
+    tse: DoacoesTSE | None = None,
     limite_contratos: int = 2000,
     regras: list[str] | None = None,
     progresso: Callable[[str], None] | None = None,
@@ -376,6 +387,7 @@ async def analisar_orgao(
     chama a API da Anthropic e tem custo.
     """
     combustivel = not regras or "combustivel_acima_da_anp" in regras
+    doacoes = not regras or "socio_doou_a_eleito" in regras
     coleta = await coletar(
         cnpj_orgao,
         data_inicial,
@@ -394,11 +406,12 @@ async def analisar_orgao(
         if not regras or "contrato_fora_do_pncp" in regras
         else None,
         busca=busca,
+        tse=(tse or DoacoesTSE()) if doacoes else None,
         limite_contratos=limite_contratos,
         verificar_fracionamento=not regras or "fracionamento" in regras,
         verificar_aditivos=not regras or "aditivo_acima_do_limite" in regras,
         verificar_credenciamentos=not regras or bool(set(regras) & set(REGRAS_DE_VALOR)),
-        consultar_cadastro=usar_ia or precisa_cadastro(regras),
+        consultar_cadastro=usar_ia or doacoes or precisa_cadastro(regras),
         avisar=progresso or (lambda _msg: None),
     )
     alertas_ia: list[Alerta] = []

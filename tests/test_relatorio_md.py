@@ -32,7 +32,7 @@ def test_links_do_bloco_sao_oficiais():
     md = gerar_markdown(relatorio_demo())
     for url in re.findall(r"\]\((https?://[^)]+)\)", md):
         host = url.split("/")[2]
-        assert host.endswith(".gov.br") or host == "github.com", url
+        assert host.endswith((".gov.br", ".jus.br")) or host == "github.com", url
 
 
 def test_sem_espaco_tira_o_bloco_antes_de_tirar_o_indicio():
