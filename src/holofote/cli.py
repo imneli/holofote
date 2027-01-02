@@ -119,6 +119,8 @@ def imprimir(rel: Relatorio) -> None:
         print(f"   {rel.diario_oficial}")
     if rel.doacoes_eleitorais:
         print(f"   {rel.doacoes_eleitorais}")
+    if rel.contratacao_direta:
+        print(f"   {rel.contratacao_direta}")
     print()
     if aviso := aviso_limite_contratos(rel):
         print(f"⚠️  {aviso}\n")
@@ -304,6 +306,7 @@ def _parser() -> argparse.ArgumentParser:
                 "combustivel_acima_da_anp",
                 "contrato_fora_do_pncp",
                 "socio_doou_a_eleito",
+                "contratacao_direta_sem_pncp",
             ]
         ),
         help="padrão: todas",

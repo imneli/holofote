@@ -11,6 +11,7 @@ from collections.abc import Callable
 from datetime import date
 
 from holofote.fontes import PNCP, CadastroSancoes, ConsultaCNPJ, DoacoesTSE
+from holofote.fontes.tcesp import DespesasTCESP
 from holofote.modelos import (
     Alerta,
     Contrato,
@@ -159,6 +160,7 @@ async def analisar_regiao(
     cnpj: ConsultaCNPJ | None = None,
     sancoes: CadastroSancoes | None = None,
     tse: DoacoesTSE | None = None,
+    tcesp: DespesasTCESP | None = None,
     limite_contratos: int = 2000,
     progresso: Callable[[str], None] | None = None,
 ) -> RelatorioRegional:
@@ -171,6 +173,7 @@ async def analisar_regiao(
     pncp, cnpj = pncp or PNCP(), cnpj or ConsultaCNPJ()
     sancoes = sancoes if sancoes is not None else CadastroSancoes()  # baixa uma vez só
     tse = tse if tse is not None else DoacoesTSE()  # um estado por eleição, lido uma vez
+    tcesp = tcesp if tcesp is not None else DespesasTCESP()
 
     fila = Fila()  # todos os órgãos dividem a vez no PNCP; Receita e CGU seguem em paralelo
 
@@ -187,6 +190,7 @@ async def analisar_regiao(
             cnpj=cnpj,
             sancoes=sancoes,
             tse=tse,
+            tcesp=tcesp,
             limite_contratos=limite_contratos,
             verificar_aditivos=False,  # depois, com um limite para a região toda
             avisar=avisar_orgao,

@@ -473,6 +473,14 @@ def _nota_doacoes(rel: Relatorio) -> str:
     return f'<div class="aviso">{escape(texto)}.</div>'
 
 
+def _nota_diretas(rel: Relatorio) -> str:
+    """O que foi conferido no TCE-SP (regra contratacao_direta_sem_pncp)."""
+    if not rel.contratacao_direta:
+        return ""
+    texto = rel.contratacao_direta[:1].upper() + rel.contratacao_direta[1:]
+    return f'<div class="aviso">{escape(texto)}.</div>'
+
+
 def _nota_ia(rel: Relatorio) -> str:
     if not rel.ia:
         return ""
@@ -669,6 +677,7 @@ def gerar_html(rel: Relatorio, max_links: int = 8, numeracao: dict[int, int] | N
         + _nota_sancoes(rel)
         + _nota_diario(rel)
         + _nota_doacoes(rel)
+        + _nota_diretas(rel)
         + _nota_ia(rel)
         + _destaques(rel.ranking)
         + ranking

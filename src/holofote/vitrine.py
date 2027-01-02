@@ -32,6 +32,7 @@ O_QUE_PROCURA = {
     "contrato_fora_do_pncp": "Contrato publicado no diário oficial e não encontrado no PNCP",
     "publicacao_atrasada": "Contrato divulgado no PNCP depois do prazo da lei",
     "socio_doou_a_eleito": "Sócio de fornecedor que doou para a campanha de quem governa",
+    "contratacao_direta_sem_pncp": "Dispensa ou inexigibilidade paga e não divulgada no PNCP",
     "rede_entre_orgaos": "Grupo de empresas ligadas entre si fornecendo para vários órgãos",
     "socios_em_comum": '"Concorrentes" que são, na verdade, dos mesmos donos',
     "contato_em_comum": "Fornecedores com o mesmo endereço, telefone ou e-mail",

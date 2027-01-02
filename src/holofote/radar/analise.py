@@ -25,6 +25,7 @@ from holofote.fontes import (
 from holofote.fontes.base_contratos import contratos_do_orgao
 from holofote.fontes.pncp_busca import BuscaPNCP
 from holofote.fontes.querido_diario import QueridoDiario
+from holofote.fontes.tcesp import DespesasTCESP
 from holofote.fontes.tse import DoacoesTSE
 from holofote.http import ErroFonte
 from holofote.modelos import (
@@ -51,11 +52,13 @@ from holofote.radar.coleta import (
     diario_oficial,
 )
 from holofote.radar.coleta.diario import MAXIMO_DIARIOS, MAXIMO_FORNECEDORES_DIARIO
+from holofote.radar.coleta.diretas import coletar_diretas
 from holofote.radar.coleta.doacoes import coletar_doacoes
 from holofote.radar.coleta.remedios import MAXIMO_COMPRAS_REMEDIOS
 from holofote.radar.combustivel import combustivel_acima_da_anp
 from holofote.radar.credenciamento import REGRAS_DE_VALOR, valores_para_regras
 from holofote.radar.diario_oficial import contrato_fora_do_pncp
+from holofote.radar.diretas import contratacao_direta_sem_pncp
 from holofote.radar.doacoes import socio_doou_a_eleito
 from holofote.radar.grafo import montar_grafo
 from holofote.radar.regras import REGRAS, precisa_cadastro, ultima_assinatura
@@ -92,6 +95,7 @@ REGRAS_COM_FONTE_PROPRIA = {
     "combustivel_acima_da_anp",
     "contrato_fora_do_pncp",
     "socio_doou_a_eleito",
+    "contratacao_direta_sem_pncp",
 }
 """Regras que precisam de dados além de contratos + cadastro (o CEIS/CNEP da CGU, os termos
 aditivos do PNCP, a lista de preços da CMED, os preços de combustível da ANP, os itens das
@@ -172,6 +176,7 @@ async def coletar(
     diarios: QueridoDiario | None = None,
     busca: BuscaPNCP | None = None,
     tse: DoacoesTSE | None = None,
+    tcesp: DespesasTCESP | None = None,
     limite_contratos: int = 2000,
     verificar_fracionamento: bool = True,
     verificar_aditivos: bool = True,
@@ -262,6 +267,21 @@ async def coletar(
         etapas.append(("diário oficial", diario()))
     if tse is not None:
         etapas.append(("doações de campanha (TSE)", coletar_doacoes(coleta, tse, avisar)))
+    if tcesp is not None:
+        etapas.append(
+            (
+                "despesas do TCE-SP",
+                coletar_diretas(
+                    coleta,
+                    tcesp,
+                    busca or BuscaPNCP(),
+                    data_inicial,
+                    data_final,
+                    avisar,
+                    fila=fila,
+                ),
+            )
+        )
     await _ao_mesmo_tempo(etapas, avisar)
     coleta.contratos = com_modalidade
     if verificar_credenciamentos:
@@ -326,6 +346,11 @@ def montar_relatorio(
         alertas += contrato_fora_do_pncp(d.extratos, d.no_pncp, cidade=d.cidade)
     if coleta.doacoes is not None and (not regras or "socio_doou_a_eleito" in regras):
         alertas += socio_doou_a_eleito(coleta.contratos, coleta.empresas, coleta.doacoes)
+    d = coleta.diretas
+    if d and d.ano and (not regras or "contratacao_direta_sem_pncp" in regras):
+        alertas += contratacao_direta_sem_pncp(
+            d.credores, cidade=d.cidade, ano=d.ano, orgao=d.orgao
+        )
     alertas.sort(key=lambda a: _ORDEM[a.severidade])
     if alertas_extra:
         ordem = {"alta": 0, "media": 1, "baixa": 2}
@@ -357,6 +382,7 @@ def montar_relatorio(
         termos_fora_do_limite=coleta.termos_fora_do_limite,
         diario_oficial=coleta.diario.resumo() if coleta.diario else None,
         doacoes_eleitorais=coleta.doacoes_resumo,
+        contratacao_direta=coleta.diretas.resumo() if coleta.diretas else None,
         cadastro_consultado=coleta.cadastro_consultado,
         contratos_no_limite=coleta.contratos_no_limite,
     )
@@ -376,6 +402,7 @@ async def analisar_orgao(
     diarios: QueridoDiario | None = None,
     busca: BuscaPNCP | None = None,
     tse: DoacoesTSE | None = None,
+    tcesp: DespesasTCESP | None = None,
     limite_contratos: int = 2000,
     regras: list[str] | None = None,
     progresso: Callable[[str], None] | None = None,
@@ -407,6 +434,9 @@ async def analisar_orgao(
         else None,
         busca=busca,
         tse=(tse or DoacoesTSE()) if doacoes else None,
+        tcesp=(tcesp or DespesasTCESP())
+        if not regras or "contratacao_direta_sem_pncp" in regras
+        else None,
         limite_contratos=limite_contratos,
         verificar_fracionamento=not regras or "fracionamento" in regras,
         verificar_aditivos=not regras or "aditivo_acima_do_limite" in regras,

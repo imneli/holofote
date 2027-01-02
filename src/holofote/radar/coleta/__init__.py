@@ -15,7 +15,7 @@ A orquestração (o que roda, em que ordem e ao mesmo tempo) fica em `radar/anal
 from holofote.radar.coleta.combustivel import coletar_combustivel
 from holofote.radar.coleta.diario import diario_oficial
 from holofote.radar.coleta.fila import Fila
-from holofote.radar.coleta.modelo import Coleta, DiarioOficial
+from holofote.radar.coleta.modelo import Coleta, DiarioOficial, DiretasSemPNCP
 from holofote.radar.coleta.receita import (
     cadastro_dos_fornecedores,
     com_credenciamentos,
@@ -28,6 +28,7 @@ from holofote.radar.coleta.termos import conferir_termos
 __all__ = [
     "Coleta",
     "DiarioOficial",
+    "DiretasSemPNCP",
     "Fila",
     "cadastro_dos_fornecedores",
     "coletar_combustivel",

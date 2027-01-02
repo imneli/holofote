@@ -16,6 +16,7 @@ from holofote.fontes.anp import PrecoANP, TabelaANP
 from holofote.fontes.cmed import ApresentacaoCMED, TabelaCMED
 from holofote.fontes.extratos import ExtratoContrato
 from holofote.fontes.pncp_itens import ItemCompra, ResultadoItem
+from holofote.fontes.tcesp import EmpenhoDireto
 from holofote.fontes.tse import Doacao
 from holofote.modelos import (
     Contrato,
@@ -27,7 +28,8 @@ from holofote.modelos import (
     TermoContrato,
 )
 from holofote.radar.analise import montar_relatorio
-from holofote.radar.coleta import Coleta, DiarioOficial
+from holofote.radar.coleta import Coleta, DiarioOficial, DiretasSemPNCP
+from holofote.radar.diretas import credores
 from holofote.radar.regional import montar_regional
 from holofote.radar.remedios import IndiceCMED
 
@@ -463,6 +465,33 @@ def _doacoes() -> list[Doacao]:
     ]  # fmt: skip
 
 
+def _diretas() -> DiretasSemPNCP:
+    """Uma dispensa de R$ 640 mil empenhada (TCE fictício) que não aparece no PNCP."""
+    empenhos = [
+        EmpenhoDireto(
+            orgao="PREFEITURA MUNICIPAL DE VILA SERENA",
+            credor_documento="00000000009900",
+            credor_nome="OMEGA EVENTOS FICTICIOS LTDA",
+            valor=v,
+            data=date(2024, m, 12),
+            modalidade="dispensa",
+            elemento="33903999 - OUTROS SERVIÇOS DE TERCEIROS - PJ",
+            historico=f"Processo PVS.2024.00{n}/2024 - Locação de estrutura para eventos "
+            "(fictício)",
+            empenho=f"{n}-2024",
+            ano=2024,
+        )
+        for n, m, v in ((311, 4, 400_000.0), (402, 5, 240_000.0))
+    ]
+    lista, _ = credores(empenhos, "prefeitura")
+    for c in lista:
+        c.no_pncp = 0
+    return DiretasSemPNCP(
+        cidade="Vila Serena", ano=2024, orgao="MUNICIPIO DE VILA SERENA (FICTICIO)",
+        credores=lista,
+    )  # fmt: skip
+
+
 def coleta_demo() -> Coleta:
     empresas = _empresas()
     contratos = _contratos(empresas)
@@ -480,6 +509,7 @@ def coleta_demo() -> Coleta:
         precos_anp=_combustivel()[1],
         diario=_diario(contratos),
         doacoes=_doacoes(),
+        diretas=_diretas(),
         doacoes_resumo=(
             "doações de campanha (TSE, eleição de 2020) a eleitos de VILA SERENA: 2 doador(es) "
             "pessoa física comparados aos sócios dos fornecedores"
