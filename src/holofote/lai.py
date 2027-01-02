@@ -111,6 +111,13 @@ _DOCUMENTOS: dict[str, list[str]] = {
         "14.133/2021);",
         "a indicação da modalidade de cada contratação (licitação, dispensa ou inexigibilidade).",
     ],
+    "socio_doou_a_eleito": [
+        "o processo de contratação completo de cada contrato listado (termo de referência, "
+        "pesquisa de preços, propostas de todos os participantes e parecer jurídico);",
+        "a indicação de quem autorizou e de quem assinou cada contratação;",
+        "as declarações de inexistência de conflito de interesses e de parentesco apresentadas "
+        "pela contratada (art. 14 da Lei 14.133/2021).",
+    ],
     "contrato_fora_do_pncp": [
         "a íntegra do contrato publicado no diário oficial;",
         "o número de controle do contrato no Portal Nacional de Contratações Públicas (PNCP) ou, "

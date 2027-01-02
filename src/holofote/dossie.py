@@ -205,7 +205,7 @@ class Evento(BaseModel):
     data: date
     tipo: str = Field(
         description="empresa, socio, situacao, mei, sancao, contrato, termo, publicacao, "
-        "vigencia ou diario"
+        "vigencia, diario ou doacao"
     )
     titulo: str
     detalhe: str = ""
@@ -618,6 +618,7 @@ _ORDEM = {
     "mei": 3,
     "sancao": 4,
     "diario": 5,
+    "doacao": 5,
     "contrato": 6,
     "publicacao": 7,
     "termo": 8,
@@ -634,6 +635,7 @@ _DESTAQUE_POR_REGRA = {
     "aditivo_acima_do_limite": {"termo"},
     "contrato_fora_do_pncp": {"diario"},
     "publicacao_atrasada": {"publicacao"},
+    "socio_doou_a_eleito": {"socio", "doacao"},
 }
 
 _MAX_EVENTOS_DE_CONTRATO = 12
@@ -778,6 +780,29 @@ def linha_do_tempo(
                     fonte="querido_diario",
                     destaque=True,
                     link=str(ev["diario"]) if ev.get("diario") else None,
+                )
+            )
+
+    if alerta.regra == "socio_doou_a_eleito":
+        for d in ev.get("doacoes") or []:
+            try:
+                quando = date.fromisoformat(str(d.get("data") or "")[:10])
+            except ValueError:
+                continue
+            eventos.append(
+                Evento(
+                    data=quando,
+                    tipo="doacao",
+                    titulo=(
+                        f"{d.get('socio')} doa {formatar_reais(float(d.get('valor') or 0))} "
+                        "à campanha"
+                    ),
+                    detalhe=(
+                        f"Para {d.get('candidato')} ({str(d.get('cargo') or '').lower()}, "
+                        f"{d.get('partido')}), eleito em {ev.get('eleicao')}."
+                    ),
+                    fonte="tse",
+                    destaque=True,
                 )
             )
 

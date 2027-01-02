@@ -6,6 +6,19 @@ Todas as mudanças relevantes do Holofote. O formato segue o
 
 ## [Não lançado]
 
+### Adicionado
+
+- **Regra `socio_doou_a_eleito`** (média ou baixa): sócio de fornecedor do município que doou
+  para a campanha de prefeito, vice ou vereador eleito na mesma cidade. Cruza o quadro de sócios
+  da Receita com a prestação de contas das campanhas e a lista de eleitos do TSE (dados
+  abertos), pelo nome e pelos seis dígitos do CPF que a Receita mostra. É média quando a doação
+  foi para quem manda em quem contratou (prefeito e vice na prefeitura, vereador na câmara).
+- **Fonte `DoacoesTSE`** (`holofote.fontes.tse`): lê só o CSV do estado pedido dentro do zip da
+  eleição, por partes (HTTP Range), e guarda no cache um índice pequeno das doações a eleitos,
+  sem o CPF completo de quem doou.
+- O dossiê do alerta mostra cada doação na linha do tempo, e o pedido pela LAI pede as
+  declarações de conflito de interesses da contratada.
+
 ## [0.11.0] - 2027-01-01
 
 ### Adicionado

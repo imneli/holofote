@@ -372,6 +372,11 @@ class Relatorio(BaseModel):
         description="O que foi lido do diário oficial da cidade (Querido Diário) e procurado "
         "no PNCP, ou por que não deu; None = regra contrato_fora_do_pncp não rodou",
     )
+    doacoes_eleitorais: str | None = Field(
+        default=None,
+        description="Doações de campanha (TSE) comparadas aos sócios dos fornecedores, ou por "
+        "que não deu; None = regra socio_doou_a_eleito não rodou",
+    )
     aviso: str = (
         "Alertas são indícios estatísticos e cadastrais, não provas de irregularidade. "
         "Sempre confira os documentos originais antes de tirar conclusões."

@@ -16,6 +16,7 @@ from holofote.fontes.anp import PrecoANP, TabelaANP
 from holofote.fontes.cmed import ApresentacaoCMED, TabelaCMED
 from holofote.fontes.extratos import ExtratoContrato
 from holofote.fontes.pncp_itens import ItemCompra, ResultadoItem
+from holofote.fontes.tse import Doacao
 from holofote.modelos import (
     Contrato,
     Empresa,
@@ -120,6 +121,7 @@ def _empresas() -> dict[str, Empresa]:
                 Socio(nome="PESSOA FICTICIA 7", qualificacao="Sócio-Administrador"),
                 Socio(
                     nome="CARLOS ANDRADE (FICTICIO)",
+                    documento_mascarado="***000123**",
                     qualificacao="Sócio",
                     data_entrada=date(2024, 3, 2),
                 ),
@@ -443,6 +445,24 @@ def _diario(contratos: list[Contrato]) -> DiarioOficial:
     )  # fmt: skip
 
 
+def _doacoes() -> list[Doacao]:
+    """O sócio que entrou na empresa de limpeza doou para a campanha do prefeito fictício."""
+    return [
+        Doacao(
+            doador="CARLOS ANDRADE (FICTICIO)", doador_meio_cpf="000123",
+            candidato="PREFEITO FICTICIO DE VILA SERENA", cargo="Prefeito", partido="PFI",
+            valor=20_000.0, data=date(2020, 10, 2), municipio="VILA SERENA", uf="ZZ",
+            eleicao=2020,
+        ),
+        Doacao(
+            doador="PESSOA QUE NAO E SOCIA (FICTICIA)", doador_meio_cpf="000999",
+            candidato="PREFEITO FICTICIO DE VILA SERENA", cargo="Prefeito", partido="PFI",
+            valor=1_000.0, data=date(2020, 10, 5), municipio="VILA SERENA", uf="ZZ",
+            eleicao=2020,
+        ),
+    ]  # fmt: skip
+
+
 def coleta_demo() -> Coleta:
     empresas = _empresas()
     contratos = _contratos(empresas)
@@ -459,6 +479,11 @@ def coleta_demo() -> Coleta:
         itens_combustivel=_combustivel()[0],
         precos_anp=_combustivel()[1],
         diario=_diario(contratos),
+        doacoes=_doacoes(),
+        doacoes_resumo=(
+            "doações de campanha (TSE, eleição de 2020) a eleitos de VILA SERENA: 2 doador(es) "
+            "pessoa física comparados aos sócios dos fornecedores"
+        ),
     )
 
 

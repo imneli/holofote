@@ -8,6 +8,7 @@ from datetime import date
 from holofote.fontes.anp import TabelaANP
 from holofote.fontes.extratos import ExtratoContrato
 from holofote.fontes.pncp_itens import ItemCompra
+from holofote.fontes.tse import Doacao
 from holofote.modelos import Contrato, Empresa, Sancao, TermoContrato
 from holofote.radar.remedios import IndiceCMED
 
@@ -75,6 +76,10 @@ class Coleta:
     """Extratos do diário oficial e o que foi achado no PNCP; None = regra não rodou."""
     cadastro_consultado: bool = True
     """False quando nenhuma regra pedida usa o cadastro da Receita e ele não foi consultado."""
+    doacoes: list[Doacao] | None = None
+    """Doações de campanha (TSE) aos eleitos da cidade; None = regra não rodou ou a fonte falhou."""
+    doacoes_resumo: str | None = None
+    """O que foi comparado (ou por que não deu); None = regra socio_doou_a_eleito não rodou."""
 
     @property
     def fornecedores_pj(self) -> list[str]:

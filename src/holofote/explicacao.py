@@ -65,6 +65,12 @@ FONTES: dict[str, Fonte] = {
         "texto dos diários oficiais das cidades (Open Knowledge Brasil)",
         "https://queridodiario.ok.org.br",
     ),
+    "tse": Fonte(
+        "TSE",
+        "prestação de contas das campanhas (doações recebidas) e resultado das eleições, nos "
+        "dados abertos do Tribunal Superior Eleitoral",
+        "https://divulgacandcontas.tse.jus.br/divulga/",
+    ),
     "ibge": Fonte(
         "IBGE/CONCLA",
         "descrição oficial das atividades econômicas (CNAE)",
@@ -455,6 +461,38 @@ GUIAS: dict[str, Guia] = {
             "nacionais, tolera 3 dias úteis a mais e, sem a modalidade, usa o prazo mais longo.",
         ),
     ),
+    "socio_doou_a_eleito": Guia(
+        verifica="Se algum sócio de um fornecedor do município doou para a campanha de prefeito, "
+        "vice ou vereador eleito na mesma cidade, cruzando o quadro de sócios da Receita com a "
+        "prestação de contas das campanhas no TSE (nome e os seis dígitos do CPF que a Receita "
+        "mostra).",
+        por_que="Doar é legal, mas o financiador de campanha que depois vira fornecedor de quem "
+        "ajudou a eleger é o caminho clássico do favorecimento, e o que apurações sobre "
+        "corrupção costumam checar primeiro. Pesa mais quando a doação foi para quem manda em "
+        "quem contratou: o prefeito ou vice, na prefeitura; o vereador, na câmara.",
+        caminho=(
+            ("Quadro de sócios da empresa, com parte do CPF", "receita"),
+            ("Doações recebidas pelos eleitos e o resultado da eleição", "tse"),
+            ("Contratos da empresa com o órgão", "pncp"),
+        ),
+        conferir=(
+            "Abrir a prestação de contas do candidato no DivulgaCandContas e achar a doação "
+            "(nome, valor e data).",
+            "Confirmar no quadro de sócios que é a mesma pessoa: nome completo e os dígitos do "
+            "CPF que aparecem nos dois lugares.",
+            "Ver como os contratos foram feitos: licitação com vários concorrentes pesa menos "
+            "que dispensa ou inexigibilidade.",
+            "Comparar as datas: quando a pessoa entrou na empresa, quando doou e quando a "
+            "empresa começou a ser contratada.",
+            "Procurar se a empresa também tem contratos com a cidade antes da eleição.",
+        ),
+        alternativas=(
+            "Homônimo com os mesmos seis dígitos do CPF (raro, mas possível).",
+            "Empresa que já fornecia para a cidade antes e ganhou licitação disputada.",
+            "Doação pequena de quem participa da vida política da cidade, sem relação com o "
+            "contrato.",
+        ),
+    ),
     "contrato_fora_do_pncp": Guia(
         verifica="Se um contrato publicado no diário oficial da cidade não aparece no PNCP, "
         "onde a Lei 14.133/2021 (arts. 94 e 174) manda divulgar todo contrato.",
@@ -502,11 +540,11 @@ GUIAS: dict[str, Guia] = {
     ),
 }
 
-_DOMINIOS_OFICIAIS = ("gov.br", "queridodiario.ok.org.br")
+_DOMINIOS_OFICIAIS = ("gov.br", "jus.br", "queridodiario.ok.org.br")
 
 
 def oficial(url: str) -> bool:
-    """Só links https para sites do governo (gov.br) ou do Querido Diário."""
+    """Só links https para sites do governo (gov.br), da Justiça (jus.br) ou do Querido Diário."""
     partes = urlparse(url)
     host = (partes.hostname or "").lower()
     return partes.scheme == "https" and any(
@@ -625,6 +663,14 @@ def links(alerta: Alerta, *, contratos: bool = True, max_contratos: int = 8) -> 
         saida.append(
             Link("Diário oficial com o extrato (Querido Diário)", str(diario), "querido_diario")
         )
+    if "tse" in fontes:
+        saida.append(
+            Link(
+                "Prestação de contas dos candidatos (DivulgaCandContas, TSE)",
+                FONTES["tse"].url,
+                "tse",
+            )
+        )
     if alerta.regra == "contrato_fora_do_pncp":
         saida += [
             Link(
@@ -727,6 +773,16 @@ def detalhes(alerta: Alerta) -> list[str]:
             f"{ev['atrasados']} de {ev.get('avaliados')} contratos fora do prazo; o maior atraso "
             f"foi de {ev.get('maior_atraso_dias_uteis')} dias úteis (tolerância de "
             f"{ev.get('folga_dias_uteis')} dias úteis pelos feriados locais)."
+        )
+    elif r == "socio_doou_a_eleito" and ev.get("doacoes"):
+        for d in ev["doacoes"][:6]:
+            saida.append(
+                f"{d.get('socio')} doou {formatar_reais(d.get('valor') or 0)} em "
+                f"{_data(d.get('data'))} a {d.get('candidato')} ({str(d.get('cargo')).lower()}, "
+                f"{d.get('partido')}), eleito em {ev.get('eleicao')}."
+            )
+        saida.append(
+            f"Contratos da empresa com o órgão: {formatar_reais(ev.get('valor_contratado') or 0)}."
         )
     elif r == "contrato_fora_do_pncp":
         saida.append(

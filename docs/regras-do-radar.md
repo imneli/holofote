@@ -400,6 +400,49 @@ contratos atrasados e o pior caso, e ele **não soma pontos** no ranking de empr
 severidade é baixa porque o atraso, sozinho, não diz nada sobre o preço ou a escolha da
 empresa: ele mostra quanto tempo a contratação ficou longe do controle público.
 
+## `socio_doou_a_eleito` (média; baixa quando a doação foi a quem não assina pelo órgão)
+Sócio de um fornecedor do município que **doou para a campanha de quem foi eleito na mesma
+cidade**: prefeito, vice ou vereador. Cruza três bases abertas:
+
+- o quadro de sócios da empresa, na Receita (pela BrasilAPI), que mostra o nome e os seis
+  dígitos do meio do CPF (`***123456**`);
+- a prestação de contas das campanhas, nos dados abertos do TSE, com cada doação recebida e o
+  CPF completo de quem doou;
+- a lista de candidatos do TSE, para saber quem foi eleito.
+
+Como a regra trabalha:
+
+- a eleição vem da data do contrato: quem assinou entre 2025 e 2028 está no mandato da
+  eleição de 2024; entre 2021 e 2024, no da de 2020;
+- entram só doações de **pessoas físicas** a candidatos **eleitos** do município. Empresa não
+  pode doar desde 2015 (STF, ADI 4650). As doações que passaram antes pelo partido (doador
+  originário) ainda ficam de fora;
+- a comparação é pelo nome e pelos seis dígitos do CPF. Homônimo com os mesmos dígitos é raro,
+  mas possível: o alerta manda conferir;
+- só órgãos municipais: para estado e União, as eleições são outras;
+- um alerta por fornecedor, com todas as doações dos sócios somadas.
+
+Gravidade:
+
+- **média** quando a doação foi para quem manda em quem contratou: o prefeito ou o vice, se o
+  contrato é com a administração (prefeitura, secretarias, fundos, autarquias), ou um vereador,
+  se o contrato é com a câmara;
+- **baixa** nos outros casos. O vereador não assina os contratos da prefeitura, mas vota o
+  orçamento e fiscaliza quem assina.
+
+Doar para campanha é legal. O que merece conferência é o financiador virar fornecedor de quem
+ajudou a eleger, sobretudo em contratação direta ou em licitação com pouca concorrência.
+
+**Como os dados chegam.** O TSE publica um zip por eleição com um CSV por estado; o de receitas
+de 2024 tem 1,3 GB. O Holofote lê só o CSV do estado da cidade, por partes (HTTP Range), e guarda
+no cache um índice pequeno (cerca de 0,5 MB para Minas Gerais), válido por 30 dias. O CPF
+completo não é guardado: só o nome e os seis dígitos que a Receita também mostra.
+
+**Primeiro teste com dado real** (a prefeitura de uma cidade grande, 2.000 contratos de 2025 e 2026,
+616 empresas, 402 doadores de eleitos): um alerta, de um sócio que doou R$ 115 mil ao prefeito e
+a vereadores eleitos e cuja empresa tem 3 contratos, somando R$ 1,6 milhão. A precisão ainda
+não foi medida.
+
 ## `contrato_fora_do_pncp` (média)
 Contrato publicado no **diário oficial** da cidade e que **não aparece no PNCP**. Pela Lei
 14.133/2021 (arts. 94 e 174), todo contrato tem de ser divulgado no PNCP em até 10 dias úteis

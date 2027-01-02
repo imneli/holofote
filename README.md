@@ -276,6 +276,7 @@ Para configurar o Holofote em diferentes clientes MCP, consulte o
 | `aditivo_acima_do_limite` | Contrato que cresceu por termos aditivos além do limite legal de 25% (50% em reformas), sem contar prorrogações e reajustes (Lei 14.133, art. 125) |
 | `remedio_acima_do_teto_cmed` | Remédio (comprimido ou cápsula) comprado acima do preço máximo da tabela da CMED (Anvisa) |
 | `contrato_fora_do_pncp` | Contrato publicado no diário oficial da cidade (Querido Diário) que não aparece no PNCP em nenhum órgão da cidade (Lei 14.133, art. 94) |
+| `socio_doou_a_eleito` | Sócio de fornecedor que doou para a campanha de prefeito, vice ou vereador eleito na mesma cidade (dados abertos do TSE, cruzados pelo nome e pelos dígitos do CPF que a Receita mostra) |
 | `publicacao_atrasada` | Contrato divulgado no PNCP depois do prazo do art. 94 (20 dias úteis na licitação, 10 na contratação direta). Alerta do órgão, fora do ranking de empresas |
 | `situacao_irregular` | Contrato assinado com CNPJ já baixado ou inapto |
 | `empresa_recente` | Empresa aberta pouco antes de ser contratada |

@@ -465,6 +465,14 @@ def _nota_diario(rel: Relatorio) -> str:
     return f'<div class="aviso">{escape(texto)}.</div>'
 
 
+def _nota_doacoes(rel: Relatorio) -> str:
+    """O que foi comparado com as doações de campanha (regra socio_doou_a_eleito)."""
+    if not rel.doacoes_eleitorais:
+        return ""
+    texto = rel.doacoes_eleitorais[:1].upper() + rel.doacoes_eleitorais[1:]
+    return f'<div class="aviso">{escape(texto)}.</div>'
+
+
 def _nota_ia(rel: Relatorio) -> str:
     if not rel.ia:
         return ""
@@ -659,6 +667,7 @@ def gerar_html(rel: Relatorio, max_links: int = 8) -> str:
         + _nota_termos(rel)
         + _nota_sancoes(rel)
         + _nota_diario(rel)
+        + _nota_doacoes(rel)
         + _nota_ia(rel)
         + _destaques(rel.ranking)
         + ranking

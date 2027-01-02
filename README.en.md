@@ -68,6 +68,7 @@ Sixteen rules (plus an optional AI one), each a pure function. Some highlights:
 | `remedio_acima_do_teto_cmed` | Medicine bought above the maximum price set by CMED (Anvisa) |
 | `combustivel_acima_da_anp` | Fuel bought well above the most expensive station surveyed by ANP in the same city and period |
 | `contrato_fora_do_pncp` | Contract published in the city's official gazette but missing from the PNCP |
+| `socio_doou_a_eleito` | A supplier's partner donated to the campaign of the mayor, vice-mayor or a councillor elected in the same city (TSE open data, matched by name and the CPF digits the company registry shows) |
 | `publicacao_atrasada` | Contract published on the PNCP after the legal deadline (art. 94: 20 business days after a tender, 10 for direct contracting). A flag on the agency, left out of the supplier ranking |
 | `fracionamento` | Direct purchases (*dispensa de licitação*: buying without a tender, allowed below a legal value) split by the same managing unit to stay under the limit |
 | `socios_em_comum` | "Competing" suppliers owned by the same people |
