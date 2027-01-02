@@ -26,6 +26,7 @@ from pathlib import Path
 
 from holofote import __version__
 from holofote.avisos import ErroAviso
+from holofote.explicacao import numeros
 from holofote.fontes import IBGE, PNCP
 from holofote.fontes.ibge import NIVEIS_REGIAO
 from holofote.http import ErroFonte
@@ -57,6 +58,44 @@ from holofote.relatorio_md import gerar_markdown
 from holofote.util import formatar_reais
 
 _ICONE = {"alta": "🔴", "media": "🟠", "baixa": "🟡"}
+_ORDEM_SEVERIDADE = {"baixa": 0, "media": 1, "alta": 2}
+
+
+def _filtrar_por_severidade(
+    rel: Relatorio | RelatorioRegional, severidade: str | None
+) -> Relatorio | RelatorioRegional:
+    """Cópia para exibição com só os alertas da severidade pedida ou mais graves.
+
+    O modelo original fica intacto: o JSON e a análise salva continuam completos, e a
+    numeração dos alertas é preservada (ver `numeros`)."""
+    if severidade is None:
+        return rel
+    minimo = _ORDEM_SEVERIDADE[severidade]
+
+    def manter(alerta) -> bool:
+        return _ORDEM_SEVERIDADE[alerta.severidade.value] >= minimo
+
+    def filtrar_relatorio(r: Relatorio) -> Relatorio:
+        dados = {"alertas": [a for a in r.alertas if manter(a)]}
+        if r.novos is not None:
+            dados["novos"] = [a for a in r.novos if manter(a)]
+        return r.model_copy(update=dados)
+
+    if isinstance(rel, Relatorio):
+        return filtrar_relatorio(rel)
+    relatorios = [filtrar_relatorio(r) for r in rel.relatorios]
+    dados = {
+        "relatorios": relatorios,
+        "alertas_rede": [a for a in rel.alertas_rede if manter(a)],
+        "grupos": [g for g in rel.grupos if _ORDEM_SEVERIDADE[g.severidade.value] >= minimo],
+        "orgaos": [
+            o.model_copy(update={"alertas": len(r.alertas)})
+            for o, r in zip(rel.orgaos, relatorios, strict=True)
+        ],
+    }
+    if rel.novos is not None:
+        dados["novos"] = [a for a in rel.novos if manter(a)]
+    return rel.model_copy(update=dados)
 
 
 def imprimir(rel: Relatorio) -> None:
@@ -194,6 +233,12 @@ def _saidas(cmd: argparse.ArgumentParser) -> None:
         "--novos-desde",
         metavar="ANTERIOR.json",
         help="compara com uma análise anterior salva com --json e destaca só os indícios novos",
+    )
+    cmd.add_argument(
+        "--severidade",
+        choices=["alta", "media", "baixa"],
+        help="mostra só os indícios desta severidade ou mais graves (ex.: media inclui alta); "
+        "vale para terminal, CSV, Markdown e HTML; o JSON e a análise salva continuam completos",
     )
 
 
@@ -666,18 +711,31 @@ def _resultado(args, rel: Relatorio | None = None, reg: RelatorioRegional | None
     modelo = rel or reg
     if args.novos_desde:
         marcar_novos(modelo, carregar_relatorio(args.novos_desde))
+    # O JSON completo é a base de lai/explicar/dossie e --novos-desde; o filtro vale só
+    # para o que é exibido (terminal, CSV, Markdown e HTML).
     if args.json:
         print(modelo.model_dump_json(indent=2))
-    elif rel:
-        imprimir(rel)
-    else:
-        imprimir_regional(reg)
+    exibicao = _filtrar_por_severidade(modelo, args.severidade)
+    numeracao = numeros(modelo) if args.html or args.markdown else None
+    if not args.json:
+        if rel:
+            imprimir(exibicao)
+        else:
+            imprimir_regional(exibicao)
     if args.html:
-        _salvar(args.html, gerar_html(rel) if rel else gerar_html_regional(reg))
+        _salvar(
+            args.html,
+            gerar_html(exibicao, numeracao=numeracao)
+            if rel
+            else gerar_html_regional(exibicao, numeracao=numeracao),
+        )
     if args.csv:
-        _salvar_csv(args.csv, modelo)
+        _salvar_csv(args.csv, exibicao)
     if args.markdown:
-        _salvar(args.markdown, gerar_markdown(modelo, arquivo=args.analise_salva))
+        _salvar(
+            args.markdown,
+            gerar_markdown(exibicao, arquivo=args.analise_salva, numeracao=numeracao),
+        )
 
 
 def _avisar(p: argparse.ArgumentParser, args) -> None:
