@@ -6,8 +6,14 @@ Todas as mudanças relevantes do Holofote. O formato segue o
 
 ## [Não lançado]
 
+## [0.12.0] - 2027-01-02
+
 ### Adicionado
 
+- **Filtro `--severidade`** em `radar`, `rede` e `demo`: mostra só os indícios da severidade
+  pedida ou mais graves no terminal, no CSV, no Markdown e no HTML, mantendo a numeração dos
+  alertas; o JSON continua completo. Contribuição de @sagar-coder29
+  ([#59](https://github.com/imneli/holofote/issues/59)).
 - **Regra `socio_doou_a_eleito`** (média ou baixa): sócio de fornecedor do município que doou
   para a campanha de prefeito, vice ou vereador eleito na mesma cidade. Cruza o quadro de sócios
   da Receita com a prestação de contas das campanhas e a lista de eleitos do TSE (dados
@@ -574,7 +580,8 @@ Primeira versão pública.
 - Servidor MCP com 5 ferramentas para Claude e outros agentes.
 - Cache em disco das consultas à Receita.
 
-[Não lançado]: https://github.com/imneli/holofote/compare/v0.11.0...HEAD
+[Não lançado]: https://github.com/imneli/holofote/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/imneli/holofote/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/imneli/holofote/compare/v0.10.1...v0.11.0
 [0.10.1]: https://github.com/imneli/holofote/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/imneli/holofote/compare/v0.9.3...v0.10.0
