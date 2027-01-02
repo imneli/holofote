@@ -6,6 +6,8 @@ Todas as mudanças relevantes do Holofote. O formato segue o
 
 ## [Não lançado]
 
+## [0.13.0] - 2027-01-02
+
 ### Adicionado
 
 - **Regra `contratacao_direta_sem_pncp`** (média; alta a partir de R$ 5 milhões; baixa com
@@ -592,7 +594,8 @@ Primeira versão pública.
 - Servidor MCP com 5 ferramentas para Claude e outros agentes.
 - Cache em disco das consultas à Receita.
 
-[Não lançado]: https://github.com/imneli/holofote/compare/v0.12.0...HEAD
+[Não lançado]: https://github.com/imneli/holofote/compare/v0.13.0...HEAD
+[0.13.0]: https://github.com/imneli/holofote/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/imneli/holofote/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/imneli/holofote/compare/v0.10.1...v0.11.0
 [0.10.1]: https://github.com/imneli/holofote/compare/v0.10.0...v0.10.1
