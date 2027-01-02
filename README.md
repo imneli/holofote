@@ -89,6 +89,8 @@ Para experimentar sem internet, com uma prefeitura fictícia:
 uv run holofote demo --html demo.html
 ```
 
+Para ver só os indícios de uma severidade ou mais graves, use `--severidade` (`alta`, `media` ou `baixa`; `media` inclui os graves) — vale para terminal, CSV, Markdown e HTML, e o JSON continua completo.
+
 E a análise regional fictícia, com três prefeituras vizinhas:
 
 ```bash

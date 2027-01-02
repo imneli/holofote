@@ -97,6 +97,7 @@ def gerar_markdown(
     rel: Relatorio | RelatorioRegional,
     limite: int = LIMITE_CARACTERES,
     arquivo: str = "ANALISE.json",
+    numeracao: dict[int, int] | None = None,
 ) -> str:
     """Resumo em Markdown. Cada indício leva o número do `holofote lai`/`explicar` e um bloco
     recolhido "Como conferir". Passando de `limite` caracteres, os indícios menos graves
@@ -116,7 +117,7 @@ def gerar_markdown(
         contratos, valor = rel.total_contratos, rel.valor_total
 
     todos = alertas_por_orgao(rel)
-    num = numeros(rel)
+    num = numeros(rel) if numeracao is None else numeracao
     comparado = rel.novos is not None
     if comparado:
         ids = {id(a) for a in rel.novos}

@@ -638,7 +638,8 @@ def _manchete(altas: int, total_alertas: int, contratos: int) -> str:
     return f"Nenhum indício {base}"
 
 
-def gerar_html(rel: Relatorio, max_links: int = 8) -> str:
+def gerar_html(rel: Relatorio, max_links: int = 8, numeracao: dict[int, int] | None = None) -> str:
+    numeracao = numeros(rel) if numeracao is None else numeracao
     nome = escape(rel.orgao_nome or rel.orgao_cnpj)
     altas = sum(a.severidade == "alta" for a in rel.alertas)
     verificados = rel.fornecedores_pj - len(rel.cnpjs_nao_verificados)
@@ -674,7 +675,7 @@ def gerar_html(rel: Relatorio, max_links: int = 8) -> str:
         + svg_grafo(rel.grafo)
         + _secao(
             "Todos os alertas",
-            _filtros(rel.alertas) + _cartoes(rel.alertas, max_links, numeros(rel)),
+            _filtros(rel.alertas) + _cartoes(rel.alertas, max_links, numeracao),
             nota="O número de cada alerta é o mesmo dos comandos holofote explicar, lai e dossie.",
             expl="Cada alerta diz qual regra disparou, por quê, e leva aos contratos originais "
             "no PNCP.",
@@ -705,7 +706,10 @@ def gerar_html(rel: Relatorio, max_links: int = 8) -> str:
     )
 
 
-def gerar_html_regional(rel: RelatorioRegional, max_links: int = 8) -> str:
+def gerar_html_regional(
+    rel: RelatorioRegional, max_links: int = 8, numeracao: dict[int, int] | None = None
+) -> str:
+    numeracao = numeros(rel) if numeracao is None else numeracao
     valor = sum(o.valor_total for o in rel.orgaos)
     contratos = sum(o.total_contratos for o in rel.orgaos)
     em_varios = [r for r in rel.ranking if len(r.orgaos) >= 2]
@@ -729,7 +733,6 @@ def gerar_html_regional(rel: RelatorioRegional, max_links: int = 8) -> str:
         f"<td class=num>{formatar_reais(r.valor_contratado)}</td></tr>"
         for i, r in enumerate(rel.ranking[:20], start=1)
     )
-    numeracao = numeros(rel)
     por_orgao = "".join(
         f'<details class="orgao"><summary>{escape(r.orgao_nome or r.orgao_cnpj)}'
         f"<small><span data-vis>{len(r.alertas)}</span> de "
